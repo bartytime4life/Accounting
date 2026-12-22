@@ -36,13 +36,131 @@ function presetDates(preset, now=new Date()) {
   return {preset, start, end}
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates}
+function cashFlow(books, start='', end='') {
+  const roles = new Map(books.accounts.map(a => [a.code,a.role]))
+  const groups = new Map(['Operating','Investing','Financing','Review'].map(k => [k,[]]))
+  let opening = 0n, closing = 0n
+  const cash = books.accounts.filter(a => a.role === 'Cash')
+  for (const e of books.entries) {
+    if (end && e.day > end) continue
+    let net = 0n
+    const other = []
+    for (const l of e.lines) {
+      if (roles.get(l.code) === 'Cash') net += BigInt(l.cents)
+      else other.push(l)
+    }
+    closing += net
+    if (e.day < start) { opening += net; continue }
+    if (!net) continue
+    // Opposing noncash legs can include gains, trade-ins or unrelated offsets.
+    // Do not manufacture gross receipts and payments from those legs.
+    if (!other.length || other.some(l => (BigInt(l.cents)>0n) === (net>0n))) {
+      groups.get('Review').push({entry:e, amount:net})
+    } else {
+      for (const l of other) {
+        const group = groups.get(roles.get(l.code)) || groups.get('Review')
+        group.push({entry:e, code:l.code, amount:-BigInt(l.cents)})
+      }
+    }
+  }
+  return {groups, opening, closing, cash}
+}
+
+function decimal(n) {
+  const a = n < 0n ? -n : n
+  return (n < 0n ? '-' : '') + a/100n + '.' + String(a%100n).padStart(2,'0')
+}
+
+// Render, download and print from the same signed, integer-cent rows.
+function financialRows(page, report, flow) {
+  const rows = []
+  const add = (style,label,amount,code='',credit=null,entry=null) =>
+    rows.push({style,label,amount,code,credit,entry})
+  const {accounts,totals,income} = report
+  function section(kind,label) {
+    add('group',label)
+    for (const a of accounts.filter(a => a.kind === kind)) add('item',a.name,a.amount,a.code)
+    if (kind === 'Equity') add('earnings','Cumulative earnings',income)
+    add('subtotal','Total '+label.toLowerCase(),totals[kind])
+  }
+  if (page === 2) {
+    let d = 0n, c = 0n
+    for (const a of accounts) {
+      const debit = a.balance > 0n ? a.balance : 0n
+      const credit = debit - a.balance
+      d += debit
+      c += credit
+      add('item',a.name,debit,a.code,credit)
+    }
+    add('total','Total',d,'',c)
+  } else if (page === 3) {
+    section('Asset','Assets')
+    section('Liability','Liabilities')
+    section('Equity','Equity')
+    add('total','Total liabilities and equity',totals.Liability+totals.Equity)
+    if (report.difference) add('warning','Out of balance',report.difference)
+  } else if (page === 4) {
+    section('Revenue','Revenue')
+    section('Expense','Expenses')
+    add('total',income < 0n ? 'Net loss' : 'Net income',income)
+  } else if (page === 5) {
+    const names = new Map(accounts.map(a => [a.code,a.name]))
+    let change = 0n
+    for (const [group,items] of flow.groups) {
+      const review = group === 'Review'
+      if (review && !items.length) continue
+      add('group',review ? 'Needs review — provisional' : group+' activities')
+      let sum = 0n
+      for (const {entry,code,amount} of items) {
+        const label = entry.day+' · #'+entry.id+' · '+(code ? names.get(code) : 'Mixed entry')+' · '+entry.memo
+        add('item',label,amount,code,null,entry.id)
+        sum += amount
+      }
+      add('subtotal',review ? 'Unclassified cash flow' : 'Net cash from '+group.toLowerCase()+' activities',sum)
+      change += sum
+    }
+    add('group','Cash reconciliation')
+    add('item','Beginning cash',flow.opening)
+    add('subtotal','Net change in cash',change)
+    add('total','Ending cash',flow.closing)
+    if (flow.closing !== flow.opening+change) add('warning','Reconciliation difference',flow.closing-flow.opening-change)
+  }
+  return rows
+}
+
+function exportData(title,period,rows,note='') {
+  const trial = title === 'Trial balance'
+  const headers = ['Code','Description',...(trial ? ['Debit','Credit'] : ['Amount'])]
+  return {title,period,note,headers,rows:rows.map(r => {
+    const values = [r.code,r.label,r.amount == null ? '' : decimal(r.amount)]
+    if (trial) values.push(decimal(r.credit))
+    return {style:r.style,values}
+  })}
+}
+
+function csvText(data) {
+  function quote(value,numeric=false) {
+    if (!numeric && /^\s*[=+@-]/.test(value)) value = "'"+value
+    return '"'+value.replaceAll('"','""')+'"'
+  }
+  const header = ['Report','Period','Currency','Notes','Section','Row type',...data.headers]
+  let group = ''
+  const body = data.rows.map(({style,values}) => {
+    if (style === 'group') group = values[1]
+    if (style === 'total' || style === 'warning') group = ''
+    return [data.title,data.period,'USD',data.note,group,style,...values]
+      .map((v,i) => quote(v,i>=8)).join(',')
+  })
+  return [header.join(','),...body].join('\r\n')+'\r\n'
+}
+
+if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, exportData, csvText}
 else startLedger()
 
 function startLedger() {
   const ranges = ['Year to date','Month to date','Last month','Last year','All dates','Custom']
   const cutoffs = ['Today','Last month end','Last year end','All dates','Custom']
-  const periods = [null, presetDates('All dates'), presetDates('Today'), presetDates('Today'), presetDates('Year to date')]
+  const periods = [null, presetDates('All dates'), presetDates('Today'), presetDates('Today'), presetDates('Year to date'), presetDates('Year to date')]
 
   function describe(period) {
     if (!period || (!period.start && !period.end)) return 'All dates'
@@ -52,28 +170,43 @@ function startLedger() {
     return 'From '+format(period.start)+(period.end ? ' through '+format(period.end) : ' onward')
   }
 
-  function statement(balanceSheet) {
+  function statement(rows,trial=false) {
     const signed = n => n < 0n ? '('+money(-n)+')' : money(n)
-    const line = (label,n,style='') => '<tr class="'+style+'"><th scope="row">'+label+'</th><td>'+signed(n)+'</td></tr>'
-    const section = (kind,label,extra='') => {
-      const rows = report.accounts.filter(a => a.kind === kind).map(a =>
-        line('<button type="button" class="link" data-code="'+a.code+'"><small>'+a.code+'</small>'+names.get(a.code)+'</button>',a.amount))
-      return '<tr class="group"><th colspan="2">'+label+'</th></tr>'+rows.join('')+extra+
-        line('Total '+label.toLowerCase(),report.totals[kind],'subtotal')
+    const body = rows.map(({style,label,code,amount,credit,entry}) => {
+      if (style === 'group') return '<tr class="group"><th colspan="2">'+escapeText(label)+'</th></tr>'
+      let text = escapeText(label)
+      if (code && !trial) text = '<small>'+code+'</small>'+text
+      const attr = entry ? 'data-entry="'+entry+'"' : code ? 'data-code="'+code+'"' : style === 'earnings' ? 'id="earnings"' : ''
+      if (attr) text = '<button type="button" class="link" '+attr+'>'+text+'</button>'
+      if (trial) return '<tr class="'+style+'"><td>'+code+'</td><td>'+text+'</td><td>'+signed(amount)+'</td><td>'+signed(credit)+'</td></tr>'
+      return '<tr class="'+style+'"><th scope="row">'+text+'</th><td>'+signed(amount)+'</td></tr>'
+    }).join('')
+    return trial ? table(['Code','Account','Debit','Credit'],body)
+      : '<table class="statement"><tbody>'+body+'</tbody></table>'
+  }
+
+  let download
+  async function exportReport(format) {
+    if (!download) return
+    const data = download
+    const period = periods[page]
+    const filename = [data.title.toLowerCase().replaceAll(' ','-'),period.start,period.end].filter(Boolean).join('_')
+    $('#status').textContent = ''
+    try {
+      let blob
+      if (format === 'pdf') {
+        const response = await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        if (!response.ok) throw Error(await response.json())
+        blob = await response.blob()
+      } else blob = new Blob(['\uFEFF',csvText(data)],{type:'text/csv;charset=utf-8'})
+      const a = document.createElement('a')
+      a.download = filename+'.'+format
+      a.href = URL.createObjectURL(blob)
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href),30000)
+    } catch (error) {
+      $('#status').textContent = 'Could not export report. '+error.message
     }
-    const {totals, income, difference} = report
-    let rows, check = ''
-    if (balanceSheet) {
-      rows = section('Asset','Assets') + section('Liability','Liabilities')
-        + section('Equity','Equity',line('<button type="button" class="link" id="earnings">Cumulative earnings</button>',income))
-        + line('Total liabilities and equity',totals.Liability+totals.Equity,'total')
-      check = difference === 0n ? '<p class="check">Assets equal liabilities plus equity.</p>'
-        : '<p class="check" role="alert">Out of balance by '+signed(difference)+'</p>'
-    } else {
-      rows = section('Revenue','Revenue') + section('Expense','Expenses')
-        + line(income < 0n ? 'Net loss' : 'Net income',income,'total')
-    }
-    return '<table class="statement"><tbody>'+rows+'</tbody></table>'+check
   }
 
   const $ = selector => document.querySelector(selector)
@@ -84,9 +217,6 @@ function startLedger() {
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
   const options = list => list.map(x => '<option>' + escapeText(x) + '</option>').join('')
   const table = (heads, rows) => '<div class="scroll"><table class="' + (heads[2] === 'Debit' ? 'amounts' : '') + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-  const total = rows => rows.reduce((sum,n) => n > 0n ? sum+n : sum, 0n)
-  const summary = (d,c) => '<tr class="total"><td colspan="2">Total</td><td>'+money(d)+'</td><td>'+money(c)+'</td></tr>'
-
   async function load() {
     try {
       const response = await fetch('/books')
@@ -101,8 +231,8 @@ function startLedger() {
     }
   }
 
-  function historyRows(code) {
-    const entries = report.entries.filter(e => !code || e.lines.some(l => l.code === code))
+  function historyRows(code,id) {
+    const entries = report.entries.filter(e => id ? e.id === id : !code || e.lines.some(l => l.code === code))
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
       return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
@@ -110,7 +240,9 @@ function startLedger() {
   }
 
   function render() {
-    const trial = page === 2
+    $('#exports').hidden = true
+    download = null
+    $('#roles').hidden = page !== 5
     document.querySelectorAll('nav button').forEach((button,i) => {
       button.classList.toggle('active', i === page)
       if (i === page) $('h1').textContent = button.textContent
@@ -120,7 +252,7 @@ function startLedger() {
     const period = periods[page]
     $('#dates').hidden = !period
     if (period) {
-      const range = page === 1 || page === 4
+      const range = page === 1 || page >= 4
       $('#startLabel').hidden = !range
       $('#endLabel').textContent = range ? 'Through' : 'As of'
       $('#preset').innerHTML = options(range ? ranges : cutoffs)
@@ -137,8 +269,23 @@ function startLedger() {
     if (period) {
       $('#scope').textContent = describe(period) + ' · ' + report.entries.length + (report.entries.length === 1 ? ' entry' : ' entries')
     }
-    if (page === 3 || page === 4) {
-      $('#view').innerHTML = statement(page === 3)
+    if (page >= 2) {
+      const flow = page === 5 ? cashFlow(books,period.start,period.end) : null
+      if (flow && !flow.cash.length) {
+        $('#view').innerHTML = '<p class="empty">Use Classify accounts to designate at least one cash account.</p>'
+        return
+      }
+      const rows = financialRows(page,report,flow)
+      let note = ''
+      if (flow) {
+        note = 'Cash accounts: '+flow.cash.map(a => a.code+' '+a.name).join(', ')+'.'
+        if (flow.groups.get('Review').length) note += ' Provisional totals include unclassified activity. Review the flagged entries.'
+      }
+      if (page === 3 && !report.difference) note = 'Assets equal liabilities plus equity.'
+      download = exportData(page === 5 ? 'Cash flow statement' : $('h1').textContent,describe(period),rows,note)
+      $('#exports').hidden = false
+      $('#view').innerHTML = (flow ? '<p class="flowNote">'+escapeText(note)+'</p>' : '') +
+        statement(rows,page === 2) + (page === 3 ? '<p class="check">'+note+'</p>' : '')
       return
     }
     if (page === 1) {
@@ -146,20 +293,16 @@ function startLedger() {
       return
     }
     const query = $('#query').value.trim().toLowerCase()
-    const accounts = report.accounts.filter(a => trial || ((!$('#kind').value || a.kind === $('#kind').value)
+    const accounts = report.accounts.filter(a => ((!$('#kind').value || a.kind === $('#kind').value)
       && (a.code+' '+a.name).toLowerCase().includes(query)))
     $('#count').textContent = accounts.length + ' accounts'
     let rows = accounts.map(a => {
       const n = BigInt(a.balance)
       const balance = n === 0n ? '$0.00' : n > 0n ? money(n)+' Dr' : money(-n)+' Cr'
       return '<tr><td>'+a.code+'</td><td><button class="link" data-code="'+a.code+'">'+names.get(a.code)+'</button></td>'
-        + (trial ? sides(n) : '<td><span class="'+a.kind+'">'+a.kind+'</span></td><td>'+balance+'</td>')+'</tr>'
+        + '<td><span class="'+a.kind+'">'+a.kind+'</span></td><td>'+balance+'</td></tr>'
     }).join('')
-    if (trial) {
-      const balances = accounts.map(a => BigInt(a.balance))
-      rows += summary(total(balances),total(balances.map(n => -n)))
-    }
-    $('#view').innerHTML = rows ? table(['Code','Account',...(trial ? ['Debit','Credit'] : ['Type','Balance'])],rows)
+    $('#view').innerHTML = rows ? table(['Code','Account','Type','Balance'],rows)
       : '<p class="empty">No accounts match your search.</p>'
   }
 
@@ -228,8 +371,19 @@ function startLedger() {
     '<label>Code<input required name="code" pattern="[0-9]{3,8}" placeholder="3–8 digits"></label>'
     + '<label>Account name<input required name="name" maxlength="80"></label>'
     + '<label>Type<select name="kind" required><option value="">Choose type</option>'+options(books.types)+'</select></label>', 'Save account')
+  $('#pdf').onclick = () => exportReport('pdf')
+  $('#csv').onclick = () => exportReport('csv')
+  $('#roles').onclick = () => {
+    const controls = books.accounts.map(a => {
+      const choices = ['Operating','Investing','Financing','Review']
+      if (a.kind === 'Asset') choices.unshift('Cash')
+      return '<label class="role">'+a.code+' · '+names.get(a.code)+'<select name="'+a.code+'">'+
+        choices.map(v => '<option'+(a.role === v ? ' selected' : '')+'>'+v+'</option>').join('')+'</select></label>'
+    })
+    openPanel('Cash flow classifications','<p>Choose Cash for bank and cash accounts. Other categories describe cash received or paid against that account. Changes apply to all periods.</p><div id="flowRoles">'+controls.join('')+'</div>', 'Save classifications')
+  }
   modal.addEventListener('click', event => {
-    const code = event.target.dataset.code
+    const code = event.target.closest("button")?.dataset.code
     if (code) {
       event.preventDefault()
       openPanel(code+' · '+books.accounts.find(a => a.code === code).name,
@@ -238,13 +392,15 @@ function startLedger() {
   })
   $('#close').onclick = () => modal.close()
   $('#view').onclick = event => {
-    const code = event.target.dataset.code
+    const id = event.target.closest('button')?.dataset.entry
+    if (id) return openPanel('Journal entry #'+id,historyRows(null,Number(id)))
+    const code = event.target.closest("button")?.dataset.code
     if (code) {
       const title = code+' · '+books.accounts.find(a => a.code === code).name
       openPanel(title, '<p>'+describe(periods[page])+'</p>'+historyRows(code))
     }
     if (event.target.id === 'earnings') {
-      openPanel('Cumulative earnings', '<p>'+describe(periods[page])+'</p>'+statement(false))
+      openPanel('Cumulative earnings', '<p>'+describe(periods[page])+'</p>'+statement(financialRows(4,report)))
     }
   }
   form.onsubmit = async event => {
@@ -254,7 +410,7 @@ function startLedger() {
     if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
     event.submitter.disabled = true
     try {
-      const response = await fetch(entry ? '/entries' : '/accounts', {
+      const response = await fetch(entry ? '/entries' : $('#flowRoles') ? '/flows' : '/accounts', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       })
       if (!response.ok) {
@@ -286,6 +442,8 @@ function startLedger() {
   for (const key of ['start','end']) {
     $('#'+key).onchange = event => {
       if (!event.target.validity.valid) {
+        $('#exports').hidden = true
+        download = null
         $('#view').innerHTML = '<p class="empty" role="alert">Enter a valid date.</p>'
         $('#scope').textContent = ''
         return

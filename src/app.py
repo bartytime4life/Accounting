@@ -39,6 +39,9 @@ def initialize(db):
         CREATE TABLE IF NOT EXISTS accounts(
             code TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, kind TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS flow_roles(
+            code TEXT PRIMARY KEY REFERENCES accounts(code), role TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS journal(
             id INTEGER PRIMARY KEY, day TEXT NOT NULL, memo TEXT NOT NULL,
             request_id TEXT UNIQUE NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
@@ -73,6 +76,17 @@ def amount(raw):
 
 def save(db, route, obj):
     with db:
+        if route == "/flows":
+            if not isinstance(obj, dict) or not obj:
+                raise ValueError("Choose account classifications.")
+            for code, role in obj.items():
+                account = db.execute("SELECT kind FROM accounts WHERE code=?", (code,)).fetchone()
+                if not account or role not in ("Operating", "Investing", "Financing", "Cash", "Review"):
+                    raise ValueError("Invalid account classification.")
+                if role == "Cash" and account["kind"] != "Asset":
+                    raise ValueError("Only an asset can be a cash account.")
+                db.execute("INSERT OR REPLACE INTO flow_roles VALUES(?,?)", (code, role))
+            return
         if route == "/accounts":
             code, name, kind = field(obj, "code", 8), field(obj, "name", 80), field(obj, "kind", 12)
             if not re.fullmatch("[0-9]{3,8}", code) or kind not in TYPES:
@@ -110,6 +124,13 @@ def snapshot(db):
         db.execute("BEGIN")
         accounts = [dict(row, balance=0) for row in db.execute(
             "SELECT * FROM accounts ORDER BY CAST(code AS INTEGER), code")]
+        roles = dict(db.execute("SELECT code, role FROM flow_roles"))
+        defaults = {"1000": "Cash", "1010": "Cash", "1500": "Investing",
+                    "1100": "Operating", "2000": "Operating", "2100": "Operating"}
+        for account in accounts:
+            kind, code = account["kind"], account["code"]
+            fallback = {"Equity": "Financing", "Revenue": "Operating", "Expense": "Operating"}
+            account["role"] = roles.get(code, defaults.get(code, fallback.get(kind, "Review")))
         index = {a["code"]: a for a in accounts}
         entries = {r["id"]: dict(r, lines=[]) for r in db.execute(
             "SELECT id,day,memo FROM journal ORDER BY day DESC,id DESC")}
@@ -125,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, mime="application/json"):
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime == "application/pdf" else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
@@ -152,14 +173,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
-        if self.path not in ("/accounts", "/entries"):
+        if self.path not in ("/accounts", "/entries", "/flows", "/pdf"):
             return self.reply("Unknown action.", 404)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 65536:
+            if not 0 < size <= (4194304 if self.path == "/pdf" else 65536):
                 raise ValueError("Invalid request size.")
+            body = json.loads(self.rfile.read(size))
+            if self.path == "/pdf":
+                try:
+                    from ledger_pdf import render_pdf
+                except ImportError:
+                    return self.reply("Install requirements.txt and run Ledger in its virtual environment.", 503)
+                return self.reply(render_pdf(body), mime="application/pdf")
             with closing(connect()) as db:
-                save(db, self.path, json.loads(self.rfile.read(size)))
+                save(db, self.path, body)
         except ValueError as error:
             return self.reply(str(error), 400)
         except sqlite3.IntegrityError:

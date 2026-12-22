@@ -66,7 +66,7 @@ article table{margin-top:14px}
 .statement .total th{font-size:inherit}
 .check{color:#126245;text-align:right;margin:12px 22px;font-size:14px}
 [role=alert]{color:#a1382a}
-@media(max-width:960px){
+@media(max-width:1120px){
 header .bar{flex-wrap:wrap;padding-top:15px}
 nav{order:3;width:100%;justify-content:space-between;overflow:auto}
 nav button{white-space:nowrap;padding:12px 5px}
@@ -87,3 +87,9 @@ dialog{padding:14px}
 .heading{margin-top:22px}
 #query{width:100%}
 }
+
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.role{grid-template-columns:minmax(0,1fr) 145px;align-items:center;overflow-wrap:anywhere;margin:0;padding:8px 0;border-bottom:1px solid #e7ebea}
+.flowNote{padding:12px 20px;margin:0;color:#526664;font-size:14px;overflow-wrap:anywhere}
+.statement .link{overflow-wrap:anywhere}
+.warning{color:#a1382a}
