@@ -1,0 +1,176 @@
+import json
+import re
+import sqlite3
+from contextlib import closing
+from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DB = ROOT.parent / "data" / "ledger.sqlite3"
+TYPES = ["Asset", "Liability", "Equity", "Revenue", "Expense"]
+STARTER = [
+    ("1000", "Checking", "Asset"),
+    ("1010", "Cash on hand", "Asset"),
+    ("1100", "Accounts receivable", "Asset"),
+    ("1500", "Equipment", "Asset"),
+    ("2000", "Accounts payable", "Liability"),
+    ("2100", "Credit card", "Liability"),
+    ("3000", "Owner's capital", "Equity"),
+    ("3100", "Owner's draws", "Equity"),
+    ("4000", "Sales", "Revenue"),
+    ("4100", "Service revenue", "Revenue"),
+    ("5000", "Cost of goods sold", "Expense"),
+    ("6000", "Rent", "Expense"),
+    ("6100", "Office supplies", "Expense"),
+    ("6200", "Utilities", "Expense"),
+]
+
+
+def connect(path=DB):
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+def initialize(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS accounts(
+            code TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, kind TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS journal(
+            id INTEGER PRIMARY KEY, day TEXT NOT NULL, memo TEXT NOT NULL,
+            request_id TEXT UNIQUE NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS lines(
+            entry INTEGER NOT NULL REFERENCES journal(id),
+            code TEXT NOT NULL REFERENCES accounts(code),
+            cents INTEGER NOT NULL CHECK(cents != 0),
+            PRIMARY KEY(entry, code)
+        );
+    """)
+    with db:
+        if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
+            db.executemany("INSERT INTO accounts VALUES(?,?,?)", STARTER)
+
+
+def field(obj, key, limit):
+    value = obj.get(key) if isinstance(obj, dict) else None
+    if not isinstance(value, str) or not 0 < len(value.strip()) <= limit:
+        raise ValueError(f"Provide a valid {key} (up to {limit} characters).")
+    return value.strip()
+
+
+def amount(raw):
+    if raw == "":
+        return 0
+    if not isinstance(raw, str) or not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", raw):
+        raise ValueError("Use positive amounts with up to two decimal places.")
+    dollars, _, fraction = raw.partition(".")
+    return int(dollars) * 100 + int(fraction.ljust(2, "0"))
+
+
+def save(db, route, obj):
+    with db:
+        if route == "/accounts":
+            code, name, kind = field(obj, "code", 8), field(obj, "name", 80), field(obj, "kind", 12)
+            if not re.fullmatch("[0-9]{3,8}", code) or kind not in TYPES:
+                raise ValueError("Choose a type and a 3–8 digit account code.")
+            db.execute("INSERT INTO accounts VALUES(?,?,?)", (code, name, kind))
+            return
+
+        day = field(obj, "date", 10)
+        if date.fromisoformat(day).isoformat() != day:
+            raise ValueError("Use YYYY-MM-DD.")
+        memo = field(obj, "description", 200)
+        token = field(obj, "request_id", 64)
+        rows = obj.get("lines")
+        if not isinstance(rows, list) or not 2 <= len(rows) <= 100:
+            raise ValueError("Include 2–100 lines.")
+        lines = {}
+        for row in rows:
+            code = field(row, "code", 8)
+            debit, credit = amount(row.get("debit")), amount(row.get("credit"))
+            if bool(debit) == bool(credit):
+                raise ValueError("Each line needs one positive debit or credit.")
+            if code in lines:
+                raise ValueError("Combine lines for the same account.")
+            lines[code] = debit - credit
+        if sum(lines.values()):
+            raise ValueError("Debits and credits must match.")
+        entry = db.execute("INSERT INTO journal(day,memo,request_id) VALUES(?,?,?)",
+                           (day, memo, token)).lastrowid
+        db.executemany("INSERT INTO lines VALUES(?,?,?)",
+                       ((entry, code, cents) for code, cents in lines.items()))
+
+
+def snapshot(db):
+    with db:
+        db.execute("BEGIN")
+        accounts = [dict(row, balance=0) for row in db.execute(
+            "SELECT * FROM accounts ORDER BY CAST(code AS INTEGER), code")]
+        index = {a["code"]: a for a in accounts}
+        entries = {r["id"]: dict(r, lines=[]) for r in db.execute(
+            "SELECT id,day,memo FROM journal ORDER BY day DESC,id DESC")}
+        for row in db.execute("SELECT * FROM lines ORDER BY rowid"):
+            index[row["code"]]["balance"] += row["cents"]
+            entries[row["entry"]]["lines"].append(dict(code=row["code"], cents=str(row["cents"])))
+        for a in accounts:
+            a["balance"] = str(a["balance"])
+        return dict(accounts=accounts, entries=list(entries.values()), types=TYPES)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, data, status=200, mime="application/json"):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def allowed(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        return self.headers.get("Host") == host and self.headers.get("Origin", "http://" + host) == "http://" + host
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.reply("Use the local app address.", 403)
+        if self.path == "/books":
+            with closing(connect()) as db:
+                return self.reply(snapshot(db))
+        files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+                 "/style.css": ("style.css", "text/css")}
+        if self.path not in files:
+            return self.reply("Unknown page", 404)
+        name, mime = files[self.path]
+        self.reply((ROOT / name).read_bytes(), mime=mime)
+
+    def do_POST(self):
+        if not self.allowed() or self.headers.get_content_type() != "application/json":
+            return self.reply("Invalid request.", 403)
+        if self.path not in ("/accounts", "/entries"):
+            return self.reply("Unknown action.", 404)
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 65536:
+                raise ValueError("Invalid request size.")
+            with closing(connect()) as db:
+                save(db, self.path, json.loads(self.rfile.read(size)))
+        except ValueError as error:
+            return self.reply(str(error), 400)
+        except sqlite3.IntegrityError:
+            return self.reply("Check for a duplicate account, repeated submission or unknown account.", 409)
+        self.reply(True, 201)
+
+
+if __name__ == "__main__":
+    DB.parent.mkdir(exist_ok=True)
+    with closing(connect()) as connection:
+        initialize(connection)
+    with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+        print("Open http://127.0.0.1:8765/  ·  Ctrl+C to stop", flush=True)
+        server.serve_forever()

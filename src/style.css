@@ -1,0 +1,63 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f6;color:#1c3336;font:15px/1.45 "Segoe UI",sans-serif}
+.wrap{width:min(1080px,94%);margin:auto}
+header{background:#132f33;color:white}
+.bar,.heading,nav,#filters:not([hidden]),strong{display:flex;align-items:center;gap:12px}
+.bar,.heading{justify-content:space-between}
+header .bar{min-height:74px}
+strong{font-size:22px;letter-spacing:-.6px}
+header span,#count{font-size:13px;color:#b8cecd}
+button,input,select{font:inherit;border:1px solid #d4dddc;background:white;border-radius:7px;color:inherit;padding:9px 14px;min-width:0}
+button{font-weight:600;cursor:pointer}
+button:hover{background:#e5f3ec}
+nav button{color:#c0d2d4;border:none;background:none;border-radius:0;padding:25px 12px;border-bottom:3px solid transparent}
+nav button.active,nav button:hover{color:white;border-color:#91e4bb;background:none}
+.primary{background:#087455;color:white;border-color:#087455}
+.primary:hover{background:#075941}
+.heading{margin:36px auto 22px;flex-wrap:wrap}
+h1,h2{margin:0;letter-spacing:-.035em}
+h1{font-size:32px}
+section,dialog{border:1px solid #dce4e2;background:white;border-radius:14px;overflow:hidden;box-shadow:0 3px 9px #122b3010;margin-bottom:45px}
+#filters{padding:18px;flex-wrap:wrap}
+#count{margin-left:auto;color:#516968}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:13px 22px;border-top:1px solid #e7ebea}
+th{background:#f6f9f8;text-transform:uppercase;color:#526664;font-size:12px;letter-spacing:.06em}
+td:first-child{width:15%;color:#59706e}
+td:nth-child(2){width:43%}
+td:last-child,th:last-child{text-align:right}
+td span{border-radius:5px;padding:4px 9px;font-size:13px;font-weight:600}
+.Asset{color:#245991;background:#e8f1ff}
+.Liability{color:#924f19;background:#fff0dc}
+.Expense{color:#a03d4d;background:#ffeef1}
+.Equity{color:#694397;background:#f2ebff}
+.Revenue,.total,#totals{background:#e6f6ef;color:#126245}
+.link{color:#10594c;border:0;padding:0}
+.link:hover{text-decoration:underline;background:none}
+.empty{padding:30px;text-align:center}
+dialog{width:min(680px,96vw);padding:24px;color:inherit;margin:auto;overflow:auto}
+dialog::backdrop{background:#102c33a8}
+dialog .bar{margin-bottom:20px}
+label{display:grid;gap:6px;margin-bottom:16px}
+footer{text-align:right;margin-top:20px}
+.line{display:grid;grid-template-columns:2fr 1fr 1fr 40px;gap:8px;margin-bottom:10px}
+#totals{padding:14px;border-radius:6px;font-weight:600}
+#error,#status{color:#a1382a}
+p:empty{display:none}
+article{padding:20px;border-bottom:1px solid #dce4e2}
+article b{margin-right:12px}
+article table{margin-top:14px}
+.total{font-weight:bold}
+.amounts td:nth-last-child(2),.amounts th:nth-last-child(2){text-align:right}
+@media(max-width:720px){
+header .bar{flex-wrap:wrap;padding-top:15px}
+nav{order:3;width:100%;gap:0;justify-content:space-between}
+nav button{font-size:14px;padding:12px 3px}
+th,td,article{padding:10px}
+dialog{padding:14px}
+.line{grid-template-columns:1.4fr 1fr 1fr 30px;gap:4px}
+.line>*{padding:8px 3px;font-size:13px}
+.heading{margin-top:22px}
+#query{width:100%}
+}
