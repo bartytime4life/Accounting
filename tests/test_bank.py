@@ -92,6 +92,36 @@ class Reconcile(unittest.TestCase):
         self.run_bank('undo',id=2,row=4)
         self.assertFalse(self.run_bank('state',id=2)['detail']['ready'])
 
+    def test_one_deposit_covers_several_entries(self):
+        self.run_bank('import', **dict(self.sample,csv='Date,Memo,Amount\n01/05/2026,Deposit,97\n01/06/2026,Fee,-10',ending='87'))
+        checks = [self.post('2026-01-04',60),self.post('2026-01-04',40),self.post('2026-01-04',-3)]
+        other, elsewhere, late = self.post('2026-01-05',-10), self.post('2026-01-05',37,'1010'), self.post('2026-02-01',37)
+        for entries in ([],checks[:2],checks+checks[:1],[checks[0],elsewhere],[checks[0],late],'12',[None],[str(k) for k in checks],[[1]]):
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                self.run_bank('match',row=1,entries=entries)
+        self.run_bank('match',row=1,entries=checks)
+        d = self.run_bank('state')['detail']
+        self.assertEqual([r['entries'] for r in d['rows']],[checks,[]])
+        self.assertEqual((d['cleared'],d['gap'],d['ready']),('9700','-1000',False))
+        for key in checks: # Each is used up, including the ones after the first.
+            with self.assertRaisesRegex(ValueError,'available'):
+                self.run_bank('match',row=2,entries=[key])
+        self.run_bank('undo',row=1)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM bank_matches').fetchone()[0],0)
+        self.run_bank('match',row=1,entries=checks)
+        self.run_bank('match',row=2,entry=other)
+        self.run_bank('finish')
+        # Next month, none of them is outstanding.
+        self.run_bank('import',start='2026-02-01',end='2026-02-28',opening='87',ending='124',order='MDY',
+                      csv='Date,Memo,Amount\n02/02/2026,Sale,37')
+        d = self.run_bank('state',id=2)['detail']
+        self.assertEqual((d['base'],[l['id'] for l in d['ledger']]),('8700',[late]))
+        self.run_bank('match',id=2,row=3,entry=late)
+        self.run_bank('discard',id=2)
+        self.run_bank('reopen')
+        self.run_bank('discard')
+        self.assertEqual(self.db.execute('SELECT count(*) FROM bank_extra').fetchone()[0],0)
+
     def test_wrong_amount_account_date_or_reused_entry(self):
         self.run_bank('import', **self.sample)
         for n,day,code in [(10,'2026-01-01','1000'),(-10,'2026-01-01','1010'),(-10,'2026-02-01','1000')]:

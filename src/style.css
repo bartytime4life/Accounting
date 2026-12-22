@@ -118,6 +118,8 @@ dialog{padding:14px}
 .metrics span{font-size:13px;color:#526664}
 .metrics b{font-size:21px;font-variant-numeric:tabular-nums}
 .bank button:disabled{opacity:.48;cursor:default}
+.pickList .tick{margin:0;padding:10px 0;border-top:1px solid #dce4e2;font-weight:400}
+.pickList b{margin-left:auto;white-space:nowrap}
 .bank .accept{display:flex;align-items:center;gap:6px}
 .bank input[readonly]{background:#f1f6f4}
 @media(max-width:720px){.bank{padding:13px}.bankFields label{flex-basis:145px}.bank td select{max-width:155px}}

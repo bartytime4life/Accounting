@@ -110,7 +110,7 @@ def undo(db):
     ours = "(SELECT entry FROM opening_entries)"
     if db.execute(f"SELECT 1 FROM payments WHERE document IN {ours} OR id IN {ours}").fetchone():
         raise ValueError("A payment is recorded against an opening invoice or bill, so these balances must stay. Use a journal entry to correct them.")
-    if db.execute(f"""SELECT 1 FROM bank_rows WHERE entry IN {ours} UNION ALL
+    if db.execute(f"""SELECT 1 FROM bank_matches WHERE entry IN {ours} UNION ALL
                       SELECT 1 FROM opening_items WHERE entry IN {ours}""").fetchone() or db.execute(
             f"""SELECT 1 FROM lines l JOIN journal j ON j.id=l.entry JOIN statements s ON s.code=l.code
                 WHERE l.entry IN {ours} AND s.finished IS NOT NULL AND s.end>=j.day""").fetchone():

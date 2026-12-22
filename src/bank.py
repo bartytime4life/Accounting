@@ -23,6 +23,14 @@ def initialize(db):
             statement INTEGER NOT NULL REFERENCES statements(id) ON DELETE CASCADE,
             entry INTEGER REFERENCES journal(id), PRIMARY KEY(statement,entry)
         );
+        -- When one bank line covers several entries, the first is in bank_rows and the others are here.
+        CREATE TABLE IF NOT EXISTS bank_extra(
+            row INTEGER NOT NULL REFERENCES bank_rows(id) ON DELETE CASCADE,
+            entry INTEGER NOT NULL REFERENCES journal(id), PRIMARY KEY(row,entry)
+        );
+        CREATE VIEW IF NOT EXISTS bank_matches AS
+            SELECT id row, statement, entry FROM bank_rows WHERE entry IS NOT NULL
+            UNION ALL SELECT x.row, b.statement, x.entry FROM bank_extra x JOIN bank_rows b ON b.id=x.row;
     """)
 
 
@@ -130,14 +138,17 @@ def prepare(db, code, data, previous):
 
 def detail(db, s):
     code, sid = s['code'], s['id']
-    rows = [dict(r, cents=str(r['cents'])) for r in db.execute(
+    rows = [dict(r, cents=str(r['cents']), entries=[]) for r in db.execute(
         "SELECT * FROM bank_rows WHERE statement=? ORDER BY day,id", (sid,))]
+    index = {r['id']: r for r in rows}
+    for r in db.execute("SELECT row,entry FROM bank_matches WHERE statement=? ORDER BY entry", (sid,)):
+        index[r['row']]['entries'].append(r['entry'])
     first = not db.execute("SELECT 1 FROM statements WHERE code=? AND end<?", (code,s['start'])).fetchone()
-    prior = {r[0] for r in db.execute("""SELECT b.entry FROM bank_rows b JOIN statements t
-        ON t.id=b.statement WHERE t.code=? AND t.end<? AND b.entry IS NOT NULL""", (code,s['start']))}
+    prior = {r[0] for r in db.execute("""SELECT m.entry FROM bank_matches m JOIN statements t
+        ON t.id=m.statement WHERE t.code=? AND t.end<?""", (code,s['start']))}
     baseline = {r[0] for r in db.execute("""SELECT o.entry FROM opening_items o JOIN statements t
         ON t.id=o.statement WHERE t.code=?""", (code,))}
-    used = {r['entry'] for r in rows}
+    used = {key for r in rows for key in r['entries']}
     ledger = []
     book = cleared = base = deposits = payments = 0
     for r in db.execute("""SELECT j.id, j.day, j.memo, l.cents FROM journal j JOIN lines l
@@ -205,24 +216,32 @@ def request(db, data):
             db.execute("UPDATE statements SET finished=CURRENT_TIMESTAMP WHERE id=?", (sid,))
         elif action == 'discard':
             db.execute("DELETE FROM statements WHERE id=?", (sid,))
-        elif action in ('match','opening'):
+        elif action == 'match':
+            keys = data.get('entries', [data.get('entry')])
+            if not isinstance(keys,list) or not 1 <= len(keys) <= 200 or len({k for k in keys if type(k) is int}) != len(keys):
+                raise ValueError("Choose 1–200 different entries.")
+            free = {l['id']:int(l['cents']) for l in state['ledger'] if not l['matched'] and not l['opening']}
+            if any(k not in free for k in keys):
+                raise ValueError("Choose an available entry on this account.")
+            row = next((r for r in state['rows'] if r['id']==data.get('row')),None)
+            if not row or row['entry'] or sum(free[k] for k in keys) != int(row['cents']):
+                raise ValueError("Select an unmatched bank transaction and entries that add up to the same signed amount.")
+            db.execute("UPDATE bank_rows SET entry=? WHERE id=?", (keys[0],row['id']))
+            db.executemany("INSERT INTO bank_extra VALUES(?,?)", ((row['id'],k) for k in keys[1:]))
+        elif action == 'opening':
             line = next((l for l in state['ledger'] if l['id']==data.get('entry')),None)
             if not line or line['matched']:
                 raise ValueError("Choose an available entry on this account.")
-            if action == 'opening':
-                if not state['first'] or line['day'] >= latest['start']:
-                    raise ValueError("Only earlier postings can clear the first opening balance.")
-                if line['opening']:
-                    db.execute("DELETE FROM opening_items WHERE statement=? AND entry=?", (sid,line['id']))
-                else:
-                    db.execute("INSERT INTO opening_items VALUES(?,?)",(sid,line['id']))
+            if not state['first'] or line['day'] >= latest['start']:
+                raise ValueError("Only earlier postings can clear the first opening balance.")
+            if line['opening']:
+                db.execute("DELETE FROM opening_items WHERE statement=? AND entry=?", (sid,line['id']))
             else:
-                row = next((r for r in state['rows'] if r['id']==data.get('row')),None)
-                if not row or row['entry'] or line['opening'] or row['cents'] != line['cents']:
-                    raise ValueError("Select an unmatched posting with the same signed amount.")
-                db.execute("UPDATE bank_rows SET entry=? WHERE id=?", (line['id'],row['id']))
+                db.execute("INSERT INTO opening_items VALUES(?,?)",(sid,line['id']))
         elif action == 'undo':
-            db.execute("UPDATE bank_rows SET entry=NULL WHERE id=? AND statement=?", (data.get('row'),sid))
+            row = next((r['id'] for r in state['rows'] if r['id']==data.get('row')),None)
+            db.execute("DELETE FROM bank_extra WHERE row=?", (row,))
+            db.execute("UPDATE bank_rows SET entry=NULL WHERE id=?", (row,))
         else:
             raise ValueError("Unknown action.")
         return True
