@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from src import app, bank
+from src import app, bank, bankfiles
 
 
 class Reconcile(unittest.TestCase):
@@ -36,7 +36,7 @@ class Reconcile(unittest.TestCase):
             self.run_bank('import', **self.sample)
 
     def test_formats(self):
-        rows = bank.parse('\ufeffPosting Date,Memo,Debit,Credit\n31/01/2026,Fee,2.40,\n'
+        rows, _ = bankfiles.read('\ufeffPosting Date,Memo,Debit,Credit\n31/01/2026,Fee,2.40,\n'
                           '01/01/2026,Sale,,"$1,000.25"', 'DMY','2026-01-01','2026-01-31')
         self.assertEqual([r['cents'] for r in rows],['-240','100025'])
         self.assertEqual(bank.cents('($1,003.50)'), -100350)

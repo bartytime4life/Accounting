@@ -1,13 +1,13 @@
-"""CSV parsing and account-scoped statement reconciliation. Amounts are cents."""
-import csv
-import re
-from datetime import date, datetime, timedelta
-from io import StringIO
+"""Account-scoped statement reconciliation. Amounts are cents."""
+from datetime import date, timedelta
 
 if __package__:
-    from . import sorting
+    from . import bankfiles, sorting
+    from .bankfiles import cents, day
 else:
+    import bankfiles
     import sorting
+    from bankfiles import cents, day
 
 
 def initialize(db):
@@ -39,86 +39,6 @@ def initialize(db):
     """)
 
 
-def cents(raw):
-    if not isinstance(raw, str):
-        raise ValueError("Enter an amount.")
-    value = raw.strip()
-    if value.startswith('(') and value.endswith(')'):
-        value = '-' + value[1:-1]
-    if not re.fullmatch(r'(?:[+-]?\$?|\$[+-])(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?', value):
-        raise ValueError("Use a USD amount with at most two decimal places.")
-    whole, _, part = value.replace(',', '').replace('$', '').lstrip('+-').partition('.')
-    if len(whole) > 14:
-        raise ValueError("Amount is too large.")
-    return (-1 if '-' in value else 1) * (100 * int(whole) + int(part.ljust(2, '0')))
-
-
-def day(raw, order='MDY'):
-    if isinstance(raw, str):
-        for fmt in ('%Y-%m-%d', '%m/%d/%Y' if order == 'MDY' else '%d/%m/%Y'):
-            try:
-                return datetime.strptime(raw.strip(), fmt).date().isoformat()
-            except ValueError:
-                pass
-    raise ValueError("Invalid date. Check the selected date format.")
-
-
-def parse(raw, order, start, end):
-    if not isinstance(raw, str) or order not in ('MDY', 'DMY') or '\x00' in raw:
-        raise ValueError("Choose a UTF-8 CSV and a date format.")
-    reader = csv.reader(StringIO(raw.lstrip('\ufeff'), newline=''), strict=True)
-    headers = [h.strip().lower() for h in next(reader, [])]
-    if not headers or len(set(headers)) != len(headers):
-        raise ValueError("Provide a CSV header with distinct column names.")
-
-    def column(*aliases):
-        return next((headers.index(k) for k in aliases if k in headers), None)
-
-    dt = column('posting date', 'posted date', 'post date', 'date', 'transaction date')
-    desc = column('description', 'memo', 'payee', 'details', 'name')
-    amount = column('amount', 'transaction amount', 'signed amount')
-    debit = column('debit', 'debits', 'withdrawal', 'withdrawals', 'money out')
-    credit = column('credit', 'credits', 'deposit', 'deposits', 'money in')
-    ref = column('transaction id', 'fitid', 'transaction_id')
-    if dt is None or desc is None or (amount is None and None in (debit, credit)):
-        raise ValueError("Expected Date, Description and either Amount or Debit and Credit.")
-    if amount is not None and (debit is not None or credit is not None):
-        raise ValueError("Include only one amount format in the file.")
-    rows, seen, refs = [], set(), set()
-    for fields in reader:
-        if not fields or (len(fields) == 1 and not fields[0].strip()):
-            continue
-        try:
-            if len(fields) != len(headers):
-                raise ValueError("Column count differs from the header.")
-            posted = day(fields[dt], order)
-            if not start <= posted <= end:
-                raise ValueError("Outside the statement dates.")
-            memo = fields[desc].strip()
-            key = fields[ref].strip() if ref is not None else ''
-            if not memo or len(memo) > 500 or len(key) > 200:
-                raise ValueError("Check description (1–500 characters) and transaction ID (up to 200).")
-            if key and key in refs:
-                raise ValueError("Repeated transaction ID.")
-            refs.add(key)
-            if amount is not None:
-                value = cents(fields[amount])
-            else:
-                out, inc = (cents(fields[i].strip() or '0') for i in (debit, credit))
-                if min(out, inc) < 0 or (out and inc):
-                    raise ValueError("Use one positive debit or credit.")
-                value = inc - out
-            if not value:
-                raise ValueError("Zero transaction amount.")
-            identity = (posted, ' '.join(memo.casefold().split()), value)
-            rows.append(dict(day=posted, memo=memo, cents=str(value), ref=key,
-                             duplicate=identity in seen))
-            seen.add(identity)
-        except ValueError as error:
-            raise ValueError(f"CSV line {reader.line_num} — {error}") from error
-    return rows
-
-
 def prepare(db, code, data, previous):
     start, end = day(data.get('start')), day(data.get('end'))
     opening, ending = cents(data.get('opening')), cents(data.get('ending'))
@@ -131,14 +51,14 @@ def prepare(db, code, data, previous):
             raise ValueError("Start the day after the last statement. Overlapping or skipped periods are blocked.")
         if previous['ending'] != opening:
             raise ValueError("Opening balance must equal the previous ending balance.")
-    rows = parse(data.get('csv'), data.get('order'), start, end)
+    rows, outside = bankfiles.read(data.get('csv'), data.get('order'), start, end)
     known = {r[0] for r in db.execute("""SELECT ref FROM bank_rows b JOIN statements s
         ON b.statement=s.id WHERE s.code=? AND ref!=''""", (code,))}
     if any(r['ref'] in known for r in rows):
         raise ValueError("A transaction ID has already been imported for this account.")
     net = sum(int(r['cents']) for r in rows)
     return dict(start=start, end=end, opening=str(opening), ending=str(ending), rows=rows,
-                net=str(net), gap=str(ending-opening-net))
+                net=str(net), outside=outside, gap=str(ending-opening-net))
 
 
 def detail(db, s):
@@ -193,7 +113,7 @@ def request(db, data, field=None, amount=None, post=None):
             if action == 'preview':
                 return info
             if int(info['gap']):
-                raise ValueError("The CSV movement does not tie to the statement balances.")
+                raise ValueError("The transactions in the file do not tie to the statement balances.")
             if any(r['duplicate'] for r in info['rows']) and data.get('keep') is not True:
                 raise ValueError("Review repeated transactions before importing.")
             sid = db.execute("INSERT INTO statements(code,start,end,opening,ending) VALUES(?,?,?,?,?)",

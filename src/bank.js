@@ -43,7 +43,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     root.innerHTML = `<div class="bankBar">
       <label>Bank account<select id="bankAccount">${accounts.map(a=>option(a.code,a.code+' · '+a.name,code===a.code)).join('')}</select></label>
       ${latest?`<label>Statement<select id="statement">${state.history.map(s=>option(s.id,s.start+' – '+s.end+(s.finished?' · Reconciled':' · Draft'),s.id===id)).join('')}</select></label>`:''}
-      ${latest?.finished?'<button class="primary" data-do="new">Import CSV</button>':''}
+      ${latest?.finished?'<button class="primary" data-do="new">Import statement</button>':''}
       </div><p id="bankError" role="alert"></p><div id="bankBody"></div>`
     ref('bankAccount').onchange = event => {
       code = event.target.value
@@ -74,15 +74,15 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     ref('bankError').textContent=''
     ref('bankBody').innerHTML = `<form id="importForm">
       <h2>Import a bank statement</h2>
-      <p>Use a UTF-8 CSV with Date, Description and Amount, or separate Debit and Credit columns.
-      Deposits are positive and withdrawals negative in Amount. Include Transaction ID when available.</p>
+      <p>Download the transactions from your bank's website as CSV, QFX, QBO or OFX and choose the file as it is.
+      Enter the dates and balances from the statement. Transactions outside those dates are left out.</p>
       <div class="bankFields">
       <label>From<input type="date" name="start" required value="${start}" ${latest?'readonly':''}></label>
       <label>Through<input type="date" name="end" required></label>
       <label>Opening balance<input name="opening" required placeholder="0.00" value="${opening}" ${latest?'readonly':''}></label>
       <label>Ending balance<input name="ending" required placeholder="0.00"></label>
-      <label>CSV date format<select name="order"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select></label>
-      <label>Statement CSV<input id="file" type="file" accept=".csv,text/csv" required></label></div>
+      <label>Date order in the file<select name="order"><option value="MDY">Month first (01/31/2026)</option><option value="DMY">Day first (31/01/2026)</option></select></label>
+      <label>Bank file<input id="file" type="file" accept=".csv,.qfx,.qbo,.ofx,.txt,text/csv" required></label></div>
       <button class="primary">Preview statement</button> ${latest?action('Cancel','cancel'):''}
       <p>Preview and import leave journal balances unchanged. Only the parsed bank rows are saved.</p>
       </form><div id="preview"></div>`
@@ -97,10 +97,12 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       const current=version
       try {
         const file = ref('file').files[0]
-        if (file.size>3000000) throw Error('Choose a statement under 3 MB.')
+        if (file.size>3000000) throw Error('Choose a file under 3 MB.')
         const payload = Object.fromEntries(new FormData(form))
         form.inert=true
-        payload.csv = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+        const bytes = await file.arrayBuffer()
+        // Older bank files use the Windows alphabet instead of UTF-8.
+        try {payload.csv = new TextDecoder('utf-8',{fatal:true}).decode(bytes)} catch {payload.csv = new TextDecoder('windows-1252').decode(bytes)}
         if (current!==version || !form.isConnected) return
         const data = await api('preview',payload)
         if (current!==version || !form.isConnected) return
@@ -108,6 +110,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
         const repeats = data.rows.some(r=>r.duplicate)
         ref('bankError').textContent=''
         ref('preview').innerHTML = `<h3>${data.rows.length} bank transactions · Net ${dollars(data.net)}</h3>
+          ${data.outside?`<p>${data.outside===1?'1 transaction':data.outside+' transactions'} outside the statement dates left out.</p>`:''}
           ${table(['Date','Description','Transaction ID','Amount'],data.rows.map(r=>
             `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''))}
           <div class="bankBar">${data.gap!=='0'?`<b role="alert">Difference ${dollars(data.gap)}. Check the amounts, dates and file before importing.</b>`:
