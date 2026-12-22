@@ -29,6 +29,10 @@ def initialize(db):
             code TEXT NOT NULL REFERENCES accounts(code), cents INTEGER NOT NULL CHECK(cents>0),
             reference TEXT COLLATE NOCASE, UNIQUE(document,reference)
         );
+        CREATE TABLE IF NOT EXISTS letterhead(
+            id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, address TEXT NOT NULL,
+            email TEXT NOT NULL, phone TEXT NOT NULL, payment TEXT NOT NULL
+        );
     """)
 
 
@@ -43,6 +47,36 @@ def documents(db):
                            ON p.id=j.id ORDER BY j.day,p.id"""):
         docs[r['document']]['payments'].append(dict(r,cents=str(r['cents'])))
     return list(docs.values())
+
+
+def letterhead(db):
+    """What the business prints on its invoices, or None until it's filled in."""
+    row = db.execute("SELECT name,address,email,phone,payment FROM letterhead").fetchone()
+    return dict(row) if row else None
+
+
+def save_letterhead(db, obj, field):
+    name = field(obj,'name',100)
+    rest = [contacts.optional(obj,key,limit) for key,limit in (('address',300),('email',254),('phone',40),('payment',600))]
+    if rest[1] and '@' not in rest[1]:
+        raise ValueError("Enter a valid email address.")
+    db.execute("""INSERT INTO letterhead VALUES(1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,
+                  address=excluded.address,email=excluded.email,phone=excluded.phone,payment=excluded.payment""",(name,*rest))
+
+
+def invoice(db, key):
+    """One invoice with everything its PDF shows."""
+    doc = db.execute("""SELECT d.*, j.day, c.address, c.email FROM documents d JOIN journal j ON j.id=d.id
+                        LEFT JOIN contacts c ON c.id=d.contact WHERE d.id=? AND d.kind='invoice'""",
+                     (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
+    if not doc:
+        raise ValueError("Unknown invoice.")
+    paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?",(key,)).fetchone()[0]
+    return dict(number=doc['number'],party=doc['party'],issued=doc['day'],due=doc['due'],address=doc['address'] or '',
+                email=doc['email'] or '',total=doc['total'],tax=doc['tax'],tax_name=doc['tax_name'],tax_rate=doc['tax_rate'],
+                paid=paid,void=bool(doc['void_entry']),balance=0 if doc['void_entry'] else doc['total']-paid,
+                items=[dict(r) for r in db.execute(
+                    "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))])
 
 
 def iso(value):

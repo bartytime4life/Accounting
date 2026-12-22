@@ -297,7 +297,7 @@ class Online:
             label = f"/bank/{step}" if isinstance(step, str) else path
         if path == "/opening" and isinstance(data, dict) and data.get("undo"):
             label = "/opening/undo"
-        if label == "/bank/state":
+        if label in ("/bank/state", "/invoice-pdf"):
             with closing(self.store.books(key, user, label)) as db:
                 return app.act(db, path, data)
         if role == "accountant":

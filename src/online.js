@@ -171,6 +171,7 @@ const actions = {
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
+  '/letterhead':'Changed the business details on invoices',
   '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
   '/upgrade':'Updated these books for a new version of Ledger',
   '/bank/import':'Imported a bank statement','/bank/match':'Matched a bank transaction','/bank/undo':'Undid a bank match',

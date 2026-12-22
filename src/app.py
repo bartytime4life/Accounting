@@ -92,6 +92,9 @@ def save(db, route, obj):
         if route == "/import":
             db.execute("BEGIN IMMEDIATE")
             return importing.apply(db, obj, field)
+        if route == "/letterhead":
+            db.execute("BEGIN IMMEDIATE")
+            return billing.save_letterhead(db, obj, field)
         if route in ("/contacts", "/tax-rates"):
             db.execute("BEGIN IMMEDIATE")
             return (contacts if route == "/contacts" else tax).save(db, obj, field)
@@ -179,12 +182,13 @@ def snapshot(db):
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
-                    documents=billing.documents(db), opening=opening.status(db),
+                    documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
-           "/contacts", "/tax-rates", "/void", "/import", "/import/files")
+           "/contacts", "/tax-rates", "/void", "/import", "/import/files",
+           "/letterhead", "/invoice-pdf")
 
 
 def body_limit(path):
@@ -199,14 +203,22 @@ def act(db, path, body):
             return bank.request(db, body), 200, kind
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
-        if path == "/pdf":
+        if path in ("/pdf", "/invoice-pdf"):
             try:
                 if __package__:
+                    from .invoice_pdf import render
                     from .ledger_pdf import render_pdf
                 else:
+                    from invoice_pdf import render
                     from ledger_pdf import render_pdf
             except ImportError:
                 return "Install requirements.txt and run Ledger in its virtual environment.", 503, kind
+            if path == "/invoice-pdf":
+                invoice = billing.invoice(db, body.get("document") if isinstance(body, dict) else None)
+                business = billing.letterhead(db)
+                if not business:
+                    raise ValueError("Add your business details first.")
+                return render(business, invoice), 200, "application/pdf"
             return render_pdf(body), 200, "application/pdf"
         save(db, path, body)
     except (ValueError, csv.Error) as error:
