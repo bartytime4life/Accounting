@@ -8,7 +8,8 @@ Each system requires whoever runs Ledger to register it once as an app. That giv
 
 1. Register an app on the site below. For the redirect or callback address, enter `https://` + your Ledger address + `/connect/callback`.
 2. On the server, copy `deploy/connections.env.example` to `deploy/connections.env`, run `chmod 600 connections.env`, and fill in the ID and secret.
-3. Run `docker compose up -d` in `deploy`. The system then shows **Connect** under **Chart of accounts → Import**. Systems without keys show **Use files**.
+   On Windows, put them in `C:\ProgramData\Ledger\settings.env` instead, using the names in `connections.env.example`.
+3. Run `docker compose up -d` in `deploy`, or on Windows `Stop-ScheduledTask Ledger; Start-ScheduledTask Ledger`. The system then shows **Connect** under **Chart of accounts → Import**. Systems without keys show **Use files**.
 
 | System | Register at | Know before you start |
 | --- | --- | --- |

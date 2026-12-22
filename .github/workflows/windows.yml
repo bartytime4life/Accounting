@@ -1,0 +1,40 @@
+name: Windows
+on:
+  pull_request:
+    paths: [src/**, tests/**, deploy/windows/**, requirements.txt, .github/workflows/windows.yml]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  server:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Windows PowerShell 5.1, because that is what comes with Windows.
+      - name: Install, crash, back up, recover and update
+        shell: powershell
+        run: |
+          # GitHub's computer comes with a web server on port 80, which setup refuses to share.
+          iisreset /stop
+          ./tests/windows.ps1
+      - name: Logs
+        if: failure()
+        shell: powershell
+        run: Get-Content "$env:ProgramData\Ledger\logs\*.log", "$env:ProgramData\Ledger\web\caddy.log" -Tail 100 -ErrorAction SilentlyContinue
+  python:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
