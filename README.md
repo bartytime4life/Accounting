@@ -111,7 +111,7 @@ To run it on your own server with HTTPS, follow [the server guide](docs/server.m
 
 Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
 
-Not included yet: email delivery, email address verification, two-step sign-in, disk encryption and off-site copies. Set these up before storing customer records.
+Not included yet: email delivery, email address verification and two-step sign-in. Ledger does not encrypt its files, so use an encrypted disk. `online.py recover` rebuilds an empty data folder from the newest backups.
 
 ## Storage and limitations
 

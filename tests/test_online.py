@@ -386,6 +386,17 @@ class Backups(OnlineTest):
         self.assertEqual(len(daily()), 2)
         self.assertTrue(list((self.root / "backups" / "directory").glob("*.sqlite3")))
 
+    def test_recover_onto_a_new_server(self):
+        self.entry(self.owner, "one")
+        self.store.back_up_due(age=0)
+        with self.assertRaises(ValueError):
+            self.store.recover()
+        fresh = tenancy.Store(self.root / "new", self.root / "backups")
+        self.assertEqual(fresh.recover(), [])
+        browser = Browser(online.Online(fresh))
+        self.assertEqual(browser.post("/auth/login", email="owner@example.com", password=PASSWORD)[0], 200)
+        self.assertEqual([e["memo"] for e in browser.get(self.base + "/books")[1]["entries"]], ["Sale one"])
+
     def test_retention(self):
         folder = self.root / "backups" / self.company
         folder.mkdir()

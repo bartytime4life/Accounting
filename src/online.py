@@ -294,8 +294,13 @@ def main():
         for company, error in failures:
             print(f"Backup failed for {company}: {error}", file=sys.stderr)
         sys.exit("Some backups failed." if failures else print("Everything that changed is backed up."))
+    if len(sys.argv) == 2 and sys.argv[1] == "recover":
+        for name in store.recover():
+            print(f"No backup found for {name}. Its books will start empty.")
+        print("Recovered from the newest backups. Start Ledger and check each company.")
+        return
     if len(sys.argv) > 1:
-        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | back-up]")
+        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | back-up | recover]")
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite")
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
