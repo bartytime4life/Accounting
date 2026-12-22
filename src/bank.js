@@ -132,10 +132,11 @@ function createBankPanel({escapeText:esc,money,table,record}) {
     }
     const bankRows = d.rows.map(r=>{
       const matches = candidates.get(r.cents) || []
-      const linked = byId.get(r.entry)
-      let control = linked ? `<button class="link" data-entry="${linked.id}">${esc(entryLabel(linked))}</button> ${s.finished?'':action('Undo','undo',r.id)}` :
-        matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}` :
-        action('Create entry','record',r.id)
+      const linked = r.entries.map(key=>byId.get(key))
+      const several = !linked.length && available.length>1 ? action('Match several','several',r.id) : ''
+      const control = linked.length ? `${linked.map(l=>`<button class="link" data-entry="${l.id}">${esc(entryLabel(l))}</button>`).join(' ')} ${s.finished?'':action('Undo','undo',r.id)}` :
+        matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}${several}` :
+        action('Create entry','record',r.id)+several
       return `<tr><td>${r.day}</td><td>${esc(r.memo)}${r.ref?'<small>'+esc(r.ref)+'</small>':''}</td><td>${control}</td><td>${dollars(r.cents)}</td></tr>`
     }).join('')
     const adjusted = BigInt(s.ending)+BigInt(d.deposits)+BigInt(d.payments)
@@ -156,9 +157,46 @@ function createBankPanel({escapeText:esc,money,table,record}) {
         s.id===state.history[0].id?action('Reopen statement','reopen'):''}</div>`
   }
 
+  // One bank line can cover several entries, such as checks deposited together or a card payout less its fee.
+  function several(row) {
+    const target=BigInt(row.cents), days=l=>Math.abs(Date.parse(l.day)-Date.parse(row.day))
+    const other=l=>BigInt(l.cents)<0n!==target<0n
+    const items=state.detail.ledger.filter(l=>!l.matched && !l.opening).sort((a,b)=>other(a)-other(b) || days(a)-days(b))
+    const dialog=document.querySelector('#billingDialog'), current=root
+    dialog.onclick=null
+    dialog.innerHTML=`<div class="bar"><h2>Match several entries</h2><button type="button" id="shut" aria-label="Close">×</button></div>
+      <form><p><b>${esc(row.memo)}</b> · ${row.day} · ${dollars(target)}</p><p>Tick every entry this bank transaction covers.</p>
+      <div class="pickList">${items.map(l=>`<label class="tick"><input type="checkbox" value="${l.id}"><span>#${l.id} · ${l.day} · ${esc(l.memo)}</span><b>${dollars(l.cents)}</b></label>`).join('')}</div>
+      <p class="billTotal" aria-live="polite"></p><p role="alert"></p><footer><button class="primary">Match</button></footer></form>`
+    const form=dialog.querySelector('form'), save=form.querySelector('.primary')
+    const chosen=()=>items.filter(l=>form.querySelector(`[value="${l.id}"]`).checked)
+    const update=()=>{
+      const total=chosen().reduce((n,l)=>n+BigInt(l.cents),0n)
+      form.querySelector('.billTotal').textContent=`${dollars(total)} of ${dollars(target)}`+(total===target?'':` · Difference ${dollars(target-total)}`)
+      save.disabled=total!==target || !chosen().length
+    }
+    form.onchange=update
+    dialog.querySelector('#shut').onclick=()=>dialog.close()
+    form.onsubmit=async event=>{
+      event.preventDefault()
+      dialog.inert=true
+      try {
+        await api('match',{row:row.id,entries:chosen().map(l=>l.id)})
+        dialog.close()
+        if (current===root && current.isConnected) await refresh()
+      } catch(e) {
+        form.querySelector('[role=alert]').textContent=e instanceof TypeError?'Save unconfirmed. Refresh before retrying.':e.message
+      } finally {dialog.inert=false}
+    }
+    update()
+    dialog.showModal()
+    dialog.scrollTop=0
+  }
+
   async function handle(button) {
     const {do:task,key} = button.dataset
     if (task==='record') return record(code,state.detail.rows.find(r=>r.id===Number(key)))
+    if (task==='several') return several(state.detail.rows.find(r=>r.id===Number(key)))
     if (task==='new') return begin()
     if (task==='cancel') return refresh()
     const args={}
