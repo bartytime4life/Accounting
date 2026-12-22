@@ -26,7 +26,7 @@ Each system requires whoever runs Ledger to register it once as an app. That giv
 ## What Ledger does with the access
 
 - The person approves access on the other system's own site. Ledger never sees that password.
-- The access key stays in memory for at most ten minutes. Ledger reads once, then discards the key and asks the system to cancel it where that is supported.
+- The access key stays in memory for at most ten minutes. Ledger reads once, then discards the key and asks the system to cancel it where that is supported. If someone approves access but doesn't finish, Ledger can hold the key for one more minute, only to cancel it.
 - The company's change history records who read which system.
 - An owner or bookkeeper can connect. An accountant can't.
 

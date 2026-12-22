@@ -100,6 +100,7 @@ class Connections:
     def __init__(self, origin, settings):
         """settings: a function like os.environ.get, holding each system's app ID and secret."""
         self.callback = origin + "/connect/callback"
+        self.leaving = []
         self.keys, self.pending, self.lock, self.busy = {}, {}, threading.Lock(), threading.BoundedSemaphore(3)
         for name, provider in PROVIDERS.items():
             prefix = f"LEDGER_{name.upper().replace('-', '_')}_"
@@ -149,29 +150,47 @@ class Connections:
 
     def keep(self, job):
         with self.lock:
-            for earlier in self.pending.values():
-                if (earlier["user"], earlier["company"]) == (job["user"], job["company"]):
-                    earlier["until"] = 0  # Starting over ends the earlier attempt. sweep() cancels it.
+            # Starting over ends the earlier attempt, which also frees its place.
+            self.drop(lambda j: (j["user"], j["company"]) == (job["user"], job["company"]))
             if len(self.pending) >= 200:
                 raise ValueError("Too many connections are in progress. Try again in a few minutes.")
             key = secrets.token_urlsafe(32)
             self.pending[key] = job
             return key
 
-    def sweep(self):
-        """Forget and cancel access that was never used."""
-        with self.lock:
-            old = [self.pending.pop(k) for k in [k for k, j in self.pending.items() if j["until"] <= time.monotonic()]]
-        for job in old:
+    def drop(self, ended):
+        """Forget jobs now, and set aside any access for cancel(). Call with the lock held."""
+        for key in [k for k, j in self.pending.items() if ended(j)]:
+            job = self.pending.pop(key)
             if "token" in job:
-                self.disconnect(job, PROVIDERS[job["name"]])
+                self.leaving.append(dict(job, until=time.monotonic() + 60))
 
-    def sweep_forever(self, stop, every=5):
-        while not stop.wait(every):
-            try:
-                self.sweep()
-            except Exception as error:
-                print(f"Connection cleanup failed: {type(error).__name__}", file=sys.stderr, flush=True)
+    def sweep(self):
+        """Forget access that was never used. Makes no requests, so nothing can hold it up."""
+        now = time.monotonic()
+        with self.lock:
+            self.drop(lambda j: j["until"] <= now)
+            self.leaving = [j for j in self.leaving if j["until"] > now]
+
+    def cancel(self):
+        """Ask the other systems to cancel forgotten access. After a minute's wait, Ledger just discards it."""
+        while True:
+            with self.lock:
+                if not self.leaving:
+                    return
+                job = self.leaving.pop(0)
+            self.disconnect(job, PROVIDERS[job["name"]])
+
+    def start_cleaning(self):
+        def repeat(work):
+            while True:
+                time.sleep(5)
+                try:
+                    work()
+                except Exception as error:
+                    print(f"Connection cleanup failed: {type(error).__name__}", file=sys.stderr, flush=True)
+        for work in (self.sweep, self.cancel):
+            threading.Thread(target=repeat, args=(work,), daemon=True).start()
 
     def take(self, key, user, company=None):
         """Remove and return a job, if it belongs to this person. Each step can happen once."""
