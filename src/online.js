@@ -172,6 +172,8 @@ const actions = {
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
+  '/repeats/start':'Set up a repeating invoice','/repeats/post':'Posted repeating invoices',
+  '/repeats/skip':'Skipped a repeating invoice','/repeats/stop':'Stopped a repeating invoice',
   '/letterhead':'Changed the business details on invoices',
   '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
   '/upgrade':'Updated these books for a new version of Ledger',
