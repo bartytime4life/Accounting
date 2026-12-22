@@ -60,6 +60,10 @@ Account 3900 holds the other side of the unpaid items and returns to zero. **Ope
 
 Importing again later adds new accounts and contacts. Balances come in once. US dollars only.
 
+## Export everything
+
+On **Chart of accounts**, choose **Export** to download the whole set of books as spreadsheets in one ZIP file: every entry, account, invoice, bill, payment, credit, contact and bank transaction. Give it to an accountant, or use it to move to another system. Anyone with access to the company can export, including accountants, and the change history records it. An export can't be restored into Ledger. Use a backup for that.
+
 ## Invoices and bills
 
 - **Invoices** tracks customer receivables. Post an invoice to debit 1100 Accounts receivable and credit the revenue accounts selected on its items. Invoice numbers are unique across customers.

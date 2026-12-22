@@ -281,7 +281,7 @@ function startLedger() {
       if (i === page) $('h1').textContent = button.textContent
     })
     $('#filters').hidden = page !== 0
-    $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
+    $('#exportBooks').hidden = $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
     $('#post').hidden = page >= 7
@@ -426,6 +426,22 @@ function startLedger() {
     '<label>Code<input required name="code" pattern="[0-9]{3,8}" placeholder="3–8 digits"></label>'
     + '<label>Account name<input required name="name" maxlength="80"></label>'
     + '<label>Type<select name="kind" required><option value="">Choose type</option>'+options(books.types)+'</select></label>', 'Save account')
+  $('#exportBooks').onclick = async event => {
+    const button = event.target, {company} = document.documentElement.dataset, now = new Date()
+    button.disabled = true
+    $('#status').textContent = ''
+    try {
+      const response = await fetch('export',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      if (!response.ok) throw Error(await response.json())
+      const a = document.createElement('a')
+      a.download = ['Books',company,new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g,'-')+'.zip'
+      a.href = URL.createObjectURL(await response.blob())
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href),30000)
+    } catch (error) {
+      $('#status').textContent = 'Could not export the books. '+(error instanceof TypeError ? 'Check your connection and try again.' : error.message)
+    } finally { button.disabled = false }
+  }
   $('#pdf').onclick = () => exportReport('pdf')
   $('#csv').onclick = () => exportReport('csv')
   $('#closeBooks').onclick = () => {
