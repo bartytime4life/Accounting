@@ -292,13 +292,13 @@ class Online:
         if path == "/pdf":
             return app.act(None, path, data)
         label = path
+        if path == "/close" and isinstance(data, dict) and data.get("through") is None:
+            label = "/close/reopen"
         if path == "/bank":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/bank/{step}" if isinstance(step, str) else path
         if path == "/opening" and isinstance(data, dict) and data.get("undo"):
             label = "/opening/undo"
-        if path == "/close" and isinstance(data, dict) and data.get("through") is None:
-            label = "/close/reopen"
         if label in ("/bank/state", "/invoice-pdf"):
             with closing(self.store.books(key, user, label)) as db:
                 return app.act(db, path, data)
