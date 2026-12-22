@@ -1,0 +1,19 @@
+# Local financial records and generated outputs
+/data/*
+!/data/.gitkeep
+/reports/
+/exports/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local configuration
+.env
+.env.*
+!.env.example
+*.log
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+desktop.ini
