@@ -92,7 +92,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.</small>`,
-      'Post '+kind,fields=>['/documents',{kind,...fields,items:[...el('items').children].map(row=>({
+      'Post '+kind,fields=>['documents',{kind,...fields,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
         quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim()
       }))}])
@@ -161,7 +161,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <label>Payment amount<input name="amount" required inputmode="decimal" value="${decimal(d.balance)}"></label></div></fieldset>
         <label>Reference (optional)<input name="reference" maxlength="80"></label>
         <p>${eligible.length} eligible existing postings. Select one above if already entered. This records a payment in Ledger only. No money moves.</p>`,
-      'Record payment',({existing,...fields})=>['/payments',{document:d.id,...fields,...(existing?{existing:Number(existing)}:{})}])
+      'Record payment',({existing,...fields})=>['payments',{document:d.id,...fields,...(existing?{existing:Number(existing)}:{})}])
       el('existing').onchange=e=>{
         const link=!!e.target.value
         el('paymentFields').disabled=el('paymentFields').hidden=link

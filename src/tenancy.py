@@ -1,0 +1,511 @@
+"""People, companies, change history and backups for the online edition.
+
+Each company's books live in a separate SQLite file. The directory database holds only
+sign-ins and memberships. One server process owns the data folder.
+"""
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+if __package__:
+    from . import app
+else:
+    import app
+
+ROLES = ("owner", "bookkeeper", "accountant")
+SESSION_SECONDS = 14 * 86400
+INVITE_SECONDS = 7 * 86400
+RESET_SECONDS = 3600
+COMPANY_LIMIT = 20
+SCRYPT = dict(n=2**14, r=8, p=5)
+BACKUP_NAME = re.compile(r"\d{8}T\d{12}Z-(daily|manual|safety)\.sqlite3")
+
+
+class Denied(Exception):
+    """Missing, or not available to this person. Callers do not reveal which."""
+
+
+class Throttled(Exception):
+    pass
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def hash_password(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    return salt.hex() + ":" + hashlib.scrypt(password.encode(), salt=salt, **SCRYPT).hex()
+
+
+def check_password(password, stored):
+    return hmac.compare_digest(hash_password(password, bytes.fromhex(stored.partition(":")[0])), stored)
+
+
+def clean_email(value):
+    if not isinstance(value, str) or len(value) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value.strip()):
+        raise ValueError("Enter a valid email address.")
+    return value.strip().lower()
+
+
+def clean_password(value):
+    if not isinstance(value, str) or not 12 <= len(value) <= 200:
+        raise ValueError("Use a password of 12 to 200 characters.")
+    return value
+
+
+def private_dir(path):
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return path
+
+
+# Change history. Triggers record every row change inside the transaction that makes it, so
+# no route, including one added later, can change the books without a matching record.
+def install_audit(db):
+    db.commit()
+    db.execute("BEGIN IMMEDIATE")
+    with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS audit(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            user INTEGER NOT NULL, actor TEXT NOT NULL, request TEXT NOT NULL, action TEXT NOT NULL,
+            item TEXT NOT NULL, change TEXT NOT NULL, old TEXT, new TEXT)""")
+        for (name,) in list(db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'audit_*'")):
+            db.execute(f'DROP TRIGGER "{name}"')
+        for change in ("UPDATE", "DELETE"):
+            db.execute(f"""CREATE TRIGGER audit_keep_{change} BEFORE {change} ON audit
+                           BEGIN SELECT RAISE(ABORT, 'Change history is permanent.'); END""")
+        tables = [r[0] for r in db.execute("""SELECT name FROM sqlite_master
+            WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name!='audit'""")]
+        for table in tables:
+            columns = [r["name"] for r in db.execute(f'PRAGMA table_info("{table}")')]
+
+            def values(row):
+                return "json_object(" + ",".join(f"'{c}',{row}.\"{c}\"" for c in columns) + ")"
+            for change, old, new in (("INSERT", "NULL", values("NEW")),
+                                     ("UPDATE", values("OLD"), values("NEW")),
+                                     ("DELETE", values("OLD"), "NULL")):
+                db.execute(f"""CREATE TRIGGER "audit_{table}_{change}" AFTER {change} ON "{table}" BEGIN
+                    INSERT INTO audit(user,actor,request,action,item,change,old,new) VALUES(
+                    ledger_context(0),ledger_context(1),ledger_context(2),ledger_context(3),
+                    '{table}','{change}',{old},{new}); END""")
+
+
+def verify(db):
+    """Raise unless a set of books is readable, consistent and balanced."""
+    if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or db.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("The books failed an integrity check.")
+    if db.execute("SELECT 1 FROM lines GROUP BY entry HAVING sum(cents)!=0").fetchone():
+        raise ValueError("The books contain an unbalanced entry.")
+
+
+class Store:
+    def __init__(self, root, backups=None):
+        self.root = private_dir(Path(root))
+        self.books_dir = private_dir(self.root / "books")
+        self.backup_dir = private_dir(Path(backups) if backups else self.root / "backups")
+        self.ready, self.locks, self.guard = set(), {}, threading.Lock()
+        self.dummy = hash_password(secrets.token_hex(16))
+        with closing(self.directory()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS users(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL, password TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+                CREATE TABLE IF NOT EXISTS companies(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+                CREATE TABLE IF NOT EXISTS members(
+                    company TEXT NOT NULL REFERENCES companies(id), user INTEGER NOT NULL REFERENCES users(id),
+                    role TEXT NOT NULL CHECK(role IN ('owner','bookkeeper','accountant')),
+                    PRIMARY KEY(company,user));
+                CREATE TABLE IF NOT EXISTS sessions(
+                    token TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS invites(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT UNIQUE NOT NULL,
+                    company TEXT NOT NULL REFERENCES companies(id), role TEXT NOT NULL,
+                    label TEXT NOT NULL, expires INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS resets(
+                    token TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key,at);
+            """)
+
+    def directory(self):
+        return app.connect(self.root / "directory.sqlite3")
+
+    @contextmanager
+    def change(self):
+        """One directory transaction that takes the write lock before reading."""
+        with closing(self.directory()) as db:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                yield db
+
+    # Sign-in
+
+    def limit(self, *rules):
+        """Count an attempt against each (key, maximum, seconds) and stop when one is used up."""
+        now = int(time.time())
+        with self.change() as db:
+            db.execute("DELETE FROM attempts WHERE at<?", (now - 86400,))
+            blocked = any(db.execute("SELECT count(*) FROM attempts WHERE key=? AND at>?",
+                                     (key, now - seconds)).fetchone()[0] >= most for key, most, seconds in rules)
+            if not blocked:
+                db.executemany("INSERT INTO attempts VALUES(?,?)", [(key, now) for key, _, _ in rules])
+        if blocked:
+            raise Throttled("Too many attempts. Wait 15 minutes and try again.")
+
+    def register(self, email, name, password, invite=None, open_signup=True):
+        email, password = clean_email(email), hash_password(clean_password(password))
+        name = app.field(dict(name=name), "name", 80)
+        with self.change() as db:
+            if not open_signup and not self.find_invite(db, invite):
+                raise ValueError("Ask a company owner for an invitation link.")
+            if db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+                raise ValueError("That email already has an account. Sign in instead.")
+            return db.execute("INSERT INTO users(email,name,password) VALUES(?,?,?)",
+                              (email, name, password)).lastrowid
+
+    def login(self, email, password, address=None):
+        email = clean_email(email)
+        if not isinstance(password, str) or len(password) > 200:
+            raise ValueError("Email or password is incorrect.")
+        rules = [(f"login:{email}:{address}", 10, 900), (f"login:{email}", 50, 900)]
+        if address:
+            rules.append((f"login-from:{address}", 100, 900))
+        self.limit(*rules)
+        with closing(self.directory()) as db:
+            user = db.execute("SELECT id,password FROM users WHERE email=?", (email,)).fetchone()
+        # Hash either way so response time does not reveal which emails have accounts.
+        if not check_password(password, user["password"] if user else self.dummy) or not user:
+            raise ValueError("Email or password is incorrect.")
+        with self.change() as db:
+            db.execute("DELETE FROM attempts WHERE key=?", (rules[0][0],))
+        return user["id"]
+
+    def start_session(self, user):
+        token, now = secrets.token_urlsafe(32), int(time.time())
+        with self.change() as db:
+            db.execute("DELETE FROM sessions WHERE expires<?", (now,))
+            db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), user, now + SESSION_SECONDS))
+        return token
+
+    def session_user(self, token):
+        with closing(self.directory()) as db:
+            return db.execute("""SELECT u.id,u.email,u.name FROM sessions s JOIN users u ON u.id=s.user
+                                 WHERE s.token=? AND s.expires>?""", (digest(token or ""), int(time.time()))).fetchone()
+
+    def end_session(self, token):
+        with self.change() as db:
+            db.execute("DELETE FROM sessions WHERE token=?", (digest(token or ""),))
+
+    def set_password(self, db, user, password):
+        db.execute("UPDATE users SET password=? WHERE id=?", (password, user))
+        db.execute("DELETE FROM sessions WHERE user=?", (user,))
+        db.execute("DELETE FROM resets WHERE user=?", (user,))
+
+    def change_password(self, user, current, new):
+        self.limit((f"password:{user}", 10, 900))
+        with closing(self.directory()) as db:
+            stored = db.execute("SELECT password FROM users WHERE id=?", (user,)).fetchone()[0]
+        if not isinstance(current, str) or len(current) > 200 or not check_password(current, stored):
+            raise ValueError("Current password is incorrect.")
+        hashed = hash_password(clean_password(new))
+        with self.change() as db:
+            self.set_password(db, user, hashed)
+
+    def reset_token(self, email):
+        with self.change() as db:
+            user = db.execute("SELECT id FROM users WHERE email=?", (clean_email(email),)).fetchone()
+            if not user:
+                raise ValueError("No account uses that email.")
+            token = secrets.token_urlsafe(32)
+            db.execute("INSERT INTO resets VALUES(?,?,?)", (digest(token), user["id"], int(time.time()) + RESET_SECONDS))
+            return token
+
+    def reset_password(self, token, new):
+        hashed = hash_password(clean_password(new))
+        with self.change() as db:
+            row = db.execute("SELECT user FROM resets WHERE token=? AND expires>?",
+                             (digest(str(token)), int(time.time()))).fetchone()
+            if not row:
+                raise ValueError("This reset link has expired or was already used.")
+            self.set_password(db, row["user"], hashed)
+
+    # Companies and people
+
+    def companies(self, user):
+        with closing(self.directory()) as db:
+            return [dict(r) for r in db.execute("""SELECT c.id,c.name,m.role FROM members m
+                JOIN companies c ON c.id=m.company WHERE m.user=? ORDER BY c.name COLLATE NOCASE""", (user,))]
+
+    def membership(self, user, company):
+        with closing(self.directory()) as db:
+            row = db.execute("""SELECT c.id,c.name,m.role FROM members m JOIN companies c ON c.id=m.company
+                                WHERE m.user=? AND m.company=?""", (user, company)).fetchone()
+        if not row:
+            raise Denied()
+        return dict(row)
+
+    def create_company(self, user, name):
+        name, company = app.field(dict(name=name), "name", 100), secrets.token_hex(8)
+        with self.change() as db:
+            if db.execute("SELECT count(*) FROM members WHERE user=? AND role='owner'",
+                          (user["id"],)).fetchone()[0] >= COMPANY_LIMIT:
+                raise ValueError(f"One person can own up to {COMPANY_LIMIT} companies.")
+            db.execute("INSERT INTO companies(id,name) VALUES(?,?)", (company, name))
+            db.execute("INSERT INTO members VALUES(?,?,'owner')", (company, user["id"]))
+        self.note(company, user, "/companies", new=name)
+        return company
+
+    def find_invite(self, db, token):
+        return db.execute("""SELECT i.*,c.name FROM invites i JOIN companies c ON c.id=i.company
+            WHERE i.token=? AND i.expires>?""", (digest(str(token)), int(time.time()))).fetchone()
+
+    def invite_details(self, token):
+        with closing(self.directory()) as db:
+            row = self.find_invite(db, token)
+        if not row:
+            raise ValueError("This invitation has expired, was cancelled or was already used.")
+        return dict(company=row["name"], role=row["role"])
+
+    def invite(self, company, user, role, label):
+        if role not in ROLES:
+            raise ValueError("Choose a role.")
+        label, token = app.field(dict(name=label), "name", 100), secrets.token_urlsafe(32)
+        with self.change() as db:
+            self.require_owner(db, company, user)
+            db.execute("DELETE FROM invites WHERE expires<?", (int(time.time()),))
+            db.execute("INSERT INTO invites(token,company,role,label,expires) VALUES(?,?,?,?,?)",
+                       (digest(token), company, role, label, int(time.time()) + INVITE_SECONDS))
+        self.note(company, user, "/team/invite", new=f"{label} · {role}")
+        return token
+
+    def cancel_invite(self, company, user, key):
+        with self.change() as db:
+            self.require_owner(db, company, user)
+            row = db.execute("SELECT label FROM invites WHERE id=? AND company=?", (key, company)).fetchone()
+            if not row:
+                raise ValueError("That invitation is no longer open.")
+            db.execute("DELETE FROM invites WHERE id=?", (key,))
+        self.note(company, user, "/team/cancel", old=row["label"])
+
+    def accept(self, user, token):
+        with self.change() as db:
+            row = self.find_invite(db, token)
+            if not row:
+                raise ValueError("This invitation has expired, was cancelled or was already used.")
+            if db.execute("SELECT 1 FROM members WHERE company=? AND user=?", (row["company"], user["id"])).fetchone():
+                raise ValueError("You already have access to this company.")
+            db.execute("INSERT INTO members VALUES(?,?,?)", (row["company"], user["id"], row["role"]))
+            db.execute("DELETE FROM invites WHERE id=?", (row["id"],))
+        self.note(row["company"], user, "/team/join", new=row["role"])
+        return row["company"]
+
+    def team(self, company):
+        with closing(self.directory()) as db:
+            return dict(
+                members=[dict(r) for r in db.execute("""SELECT u.id,u.name,u.email,m.role FROM members m
+                    JOIN users u ON u.id=m.user WHERE m.company=? ORDER BY u.name COLLATE NOCASE""", (company,))],
+                invites=[dict(r) for r in db.execute("""SELECT id,label,role,expires FROM invites
+                    WHERE company=? AND expires>? ORDER BY id""", (company, int(time.time())))])
+
+    def require_owner(self, db, company, user):
+        # Rechecked under the write lock in case access was removed while the request waited.
+        if not db.execute("SELECT 1 FROM members WHERE company=? AND user=? AND role='owner'",
+                          (company, user["id"])).fetchone():
+            raise Denied()
+
+    def set_role(self, company, user, person, role):
+        """Change a member's role, or remove the member when role is None."""
+        if role is not None and role not in ROLES:
+            raise ValueError("Choose a role.")
+        with self.change() as db:
+            self.require_owner(db, company, user)
+            row = db.execute("""SELECT m.role,u.email FROM members m JOIN users u ON u.id=m.user
+                                WHERE m.company=? AND m.user=?""", (company, person)).fetchone()
+            if not row:
+                raise ValueError("That person no longer has access.")
+            owners = db.execute("SELECT count(*) FROM members WHERE company=? AND role='owner'", (company,)).fetchone()[0]
+            if row["role"] == "owner" and role != "owner" and owners == 1:
+                raise ValueError("Make someone else an owner first. A company needs at least one.")
+            if role:
+                db.execute("UPDATE members SET role=? WHERE company=? AND user=?", (role, company, person))
+            else:
+                db.execute("DELETE FROM members WHERE company=? AND user=?", (company, person))
+        self.note(company, user, "/team/role" if role else "/team/remove",
+                  old=f"{row['email']} · {row['role']}", new=role and f"{row['email']} · {role}")
+
+    # Books
+
+    def lock(self, company):
+        with self.guard:
+            return self.locks.setdefault(company, threading.RLock())
+
+    def open_file(self, path, user, action):
+        context = (user["id"], f"{user['name']} <{user['email']}>", secrets.token_hex(8), action)
+        db = app.connect(path)
+        db.execute("PRAGMA recursive_triggers = ON")  # INSERT OR REPLACE also records the old row.
+        db.create_function("ledger_context", 1, lambda i: context[i])
+        return db
+
+    def books(self, company, user, action):
+        """Open a company's books. Callers check membership first."""
+        path = self.books_dir / f"{company}.sqlite3"
+        with self.lock(company):
+            db = self.open_file(path, user, action)
+            if company not in self.ready:
+                try:
+                    app.initialize(db)
+                    install_audit(db)
+                except BaseException:
+                    db.close()
+                    raise
+                os.chmod(path, 0o600)
+                self.ready.add(company)
+            return db
+
+    def note(self, company, user, action, old=None, new=None):
+        with closing(self.books(company, user, action)) as db:
+            self.write_note(db, old, new)
+
+    def write_note(self, db, old=None, new=None):
+        with db:
+            db.execute("""INSERT INTO audit(user,actor,request,action,item,change,old,new) VALUES(
+                ledger_context(0),ledger_context(1),ledger_context(2),ledger_context(3),'company','EVENT',?,?)""",
+                       (old, new))
+
+    def history(self, company, user, before=None):
+        """Recent changes grouped by request, with up to 40 rows of detail each."""
+        if before is not None and (type(before) is not int or not 0 < before < 2**63):
+            raise ValueError("Invalid page.")
+        with closing(self.books(company, user, "/history")) as db:
+            rows = list(db.execute("""
+                WITH recent AS (SELECT request, max(id) last FROM audit GROUP BY request
+                                HAVING last<? ORDER BY last DESC LIMIT 50),
+                numbered AS (SELECT a.*, r.last, row_number() OVER (PARTITION BY a.request ORDER BY a.id) n,
+                             count(*) OVER (PARTITION BY a.request) total
+                             FROM audit a JOIN recent r ON r.request=a.request)
+                SELECT * FROM numbered WHERE n<=40 ORDER BY last DESC, id""", (before or 2**63 - 1,)))
+        groups = {}
+        for r in rows:
+            group = groups.setdefault(r["request"], dict(id=r["last"], at=r["at"], actor=r["actor"],
+                                                         action=r["action"], total=r["total"], rows=[]))
+            group["rows"].append({k: r[k] for k in ("item", "change", "old", "new")})
+        return list(groups.values())
+
+    # Backups
+
+    def backups(self, company):
+        folder = self.backup_dir / company
+        if not folder.is_dir():
+            return []
+        return [dict(name=p.name, kind=BACKUP_NAME.fullmatch(p.name)[1], size=p.stat().st_size,
+                     at=datetime.strptime(p.name[:21], "%Y%m%dT%H%M%S%f").strftime("%Y-%m-%d %H:%M:%S"))
+                for p in sorted(folder.iterdir(), reverse=True) if BACKUP_NAME.fullmatch(p.name)]
+
+    def backup_path(self, company, name):
+        if name not in {b["name"] for b in self.backups(company)}:
+            raise ValueError("That backup is no longer available.")
+        return self.backup_dir / company / name
+
+    def copy_verified(self, source, target, check):
+        """Write beside the target and rename, so an interrupted copy never looks complete."""
+        partial = target.with_suffix(".partial")
+        partial.unlink(missing_ok=True)
+        try:
+            with closing(sqlite3.connect(source)) as live, closing(sqlite3.connect(partial)) as copy:
+                live.backup(copy)
+                check(copy)
+            os.chmod(partial, 0o600)
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
+
+    def back_up(self, company, kind="daily"):
+        folder = private_dir(self.backup_dir / company)
+        name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
+        with self.lock(company):
+            self.copy_verified(self.books_dir / f"{company}.sqlite3", folder / name, verify)
+        self.prune(company)
+        return name
+
+    def prune(self, company):
+        """Keep 35 daily backups, the first of each of the last 12 months, and 20 of each other kind."""
+        files = self.backups(company)
+        daily = [b["name"] for b in files if b["kind"] == "daily"]
+        months = {}
+        for name in daily:
+            months[name[:6]] = name
+        keep = set(daily[:35]) | set(sorted(months.values(), reverse=True)[:12])
+        for kind in ("manual", "safety"):
+            keep |= set([b["name"] for b in files if b["kind"] == kind][:20])
+        for b in files:
+            if b["name"] not in keep:
+                (self.backup_dir / company / b["name"]).unlink()
+
+    def restore(self, company, user, name):
+        """Return books to a backup. Current books are saved first and the history is never rewound."""
+        source, live = self.backup_path(company, name), self.books_dir / f"{company}.sqlite3"
+        staged = self.root / f"restore-{company}.sqlite3"
+        with self.lock(company):
+            safety = self.back_up(company, "safety")
+            try:
+                self.copy_verified(source, staged, verify)
+                with closing(self.open_file(staged, user, "/backups/restore")) as db:
+                    app.initialize(db)
+                    install_audit(db)
+                    db.execute("ATTACH ? AS live", (str(live),))
+                    with db:
+                        db.execute("""INSERT INTO audit SELECT * FROM live.audit
+                                      WHERE id>(SELECT coalesce(max(id),0) FROM main.audit)""")
+                    db.execute("DETACH live")
+                    self.write_note(db, old=safety, new=name)
+                    verify(db)
+                with closing(sqlite3.connect(staged)) as new, closing(sqlite3.connect(live)) as current:
+                    new.backup(current)
+            finally:
+                staged.unlink(missing_ok=True)
+        return safety
+
+    def back_up_due(self, age=86400):
+        """Back up everything changed since its last daily copy. Returns failures without stopping."""
+        failures = []
+        with closing(self.directory()) as db:
+            companies = [r[0] for r in db.execute("SELECT id FROM companies")]
+        for company in companies:
+            try:
+                last = next((b["name"] for b in self.backups(company) if b["kind"] == "daily"), None)
+                if last:
+                    taken = (self.backup_dir / company / last).stat().st_mtime
+                    changed = (self.books_dir / f"{company}.sqlite3").stat().st_mtime > taken
+                    if not changed or time.time() - taken < age:
+                        continue
+                self.back_up(company)
+            except (OSError, ValueError, sqlite3.Error) as error:
+                failures.append((company, error))
+        try:
+            self.back_up_directory(age)
+        except (OSError, ValueError, sqlite3.Error) as error:
+            failures.append(("directory", error))
+        return failures
+
+    def back_up_directory(self, age):
+        folder = private_dir(self.backup_dir / "directory")
+        files = sorted(folder.glob("*.sqlite3"), reverse=True)
+        if files and time.time() - files[0].stat().st_mtime < age:
+            return
+
+        def check(db):
+            if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise ValueError("The sign-in directory failed an integrity check.")
+        name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + "Z.sqlite3"
+        self.copy_verified(self.root / "directory.sqlite3", folder / name, check)
+        for old in files[34:]:
+            old.unlink()

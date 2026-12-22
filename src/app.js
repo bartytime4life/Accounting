@@ -195,7 +195,7 @@ function startLedger() {
     try {
       let blob
       if (format === 'pdf') {
-        const response = await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
         if (!response.ok) throw Error(await response.json())
         blob = await response.blob()
       } else blob = new Blob(['\uFEFF',csvText(data)],{type:'text/csv;charset=utf-8'})
@@ -219,7 +219,7 @@ function startLedger() {
   const table = (heads, rows) => '<div class="scroll"><table class="' + (heads[2] === 'Debit' ? 'amounts' : '') + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
   async function load() {
     try {
-      const response = await fetch('/books')
+      const response = await fetch('books')
       if (!response.ok) throw Error()
       books = await response.json()
       names = new Map(books.accounts.map(a => [a.code, escapeText(a.name)]))
@@ -436,7 +436,7 @@ function startLedger() {
     if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
     event.submitter.disabled = true
     try {
-      const response = await fetch(entry ? '/entries' : $('#flowRoles') ? '/flows' : '/accounts', {
+      const response = await fetch(entry ? 'entries' : $('#flowRoles') ? 'flows' : 'accounts', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       })
       if (!response.ok) {

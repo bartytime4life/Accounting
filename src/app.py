@@ -167,6 +167,38 @@ def snapshot(db):
                     documents=billing.documents(db))
 
 
+ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments")
+
+
+def body_limit(path):
+    return 4194304 if path in ("/pdf", "/bank") else 65536
+
+
+def act(db, path, body):
+    """Run one action. Returns the response data, status and content type."""
+    kind = "application/json"
+    try:
+        if path == "/bank":
+            return bank.request(db, body), 200, kind
+        if path == "/pdf":
+            try:
+                if __package__:
+                    from .ledger_pdf import render_pdf
+                else:
+                    from ledger_pdf import render_pdf
+            except ImportError:
+                return "Install requirements.txt and run Ledger in its virtual environment.", 503, kind
+            return render_pdf(body), 200, "application/pdf"
+        save(db, path, body)
+    except (ValueError, csv.Error) as error:
+        return str(error), 400, kind
+    except sqlite3.IntegrityError:
+        if path in ("/documents", "/payments"):
+            return "Duplicate document number, payment reference or posting. Refresh and verify.", 409, kind
+        return "Check for a duplicate account, repeated submission or unknown account.", 409, kind
+    return True, 201, kind
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, mime="application/json"):
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
@@ -199,31 +231,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
-        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments"):
+        if self.path not in ACTIONS:
             return self.reply("Unknown action.", 404)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= (4194304 if self.path in ("/pdf", "/bank") else 65536):
+            if not 0 < size <= body_limit(self.path):
                 raise ValueError("Invalid request size.")
             body = json.loads(self.rfile.read(size))
-            if self.path == "/bank":
-                with closing(connect()) as db:
-                    return self.reply(bank.request(db, body))
-            if self.path == "/pdf":
-                try:
-                    from ledger_pdf import render_pdf
-                except ImportError:
-                    return self.reply("Install requirements.txt and run Ledger in its virtual environment.", 503)
-                return self.reply(render_pdf(body), mime="application/pdf")
-            with closing(connect()) as db:
-                save(db, self.path, body)
-        except (ValueError, csv.Error) as error:
+        except ValueError as error:
             return self.reply(str(error), 400)
-        except sqlite3.IntegrityError:
-            if self.path in ("/documents", "/payments"):
-                return self.reply("Duplicate document number, payment reference or posting. Refresh and verify.", 409)
-            return self.reply("Check for a duplicate account, repeated submission or unknown account.", 409)
-        self.reply(True, 201)
+        with closing(connect()) as db:
+            self.reply(*act(db, self.path, body))
 
 
 if __name__ == "__main__":

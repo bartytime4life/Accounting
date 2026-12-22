@@ -1,0 +1,302 @@
+"""Online edition: many people and companies behind one web address.
+
+Settings come from the environment. See README for deployment.
+"""
+import json
+import os
+import re
+import sys
+import threading
+import traceback
+from contextlib import closing
+from http.cookies import CookieError, SimpleCookie
+from pathlib import Path
+from urllib.parse import urlsplit
+
+if __package__:
+    from . import app, tenancy
+else:
+    import app
+    import tenancy
+
+ROOT = Path(__file__).resolve().parent
+STATUS = {200: "200 OK", 201: "201 Created", 303: "303 See Other", 400: "400 Bad Request", 401: "401 Unauthorized",
+          403: "403 Forbidden", 404: "404 Not Found", 409: "409 Conflict", 413: "413 Content Too Large",
+          429: "429 Too Many Requests", 500: "500 Internal Server Error", 503: "503 Service Unavailable"}
+TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
+COMPANY = re.compile(r"/c/([0-9a-f]{16})(/.*)?")
+JSON = "application/json"
+
+
+class Stop(Exception):
+    def __init__(self, status, message, headers=()):
+        self.reply = (message, status, JSON, headers)
+
+
+class Online:
+    """WSGI application."""
+
+    def __init__(self, store, url="http://127.0.0.1:8766", open_signup=True):
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.netloc or parts.path.strip("/"):
+            raise ValueError("LEDGER_URL must look like https://ledger.example.com")
+        if parts.scheme == "http" and parts.hostname not in ("127.0.0.1", "localhost"):
+            raise ValueError("LEDGER_URL must use https, except on this computer.")
+        self.store, self.open_signup = store, open_signup
+        self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
+        self.secure = parts.scheme == "https"
+        self.cookie = "__Host-ledger" if self.secure else "ledger"
+
+    def __call__(self, env, start):
+        try:
+            data, status, kind, *extra = self.route(env)
+        except Stop as stop:
+            data, status, kind, *extra = stop.reply
+        except tenancy.Denied:
+            data, status, kind, extra = "Not found.", 404, JSON, []
+        except tenancy.Throttled as error:
+            data, status, kind, extra = str(error), 429, JSON, []
+        except ValueError as error:
+            data, status, kind, extra = str(error), 400, JSON, []
+        except Exception:
+            traceback.print_exc(file=env["wsgi.errors"])
+            data, status, kind, extra = "Something went wrong. Reload and check before retrying.", 500, JSON, []
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        headers = [("Content-Type", kind if "/" in kind and not kind.startswith("text/") and kind != JSON
+                    else kind + "; charset=utf-8"),
+                   ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
+                   ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
+                   ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin"),
+                   *(extra[0] if extra else ())]
+        if self.secure:
+            headers.append(("Strict-Transport-Security", "max-age=31536000"))
+        start(STATUS[status], headers)
+        return [body]
+
+    # Helpers
+
+    def token(self, env):
+        try:
+            cookie = SimpleCookie(env.get("HTTP_COOKIE", "")).get(self.cookie)
+        except CookieError:
+            return None
+        return cookie.value if cookie else None
+
+    def set_cookie(self, token):
+        age = tenancy.SESSION_SECONDS if token else 0
+        return [("Set-Cookie", f"{self.cookie}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
+                 + ("; Secure" if self.secure else ""))]
+
+    def body(self, env, limit=65536):
+        try:
+            size = int(env.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            size = 0
+        if size > limit:
+            raise Stop(413, "That request is too large.")
+        try:
+            return json.loads(env["wsgi.input"].read(size))
+        except (ValueError, RecursionError):
+            raise Stop(400, "Invalid request.") from None
+
+    def file(self, name, extra=()):
+        path = ROOT / name
+        return path.read_bytes(), 200, TYPES[path.suffix], extra
+
+    # Routes
+
+    def route(self, env):
+        method, path = env["REQUEST_METHOD"], env.get("PATH_INFO") or "/"
+        if path == "/healthz" and method == "GET":
+            return True, 200, JSON
+        if env.get("HTTP_HOST") != self.host:
+            raise Stop(403, "Unknown address.")
+        if method == "POST":
+            # Browsers always send Origin on POST, so another site cannot act for a signed-in person.
+            if env.get("HTTP_ORIGIN") != self.origin or env.get("CONTENT_TYPE", "").split(";")[0].strip() != JSON:
+                raise Stop(403, "Invalid request.")
+        elif method != "GET":
+            raise Stop(404, "Not found.")
+        if method == "GET" and path in ("/style.css", "/online.css", "/online.js"):
+            return self.file(path[1:])
+        if method == "GET" and path in ("/login", "/signup", "/invite", "/reset"):
+            return self.file("online.html")
+        user = self.store.session_user(self.token(env))
+        if method == "POST" and path.startswith("/auth/"):
+            return self.auth(env, path[5:], user)
+        if not user:
+            page = COMPANY.fullmatch(path)
+            if method == "GET" and (path == "/" or page and page[2] in (None, "/", "/settings")):
+                return b"", 303, "text/html", [("Location", "/login")]
+            raise Stop(401, "Your session has ended. Sign in again.")
+        if path == "/" and method == "GET":
+            return self.file("online.html")
+        if path == "/me" and method == "GET":
+            return dict(name=user["name"], email=user["email"], companies=self.store.companies(user["id"])), 200, JSON
+        if path == "/companies" and method == "POST":
+            data = self.fields(env, "name")
+            return self.store.create_company(user, data["name"]), 201, JSON
+        match = COMPANY.fullmatch(path)
+        if match:
+            return self.company(env, method, match[1], match[2], user)
+        raise Stop(404, "Not found.")
+
+    def fields(self, env, *names):
+        data = self.body(env)
+        if not isinstance(data, dict):
+            raise Stop(400, "Invalid request.")
+        return {name: data.get(name) for name in names}
+
+    def auth(self, env, path, user):
+        store = self.store
+        address = env.get("REMOTE_ADDR")
+        # Without a trusted proxy setting, a local proxy makes everyone look like this computer.
+        address = None if address in ("127.0.0.1", "::1") else address
+        if path == "/login":
+            data = self.fields(env, "email", "password")
+            return True, 200, JSON, self.set_cookie(
+                store.start_session(store.login(data["email"], data["password"], address)))
+        if path == "/signup":
+            data = self.fields(env, "email", "name", "password", "invite")
+            if address:
+                store.limit((f"signup:{address}", 20, 3600))
+            key = store.register(data["email"], data["name"], data["password"], data["invite"], self.open_signup)
+            return True, 201, JSON, self.set_cookie(store.start_session(key))
+        if path == "/invitation":
+            return dict(store.invite_details(self.fields(env, "token")["token"]), email=user and user["email"]), 200, JSON
+        if path == "/reset":
+            data = self.fields(env, "token", "password")
+            store.reset_password(data["token"], data["password"])
+            return True, 200, JSON
+        if not user:
+            raise Stop(401, "Sign in first.")
+        if path == "/logout":
+            store.end_session(self.token(env))
+            return True, 200, JSON, self.set_cookie("")
+        if path == "/accept":
+            return store.accept(user, self.fields(env, "token")["token"]), 201, JSON
+        if path == "/password":
+            data = self.fields(env, "current", "password")
+            store.change_password(user["id"], data["current"], data["password"])
+            return True, 200, JSON, self.set_cookie(store.start_session(user["id"]))
+        raise Stop(404, "Not found.")
+
+    def company(self, env, method, key, path, user):
+        store = self.store
+        member = store.membership(user["id"], key)
+        role = member["role"]
+        if method == "GET":
+            if path is None:
+                return b"", 303, "text/html", [("Location", f"/c/{key}/")]
+            if path == "/":
+                return self.books_page(member)
+            if path in ("/app.js", "/bank.js", "/billing.js", "/company.js"):
+                return self.file(path[1:])
+            if path == "/settings":
+                return self.file("online.html")
+            if path == "/books":
+                with closing(store.books(key, user, path)) as db:
+                    return app.snapshot(db), 200, JSON
+            if path == "/settings/data":
+                return dict(member, me=user["id"], **store.team(key),
+                            backups=store.backups(key) if role == "owner" else []), 200, JSON
+            if path.startswith("/backups/") and role == "owner":
+                name = path[9:]
+                content = store.backup_path(key, name).read_bytes()
+                store.note(key, user, "/backups/download", new=name)
+                return content, 200, "application/octet-stream", [
+                    ("Content-Disposition", f'attachment; filename="ledger-{name}"')]
+            raise Stop(404, "Not found.")
+        if path in app.ACTIONS:
+            return self.action(env, key, path, user, role)
+        if path == "/history":
+            return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
+        if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/backups/create", "/backups/restore"):
+            raise Stop(404, "Not found.")
+        if role != "owner":
+            raise Stop(403, "Only an owner can do that.")
+        data = self.fields(env, "id", "role", "label", "name")
+        if path in ("/team/cancel", "/team/role", "/team/remove") and (
+                type(data["id"]) is not int or not 0 < data["id"] < 2**63):
+            raise Stop(400, "Invalid request.")
+        if path == "/team/invite":
+            return f"{self.origin}/invite#{store.invite(key, user, data['role'], data['label'])}", 201, JSON
+        if path == "/team/cancel":
+            store.cancel_invite(key, user, data["id"])
+        elif path == "/team/role":
+            if data["role"] is None:
+                raise ValueError("Choose a role.")
+            store.set_role(key, user, data["id"], data["role"])
+        elif path == "/team/remove":
+            store.set_role(key, user, data["id"], None)
+        elif path == "/backups/create":
+            name = store.back_up(key, "manual")
+            store.note(key, user, path, new=name)
+        else:
+            return store.restore(key, user, data["name"]), 200, JSON
+        return True, 200, JSON
+
+    def action(self, env, key, path, user, role):
+        data = self.body(env, app.body_limit(path))
+        if path == "/pdf":
+            return app.act(None, path, data)
+        label = path
+        if path == "/bank":
+            step = data.get("action") if isinstance(data, dict) else None
+            label = f"/bank/{step}" if isinstance(step, str) else path
+        if label == "/bank/state":
+            with closing(self.store.books(key, user, label)) as db:
+                return app.act(db, path, data)
+        if role == "accountant":
+            raise Stop(403, "Your access to this company is read-only.")
+        with self.store.lock(key):
+            # Access may have changed while this request waited for the books.
+            if self.store.membership(user["id"], key)["role"] == "accountant":
+                raise Stop(403, "Your access to this company is read-only.")
+            with closing(self.store.books(key, user, label[:40])) as db:
+                return app.act(db, path, data)
+
+    def books_page(self, member):
+        # json.dumps quoting is not HTML quoting, so escape for the attribute.
+        name = member["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+        page = (ROOT / "index.html").read_text(encoding="utf-8")
+        page = page.replace('<html lang="en">', f'<html lang="en" data-company="{name}" data-role="{member["role"]}">', 1)
+        page = page.replace('src="/', f'src="/c/{member["id"]}/')
+        page = page.replace("</html>", f'<link rel="stylesheet" href="/online.css">\n'
+                            f'<script defer src="/c/{member["id"]}/company.js"></script>\n</html>')
+        return page.encode(), 200, "text/html"
+
+
+def back_up_forever(store, stop, every=900):
+    while True:
+        for company, error in store.back_up_due():
+            print(f"Backup failed for {company}: {error}", file=sys.stderr, flush=True)
+        if stop.wait(every):
+            return
+
+
+def main():
+    setting = os.environ.get
+    port = int(setting("PORT", "8766"))
+    store = tenancy.Store(setting("LEDGER_DATA", str(ROOT.parent / "data" / "online")), setting("LEDGER_BACKUPS"))
+    url = setting("LEDGER_URL", f"http://127.0.0.1:{port}").rstrip("/")
+    if len(sys.argv) == 3 and sys.argv[1] == "reset-password":
+        print(f"One-time link, valid for one hour:\n{url}/reset#{store.reset_token(sys.argv[2])}")
+        return
+    if len(sys.argv) > 1:
+        sys.exit("Usage: online.py [reset-password EMAIL]")
+    from waitress import serve
+    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite")
+    threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
+    proxy = setting("LEDGER_PROXY")
+    options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}
+    print(f"Open {url}", flush=True)
+    serve(online, host=setting("LEDGER_HOST", "127.0.0.1"), port=port, threads=8, ident="",
+          max_request_body_size=5 * 1024 * 1024, clear_untrusted_proxy_headers=True, **options)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except ValueError as error:
+        sys.exit(str(error))
