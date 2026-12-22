@@ -132,7 +132,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing table,#billingDialog table{white-space:normal}
 .billing th,.billing td,#billingDialog td,#billingDialog th{padding:13px 8px;width:auto;overflow-wrap:anywhere}
 .billing td:nth-child(2){width:20%}
-.billing td:nth-child(3),.billing td:nth-child(n+5),#billingDialog td:last-child{white-space:nowrap}
+.billing td:nth-child(3),.billing td:nth-child(n+5),#billingDialog th,#billingDialog td:nth-last-child(-n+2){white-space:nowrap}
 .billing td:nth-child(n+5),.billing th:nth-child(n+5){text-align:right}
 .billing small,#billingDialog small{display:block;color:#526664}
 .billing .Paid{background:#def4e9;color:#126245}

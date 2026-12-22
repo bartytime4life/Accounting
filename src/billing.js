@@ -5,6 +5,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const accountOptions=list=>list.map(a=>option(a.code,a.code+' · '+a.name)).join('')
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const {role,company=''}=document.documentElement.dataset, readOnly=role==='accountant'
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
   return function display(view,books,kind) {
@@ -33,7 +34,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     root.className='billing'
     view.replaceChildren(root)
     root.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
-      <button class="primary" id="newDoc">+ New ${kind}</button></div>
+      <div class="actions">${invoice && !readOnly?'<button id="letterhead">Business details</button>':''}<button class="primary" id="newDoc">+ New ${kind}</button></div></div>
       <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
@@ -171,8 +172,41 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         ${table(['Description','Qty','Unit price','Amount'],rows)}
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
+        ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!d.void_entry && !d.payments.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
+    }
+
+    function letterhead(then) {
+      const l=books.letterhead||{name:company}
+      const box=(label,name,max,type='text',more='')=>`<label>${label}<input name="${name}" type="${type}" maxlength="${max}" value="${esc(l[name]||'')}" ${more}></label>`
+      panel('Business details',`<p>${then?'Add these once, then download the invoice.':'These appear on the invoice PDFs you download.'} Your customers will see them.</p>
+        ${box('Business name','name',100,'text','required')}
+        <label>Address<textarea name="address" rows="3" maxlength="300">${esc(l.address||'')}</textarea></label>
+        <div class="docFields">${box('Email','email',254,'email')}${box('Phone','phone',40,'tel')}</div>
+        <label>How to pay (optional)<textarea name="payment" rows="4" maxlength="600" placeholder="Make checks payable to…">${esc(l.payment||'')}</textarea></label>`,
+      'Save',fields=>['letterhead',fields])
+    }
+
+    async function pdf(d,button) {
+      if (!books.letterhead) {
+        if (readOnly) el('billError').textContent='Ask an owner or bookkeeper to add the business details first.'
+        else letterhead(true)
+        return
+      }
+      button.disabled=true
+      el('billError').textContent=''
+      try {
+        const response=await fetch('invoice-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:d.id})})
+        if (!response.ok) throw Error(await response.json())
+        const a=document.createElement('a')
+        a.download=`Invoice ${d.number}.pdf`.replace(/[\\/:*?"<>|]/g,'-')
+        a.href=URL.createObjectURL(await response.blob())
+        a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      } catch(err) {
+        if (el('billError')) el('billError').textContent=err instanceof TypeError?'Could not download. Check your connection and try again.':err.message
+      } finally {button.disabled=false}
     }
 
     function voidDoc(d) {
@@ -208,10 +242,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
     }
     el('newDoc').onclick=newDoc
+    if (el('letterhead')) el('letterhead').onclick=()=>letterhead()
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry,void:cancel}=b.dataset
+      const {detail,pay,entry,void:cancel,pdf:download}=b.dataset
+      if (download) pdf(docs.find(d=>d.id===Number(download)),b)
       if (entry && dialog.contains(b)) {
         dialog.close()
         showEntry(entry)
