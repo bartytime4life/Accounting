@@ -239,6 +239,19 @@ function startLedger() {
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
+  const bankPanel = createBankPanel({escapeText,money,table,record(code,row) {
+    $('#post').click()
+    form.elements.date.value=row.day
+    form.elements.description.value=row.memo.slice(0,200)
+    const [bankLine,otherLine]=$('#lines').children
+    const n=BigInt(row.cents)
+    const value=decimal(n<0n?-n:n)
+    bankLine.children[0].value=code
+    bankLine.children[n>0n?1:2].value=value
+    otherLine.children[n>0n?2:1].value=value
+    otherLine.children[0].focus()
+    update()
+  }})
   function render() {
     $('#exports').hidden = true
     download = null
@@ -251,6 +264,11 @@ function startLedger() {
     $('#create').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
+    if (page === 6) {
+      report = buildReport(books)
+      bankPanel.show($('#view'), books.accounts)
+      return
+    }
     if (period) {
       const range = page === 1 || page >= 4
       $('#startLabel').hidden = !range
@@ -419,7 +437,7 @@ function startLedger() {
       }
       modal.close()
       $('#query').value = ''
-      if (entry) {
+      if (entry && page !== 6) {
         page = 1
         periods[1] = presetDates('All dates')
       }

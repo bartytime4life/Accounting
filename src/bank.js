@@ -1,0 +1,206 @@
+function createBankPanel({escapeText:esc,money,table,record}) {
+  let code, id, accounts, root, state, draft, version=0
+  const dollars = n => BigInt(n)<0n ? '−'+money(-BigInt(n)) : money(BigInt(n))
+  const decimal = n => dollars(n).replace(/[,$]/g,'').replace('−','-')
+  const ref = key => root.querySelector('#'+key)
+  const option = (value,text,selected) =>
+    `<option value="${value}" ${selected?'selected':''}>${esc(text)}</option>`
+  const metric = (label,value) => `<div><span>${label}</span><b>${dollars(value)}</b></div>`
+  const action = (text,type,key='',disabled=false) =>
+    `<button type="button" data-do="${type}" data-key="${key}" ${disabled?'disabled':''}>${text}</button>`
+
+  async function api(action,values={}) {
+    const response = await fetch('/bank',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action,code,id,...values})})
+    const data = await response.json()
+    if (!response.ok) throw Error(data)
+    return data
+  }
+
+  function error(e) {
+    const msg = ref('bankError')
+    if (msg) {
+      msg.textContent = e.message
+      msg.scrollIntoView({block:'nearest'})
+    }
+  }
+
+  async function refresh() {
+    const current = ++version
+    const data = await api('state')
+    if (current!==version || !root.isConnected) return
+    state = data
+    id = state.id
+    const latest = state.history[0]
+    const selected = state.history.find(s=>s.id===id)
+    root.innerHTML = `<div class="bankBar">
+      <label>Bank account<select id="bankAccount">${accounts.map(a=>option(a.code,a.code+' · '+a.name,code===a.code)).join('')}</select></label>
+      ${latest?`<label>Statement<select id="statement">${state.history.map(s=>option(s.id,s.start+' – '+s.end+(s.finished?' · Reconciled':' · Draft'),s.id===id)).join('')}</select></label>`:''}
+      ${latest?.finished?'<button class="primary" data-do="new">Import CSV</button>':''}
+      </div><p id="bankError" role="alert"></p><div id="bankBody"></div>`
+    ref('bankAccount').onchange = event => {
+      code = event.target.value
+      id = null
+      refresh().catch(error)
+    }
+    if (latest) {
+      ref('statement').onchange = event => {
+        id = Number(event.target.value)
+        refresh().catch(error)
+      }
+      display(selected)
+    } else begin()
+  }
+
+  function begin() {
+    draft = null
+    const newButton = root.querySelector('[data-do="new"]')
+    if (newButton) newButton.hidden=true
+    const latest = state.history[0]
+    let start = '', opening = ''
+    if (latest) {
+      const next = new Date(latest.end+'T00:00:00Z')
+      next.setUTCDate(next.getUTCDate()+1)
+      start = next.toISOString().slice(0,10)
+      opening = decimal(latest.ending)
+    }
+    ref('bankError').textContent=''
+    ref('bankBody').innerHTML = `<form id="importForm">
+      <h2>Import a bank statement</h2>
+      <p>Use a UTF-8 CSV with Date, Description and Amount, or separate Debit and Credit columns.
+      Deposits are positive and withdrawals negative in Amount. Include Transaction ID when available.</p>
+      <div class="bankFields">
+      <label>From<input type="date" name="start" required value="${start}" ${latest?'readonly':''}></label>
+      <label>Through<input type="date" name="end" required></label>
+      <label>Opening balance<input name="opening" required placeholder="0.00" value="${opening}" ${latest?'readonly':''}></label>
+      <label>Ending balance<input name="ending" required placeholder="0.00"></label>
+      <label>CSV date format<select name="order"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select></label>
+      <label>Statement CSV<input id="file" type="file" accept=".csv,text/csv" required></label></div>
+      <button class="primary">Preview statement</button> ${latest?action('Cancel','cancel'):''}
+      <p>Preview and import leave journal balances unchanged. Files are processed on this computer.</p>
+      </form><div id="preview"></div>`
+    const form = ref('importForm')
+    form.oninput = () => {
+      draft=null
+      ref('preview').replaceChildren()
+      ref('bankError').textContent=''
+    }
+    form.onsubmit = async event => {
+      event.preventDefault()
+      const current=version
+      try {
+        const file = ref('file').files[0]
+        if (file.size>3000000) throw Error('Choose a statement under 3 MB.')
+        const payload = Object.fromEntries(new FormData(form))
+        form.inert=true
+        payload.csv = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+        if (current!==version || !form.isConnected) return
+        const data = await api('preview',payload)
+        if (current!==version || !form.isConnected) return
+        draft = payload
+        const repeats = data.rows.some(r=>r.duplicate)
+        ref('bankError').textContent=''
+        ref('preview').innerHTML = `<h3>${data.rows.length} bank transactions · Net ${dollars(data.net)}</h3>
+          ${table(['Date','Description','Transaction ID','Amount'],data.rows.map(r=>
+            `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''))}
+          <div class="bankBar">${data.gap!=='0'?`<b role="alert">Difference ${dollars(data.gap)}. Check the amounts, dates and file before importing.</b>`:
+            (repeats?'<label class="accept"><input type="checkbox" id="keep"> I checked the repeated rows and want to keep them.</label>':'')+
+            action('Import statement','import','',repeats)}</div>`
+        if (ref('keep')) ref('keep').onchange = e => {
+          root.querySelector('[data-do="import"]').disabled=!e.target.checked
+        }
+        ref('preview').scrollIntoView({block:'start'})
+      } catch(e) {error(e)} finally {form.inert=false}
+    }
+  }
+
+  function display(s) {
+    const d=state.detail
+    const available = d.ledger.filter(l=>!l.matched && !l.opening)
+    const pending = d.rows.filter(r=>!r.entry)
+    const earlier = d.first ? d.ledger.filter(l=>l.day<s.start && !l.matched) : []
+    const entryLabel = l=>`#${l.id} · ${l.day} · ${l.memo}`
+    const byId = new Map(d.ledger.map(l=>[l.id,l]))
+    const ledgerRows = items => table(['Date','Journal posting','Status','Amount'],items.map(l=>
+      `<tr><td>${l.day}</td><td><button class="link" data-entry="${l.id}">#${l.id} · ${esc(l.memo)}</button></td>
+      <td>${!s.finished && d.first && l.day<s.start ? action(l.opening?'Undo opening':'Mark as opening','opening',l.id) : l.opening?'Opening':'Outstanding'}</td>
+      <td>${dollars(l.cents)}</td></tr>`).join(''))
+    const candidates = new Map()
+    for (const l of available) {
+      if (!candidates.has(l.cents)) candidates.set(l.cents,[])
+      candidates.get(l.cents).push(l)
+    }
+    const bankRows = d.rows.map(r=>{
+      const matches = candidates.get(r.cents) || []
+      const linked = byId.get(r.entry)
+      let control = linked ? `<button class="link" data-entry="${linked.id}">${esc(entryLabel(linked))}</button> ${s.finished?'':action('Undo','undo',r.id)}` :
+        matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}` :
+        action('Create entry','record',r.id)
+      return `<tr><td>${r.day}</td><td>${esc(r.memo)}${r.ref?'<small>'+esc(r.ref)+'</small>':''}</td><td>${control}</td><td>${dollars(r.cents)}</td></tr>`
+    }).join('')
+    const adjusted = BigInt(s.ending)+BigInt(d.deposits)+BigInt(d.payments)
+    ref('bankBody').innerHTML = `<div class="metrics">
+      ${metric('Statement ending',s.ending)}${metric('Cleared ledger',d.cleared)}
+      ${metric('Book balance',d.book)}${metric('Difference',d.gap)}</div>
+      <p>${s.finished?'Reconciled · '+s.finished+' UTC':pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(s.opening)} · Prior cleared ${dollars(d.base)}</p>
+      ${earlier.length?`<details ${s.opening!==d.base?'open':''}><summary>Opening items · ${earlier.length} earlier postings</summary>
+      <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
+      ${d.base!==s.opening?'<p role="alert">Prior cleared postings must equal the opening balance. Check earlier entries in the journal.</p>':''}
+      <h3>Statement transactions</h3>
+      ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows):'<p>No bank activity.</p>'}
+      ${pending.length?'<p>Match only verified postings. Use New entry for missing transactions, then return to match them.</p>':''}
+      <h3>Outstanding ledger items · ${available.length}</h3>
+      ${available.length?ledgerRows(available):'<p>No outstanding items.</p>'}
+      <div class="metrics">${metric('Deposits in transit',d.deposits)}${metric('Outstanding payments',d.payments)}${metric('Adjusted bank balance',adjusted)}</div>
+      <div class="bankBar">${!s.finished?`<button class="primary" data-do="finish" ${d.ready?'':'disabled'}>Finish reconciliation</button>${action('Discard draft','discard')}`:
+        s.id===state.history[0].id?action('Reopen statement','reopen'):''}</div>`
+  }
+
+  async function handle(button) {
+    const {do:task,key} = button.dataset
+    if (task==='record') return record(code,state.detail.rows.find(r=>r.id===Number(key)))
+    if (task==='new') return begin()
+    if (task==='cancel') return refresh()
+    const args={}
+    if (task==='import') {
+      if (!draft) throw Error('Preview the statement first.')
+      Object.assign(args,draft,{keep:!!ref('keep')?.checked})
+    }
+    if (task==='match' || task==='undo') args.row=Number(key)
+    if (task==='match') {
+      args.entry=Number(ref('pick'+key).value)
+      if (!args.entry) throw Error('Choose the correct posting first.')
+    }
+    if (task==='opening') args.entry=Number(key)
+    const messages={
+      discard:'Remove this draft, its bank rows and matches? Journal entries will remain.',
+      finish:'Confirm all outstanding items are timing differences. Finishing blocks new postings to this account through the statement end date.',
+      reopen:'Reopen this statement for changes and allow postings to this period?'
+    }
+    if (messages[task] && !confirm(messages[task])) return
+    const active=root
+    active.inert=true
+    try {
+      await api(task,args)
+      if (active===root && active.isConnected) {
+        if (task==='import' || task==='discard') id=null
+        draft=null
+        await refresh()
+      }
+    } finally {active.inert=false}
+  }
+
+  return {show(view,all) {
+    accounts=all.filter(a=>a.kind==='Asset')
+    if (!code) code=accounts.find(a=>a.role==='Cash')?.code || accounts[0]?.code
+    root=document.createElement('div')
+    root.className='bank'
+    root.innerHTML='<p id="bankError">Loading statements…</p>'
+    view.replaceChildren(root)
+    root.onclick=e=>{
+      const button=e.target.closest('[data-do]')
+      if (button) handle(button).catch(error)
+    }
+    refresh().catch(error)
+  }}
+}

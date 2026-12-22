@@ -1,3 +1,4 @@
+import csv
 import json
 import re
 import sqlite3
@@ -5,6 +6,11 @@ from contextlib import closing
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+if __package__:
+    from . import bank
+else:
+    import bank
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -53,6 +59,7 @@ def initialize(db):
             PRIMARY KEY(entry, code)
         );
     """)
+    bank.initialize(db)
     with db:
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", STARTER)
@@ -113,6 +120,11 @@ def save(db, route, obj):
             lines[code] = debit - credit
         if sum(lines.values()):
             raise ValueError("Debits and credits must match.")
+        db.execute("BEGIN IMMEDIATE")
+        for code in lines:
+            if db.execute("SELECT 1 FROM statements WHERE code=? AND finished IS NOT NULL AND end>=?",
+                          (code, day)).fetchone():
+                raise ValueError(f"Account {code} is reconciled through this date. Review the statement first.")
         entry = db.execute("INSERT INTO journal(day,memo,request_id) VALUES(?,?,?)",
                            (day, memo, token)).lastrowid
         db.executemany("INSERT INTO lines VALUES(?,?,?)",
@@ -163,7 +175,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+        files = {"/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if self.path not in files:
             return self.reply("Unknown page", 404)
@@ -173,13 +185,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
-        if self.path not in ("/accounts", "/entries", "/flows", "/pdf"):
+        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank"):
             return self.reply("Unknown action.", 404)
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= (4194304 if self.path == "/pdf" else 65536):
+            if not 0 < size <= (4194304 if self.path in ("/pdf", "/bank") else 65536):
                 raise ValueError("Invalid request size.")
             body = json.loads(self.rfile.read(size))
+            if self.path == "/bank":
+                with closing(connect()) as db:
+                    return self.reply(bank.request(db, body))
             if self.path == "/pdf":
                 try:
                     from ledger_pdf import render_pdf
@@ -188,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(render_pdf(body), mime="application/pdf")
             with closing(connect()) as db:
                 save(db, self.path, body)
-        except ValueError as error:
+        except (ValueError, csv.Error) as error:
             return self.reply(str(error), 400)
         except sqlite3.IntegrityError:
             return self.reply("Check for a duplicate account, repeated submission or unknown account.", 409)

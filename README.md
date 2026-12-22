@@ -40,6 +40,16 @@ Use **Classify accounts** to check the mapping before relying on a statement. Ch
 
 Select **PDF** or **CSV** on the trial balance, balance sheet, income statement or cash flow tab. The download uses the displayed period. PDF shows negative amounts in parentheses. CSV uses signed USD decimals and a row type column. Filter to item rows before summing transaction detail and exclude reconciliation rows. Exports can contain private journal descriptions. Store them outside version control.
 
+## Bank reconciliation
+
+1. Open **Reconcile**, choose the bank asset account and enter the statement dates and opening and ending balances. Use one complete statement per period. The next statement must start on the following day and carry forward the ending balance.
+2. Choose a comma-separated UTF-8 file (up to 3 MB) and select the date order. Use YYYY-MM-DD or slash dates with a four-digit year. A [fictional example](tests/fixtures/bank-example.csv) covers January 2026, starting at $0.00 and ending at $1,160.25.
+3. Use **Date, Description, Amount** with deposits positive and withdrawals negative. Alternatively supply **Date, Description, Debit, Credit** with positive withdrawals in Debit and deposits in Credit. Include **Transaction ID** for duplicate detection across statements. IDs must be unique per account. Only the parsed bank rows are stored. A header-only CSV represents no activity.
+4. Preview the rows and verify the account, dates, signs and any repeated payments. Resolve discrepancies in the source file. Import creates a saved draft without changing the journal. Discard a mistaken draft to reimport. This removes its matches and bank rows while retaining journal entries.
+5. For the first statement, mark earlier ledger entries already cleared as opening items. Their net must equal the opening balance. Leave uncleared items available for matching. Match each bank transaction to one posting with the same signed amount. Check the date and description, especially when several candidates have the same amount. Use **Undo** to correct a match. Grouped settlements require one corresponding bank line in the journal.
+6. For missing items such as bank fees, **Create entry** prefills the date, description and amount. Verify the entry, choose the other account, post and match. Journal postings survive discarding a statement.
+7. Verify that remaining outstanding items are genuine timing differences. Adjusted bank balance equals statement ending plus outstanding deposits less outstanding payments. The difference is statement ending less cleared ledger. Finishing requires a zero difference, verified opening and no unmatched bank transactions. Outstanding items carry forward. Finished statements prevent new entries on that account through their end date. Reopen the latest statement to correct it.
+
 ## Storage and limitations
 
 The server listens only on 127.0.0.1. There is no user authentication, database encryption or automatic backup. Use a trusted computer. Before backing up, stop the server and copy `data/ledger.sqlite3` to protected storage. Git ignores the data directory except for its placeholder. Keep real records out of source files and tests.
