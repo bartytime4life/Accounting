@@ -252,6 +252,8 @@ function startLedger() {
     otherLine.children[0].focus()
     update()
   }})
+  const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
+    showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
   function render() {
     $('#exports').hidden = true
     download = null
@@ -264,6 +266,12 @@ function startLedger() {
     $('#create').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
+    $('#post').hidden = page >= 7
+    if (page >= 7) {
+      report = buildReport(books)
+      billingPanel($('#view'), books, page === 7 ? 'invoice' : 'bill')
+      return
+    }
     if (page === 6) {
       report = buildReport(books)
       bankPanel.show($('#view'), books.accounts)
@@ -394,7 +402,7 @@ function startLedger() {
   $('#roles').onclick = () => {
     const controls = books.accounts.map(a => {
       const choices = ['Operating','Investing','Financing','Review']
-      if (a.kind === 'Asset') choices.unshift('Cash')
+      if (a.kind === 'Asset' && a.code !== '1100') choices.unshift('Cash')
       return '<label class="role">'+a.code+' · '+names.get(a.code)+'<select name="'+a.code+'">'+
         choices.map(v => '<option'+(a.role === v ? ' selected' : '')+'>'+v+'</option>').join('')+'</select></label>'
     })

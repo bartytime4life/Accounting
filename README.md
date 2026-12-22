@@ -40,6 +40,16 @@ Use **Classify accounts** to check the mapping before relying on a statement. Ch
 
 Select **PDF** or **CSV** on the trial balance, balance sheet, income statement or cash flow tab. The download uses the displayed period. PDF shows negative amounts in parentheses. CSV uses signed USD decimals and a row type column. Filter to item rows before summing transaction detail and exclude reconciliation rows. Exports can contain private journal descriptions. Store them outside version control.
 
+## Invoices and bills
+
+- **Invoices** tracks customer receivables. Post an invoice to debit 1100 Accounts receivable and credit the revenue accounts selected on its items. Invoice numbers are unique across customers.
+- **Bills** tracks vendor payables. Post a bill to debit the selected expense or noncash asset accounts and credit 2000 Accounts payable. Different vendors can use the same bill number.
+- Enter a customer or vendor name, document number, issue and due dates, descriptions, positive whole quantities and USD unit prices. Select an existing name from the suggestions to keep spelling consistent. Review before posting. The app records the transaction on the issue date and does not send invoices, calculate tax or edit posted documents.
+- Select **Receive** or **Record payment** for a partial or full payment. Choose a cash account, date, amount and optional reference. Cash accounts are configured in **Cash flow → Classify accounts**. Receipts debit cash and credit 1100. Bill payments debit 2000 and credit cash. This records money already moved outside Ledger. Payment dates run from the issue date through today.
+- Already recorded the payment? Select the existing journal entry under **Payment source** to link it without posting again. Eligible entries have one cash line and one corresponding receivables or payables line and must fit the outstanding balance. Each payment applies to a single document. Verify the party and reference before linking. For a new payment, post it here first and then match it in **Reconcile**.
+- Select a number to view items, payments and linked journal entries. Totals include all posted documents and payments, independent of the list filters. A remaining balance is overdue after the due date. A partly paid overdue document appears in both Overdue and Partial filters. A warning shows any net difference from the control account, including manual journal activity.
+- Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
+
 ## Bank reconciliation
 
 1. Open **Reconcile**, choose the bank asset account and enter the statement dates and opening and ending balances. Use one complete statement per period. The next statement must start on the following day and carry forward the ending balance.

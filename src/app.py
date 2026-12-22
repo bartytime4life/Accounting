@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank
+    from . import bank, billing
 else:
-    import bank
+    import bank, billing
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -60,6 +60,7 @@ def initialize(db):
         );
     """)
     bank.initialize(db)
+    billing.initialize(db)
     with db:
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", STARTER)
@@ -83,6 +84,9 @@ def amount(raw):
 
 def save(db, route, obj):
     with db:
+        if route in ("/documents", "/payments"):
+            db.execute("BEGIN IMMEDIATE")
+            return billing.save(db, route, obj, field, amount, post)
         if route == "/flows":
             if not isinstance(obj, dict) or not obj:
                 raise ValueError("Choose account classifications.")
@@ -90,8 +94,8 @@ def save(db, route, obj):
                 account = db.execute("SELECT kind FROM accounts WHERE code=?", (code,)).fetchone()
                 if not account or role not in ("Operating", "Investing", "Financing", "Cash", "Review"):
                     raise ValueError("Invalid account classification.")
-                if role == "Cash" and account["kind"] != "Asset":
-                    raise ValueError("Only an asset can be a cash account.")
+                if role == "Cash" and (account["kind"] != "Asset" or code == "1100"):
+                    raise ValueError("Choose a cash asset other than accounts receivable.")
                 db.execute("INSERT OR REPLACE INTO flow_roles VALUES(?,?)", (code, role))
             return
         if route == "/accounts":
@@ -121,14 +125,22 @@ def save(db, route, obj):
         if sum(lines.values()):
             raise ValueError("Debits and credits must match.")
         db.execute("BEGIN IMMEDIATE")
-        for code in lines:
-            if db.execute("SELECT 1 FROM statements WHERE code=? AND finished IS NOT NULL AND end>=?",
-                          (code, day)).fetchone():
-                raise ValueError(f"Account {code} is reconciled through this date. Review the statement first.")
-        entry = db.execute("INSERT INTO journal(day,memo,request_id) VALUES(?,?,?)",
-                           (day, memo, token)).lastrowid
-        db.executemany("INSERT INTO lines VALUES(?,?,?)",
-                       ((entry, code, cents) for code, cents in lines.items()))
+        post(db, day, memo, token, lines)
+
+
+def post(db, day, memo, token, lines):
+    """Insert within the caller's transaction, including any linked documents."""
+    if len(lines) < 2 or sum(lines.values()) or not all(lines.values()):
+        raise ValueError("A posting needs balanced nonzero lines.")
+    for code in lines:
+        if db.execute("SELECT 1 FROM statements WHERE code=? AND finished IS NOT NULL AND end>=?",
+                      (code, day)).fetchone():
+            raise ValueError(f"Account {code} is reconciled through this date. Review the statement first.")
+    entry = db.execute("INSERT INTO journal(day,memo,request_id) VALUES(?,?,?)",
+                       (day, memo, token)).lastrowid
+    db.executemany("INSERT INTO lines VALUES(?,?,?)",
+                   ((entry, code, cents) for code, cents in lines.items()))
+    return entry
 
 
 def snapshot(db):
@@ -151,7 +163,8 @@ def snapshot(db):
             entries[row["entry"]]["lines"].append(dict(code=row["code"], cents=str(row["cents"])))
         for a in accounts:
             a["balance"] = str(a["balance"])
-        return dict(accounts=accounts, entries=list(entries.values()), types=TYPES)
+        return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
+                    documents=billing.documents(db))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -175,7 +188,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
+        files = {"/billing.js": ("billing.js", "text/javascript"),
+                 "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if self.path not in files:
             return self.reply("Unknown page", 404)
@@ -185,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
-        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank"):
+        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments"):
             return self.reply("Unknown action.", 404)
         try:
             size = int(self.headers.get("Content-Length", "0"))
@@ -206,6 +220,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, csv.Error) as error:
             return self.reply(str(error), 400)
         except sqlite3.IntegrityError:
+            if self.path in ("/documents", "/payments"):
+                return self.reply("Duplicate document number, payment reference or posting. Refresh and verify.", 409)
             return self.reply("Check for a duplicate account, repeated submission or unknown account.", 409)
         self.reply(True, 201)
 

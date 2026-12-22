@@ -1,0 +1,184 @@
+function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
+  const dialog=document.querySelector('#billingDialog')
+  const el=id=>document.getElementById(id)
+  const option=(v,text)=>`<option value="${v}">${esc(text)}</option>`
+  const accountOptions=list=>list.map(a=>option(a.code,a.code+' · '+a.name)).join('')
+  const signed=n=>n<0n?'−'+money(-n):money(n)
+  const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
+  const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
+
+  return function display(view,books,kind) {
+    const invoice=kind==='invoice', party=invoice?'Customer':'Vendor'
+    const title=invoice?'Invoice':'Bill', control=invoice?'1100':'2000'
+    const today=dateString(new Date())
+    const cash=books.accounts.filter(a=>a.kind==='Asset' && a.role==='Cash' && a.code!=='1100')
+    const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
+      a.kind==='Expense'||(a.kind==='Asset' && a.role!=='Cash' && a.code!=='1100'))
+    const accountName=code=>esc(books.accounts.find(a=>a.code===code).name)
+    const docs=books.documents.filter(d=>d.kind===kind).map(d=>{
+      const paid=d.payments.reduce((n,p)=>n+BigInt(p.cents),0n)
+      const balance=BigInt(d.total)-paid
+      const late=balance>0n && d.due<today
+      const status=!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
+      return {...d,paid,balance,status,late}
+    })
+    const sum=items=>items.reduce((n,d)=>n+d.balance,0n)
+    const open=docs.filter(d=>d.balance>0n)
+    const overdue=open.filter(d=>d.late)
+    const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
+    const difference=ledger-sum(open)
+    const root=document.createElement('div')
+    root.className='billing'
+    view.replaceChildren(root)
+    root.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
+      <button class="primary" id="newDoc">+ New ${kind}</button></div>
+      <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
+      <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
+      <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
+      ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
+      <div class="billFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
+      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid'].map(s=>option(s,s)).join('')}</select>
+      <span>All dates · USD</span></div><div id="docList"></div>`
+    function list() {
+      const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
+      const visible=docs.filter(d=>(d.number+' '+d.party).toLowerCase().includes(q) &&
+        (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
+      const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
+        <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
+        <td><span class="${d.status}">${d.status}</span></td><td>${money(BigInt(d.total))}</td>
+        <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
+        <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
+      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
+        `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
+    }
+    el('docSearch').oninput=el('docFilter').onchange=list
+    list()
+
+    function panel(heading,body,submit,send) {
+      dialog.innerHTML=`<div class="bar"><h2>${esc(heading)}</h2><button type="button" id="dismissBill" aria-label="Close">×</button></div>
+        <form id="billForm">${body}<p role="alert" id="billError"></p>
+        ${submit?`<footer><button class="primary" id="saveBill">${submit}</button></footer>`:''}</form>`
+      el('dismissBill').onclick=()=>dialog.close()
+      if (!dialog.open) dialog.showModal()
+      dialog.scrollTop=0
+      const token=crypto.randomUUID()
+      el('billForm').onsubmit=async e=>{
+        e.preventDefault()
+        if (!send) return
+        const button=el('saveBill')
+        button.disabled=true
+        dialog.inert=true
+        try {
+          const [url,data]=send(Object.fromEntries(new FormData(e.target)))
+          const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({...data,request_id:token})})
+          if (!response.ok) throw Error(await response.json())
+          dialog.close()
+          await load()
+        } catch(err) {
+          el('billError').textContent=err instanceof TypeError?'Save unconfirmed. Refresh before retrying.':err.message
+        } finally {button.disabled=false;dialog.inert=false}
+      }
+    }
+
+    function newDoc() {
+      const parties=[...new Set(docs.map(d=>d.party))]
+      panel('New '+kind,`<div class="docFields">
+        <label>${party}<input name="party" maxlength="100" required list="parties"></label>
+        <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
+        <label>${title} number<input name="number" maxlength="40" required></label>
+        <label>Issue date<input type="date" name="date" value="${today}" required></label>
+        <label>Due date<input type="date" name="due" required></label></div>
+        <div id="items"></div><button type="button" id="addItem">+ Add item</button>
+        <p class="billTotal" id="billTotal" aria-live="polite"></p>
+        <small>Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.</small>`,
+      'Post '+kind,fields=>['/documents',{kind,...fields,items:[...el('items').children].map(row=>({
+        description:row.querySelector('input').value,code:row.querySelector('select').value,
+        quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim()
+      }))}])
+      function update() {
+        let total=0n
+        for (const row of el('items').children) {
+          const q=row.querySelector('.qty').value,raw=row.querySelector('.price').value.trim()
+          if (!/^[1-9][0-9]{0,5}$/.test(q) || !/^\d{1,10}(\.\d{1,2})?$/.test(raw)) {
+            el('billTotal').textContent='Enter a whole quantity and a unit price for each item.'
+            return
+          }
+          const [a,b='']=raw.split('.')
+          total+=BigInt(q)*BigInt(a+b.padEnd(2,'0'))
+        }
+        el('billTotal').textContent='Total '+money(total)
+      }
+      function add() {
+        const row=document.createElement('div')
+        row.className='docItem'
+        row.innerHTML=`<label>Description<input required maxlength="200"></label>
+          <label>Account<select required><option value="">Select account</option>${accountOptions(categories)}</select></label>
+          <label>Quantity<input class="qty" required value="1" inputmode="numeric" maxlength="6"></label>
+          <label>Unit price<input class="price" required placeholder="0.00" inputmode="decimal" maxlength="13"></label>
+          <button type="button" aria-label="Remove item">×</button>`
+        row.lastElementChild.onclick=()=>{
+          if (el('items').childElementCount>1) row.remove()
+          update()
+        }
+        el('items').append(row)
+        update()
+      }
+      el('items').oninput=update
+      el('addItem').onclick=add
+      add()
+    }
+
+    function details(d) {
+      const rows=d.items.map(i=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}</small></td>
+        <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
+      const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small></td>
+        <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
+      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
+        <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}</p>
+        ${table(['Description','Qty','Unit price','Amount'],rows)}
+        <p class="billTotal">Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
+        <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
+        ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}`)
+    }
+
+    function payment(d) {
+      const used=new Set(books.documents.flatMap(x=>[x.id,...x.payments.map(p=>p.id)]))
+      const eligible=books.entries.filter(e=>{
+        if (used.has(e.id) || e.day<d.day || e.day>today || e.lines.length!==2) return false
+        const line=e.lines.find(l=>l.code===control)
+        if (!line || !e.lines.some(l=>cash.some(a=>a.code===l.code))) return false
+        const value=BigInt(line.cents)*(invoice?-1n:1n)
+        return value>0n && value<=d.balance
+      })
+      panel(invoice?'Record receipt':'Record bill payment',`<p>${title} ${esc(d.number)} · ${esc(d.party)}</p>
+        <p class="billTotal">Balance due ${money(d.balance)}</p>
+        <label>Payment source<select name="existing" id="existing">
+        <option value="">Post a new payment</option>${eligible.map(e=>option(e.id,
+          '#'+e.id+' · '+e.day+' · '+money(BigInt(e.lines.find(l=>l.code===control).cents)*(invoice?-1n:1n))+' · '+e.memo)).join('')}</select></label>
+        <fieldset id="paymentFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose cash account</option>${accountOptions(cash)}</select></label>
+        <div class="docFields"><label>Payment date<input type="date" name="date" min="${d.day}" max="${today}" required value="${today}"></label>
+        <label>Payment amount<input name="amount" required inputmode="decimal" value="${decimal(d.balance)}"></label></div></fieldset>
+        <label>Reference (optional)<input name="reference" maxlength="80"></label>
+        <p>${eligible.length} eligible existing postings. Select one above if already entered. This records a payment in Ledger only. No money moves.</p>`,
+      'Record payment',({existing,...fields})=>['/payments',{document:d.id,...fields,...(existing?{existing:Number(existing)}:{})}])
+      el('existing').onchange=e=>{
+        const link=!!e.target.value
+        el('paymentFields').disabled=el('paymentFields').hidden=link
+        el('saveBill').textContent=link?'Link payment':'Record payment'
+      }
+    }
+    el('newDoc').onclick=newDoc
+    root.onclick=dialog.onclick=e=>{
+      const b=e.target.closest('button')
+      if (!b) return
+      const {detail,pay,entry}=b.dataset
+      if (entry && dialog.contains(b)) {
+        dialog.close()
+        showEntry(entry)
+      }
+      if (detail) details(docs.find(d=>d.id===Number(detail)))
+      if (pay) payment(docs.find(d=>d.id===Number(pay)))
+    }
+  }
+}
