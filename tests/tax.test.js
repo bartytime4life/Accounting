@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {taxAmount,taxReport,taxRows} = require('../src/tax.js')
 
-const invoice = (day,extra={}) => ({kind:'invoice',day,void_day:null,opening:0,tax:'82',tax_name:'City',tax_rate:82500,
+const invoice = (day,extra={}) => ({kind:'invoice',day,void_day:null,opening:0,tax:'82',tax_name:'City',tax_rate:82500,credits:[],
   items:[{taxable:1,price:'333',quantity:3},{taxable:0,price:'500',quantity:1}],...extra})
 
 test('rounds the same way as the server', () => {
@@ -26,4 +26,11 @@ test('a void reduces the period it happens in', () => {
   assert.equal(taxReport(books,'2026-01-01','2026-01-31')[0].tax,82n)
   assert.equal(taxReport(books,'2026-02-01','2026-02-28')[0].tax,-82n)
   assert.equal(taxReport(books)[0].tax,0n)
+})
+
+test('a credit reduces the period it happens in', () => {
+  const books = {documents:[invoice('2026-01-05',{credits:[{day:'2026-02-03',cents:'641',tax:'41',taxable:'500'}]})]}
+  assert.equal(taxReport(books,'2026-01-01','2026-01-31')[0].tax,82n)
+  const [group] = taxReport(books,'2026-02-01','2026-02-28')
+  assert.deepEqual([group.taxable,group.other,group.tax],[-500n,-100n,-41n])
 })

@@ -6,8 +6,7 @@ function createContactsPanel({escapeText:esc,money,table,load}) {
     const owed = new Map()
     for (const d of books.documents) {
       if (d.void_entry) continue
-      const paid = d.payments.reduce((n,p) => n+BigInt(p.cents),0n)
-      owed.set(d.contact,(owed.get(d.contact) || 0n)+BigInt(d.total)-paid)
+      owed.set(d.contact,(owed.get(d.contact) || 0n)+documentSums(d).balance)
     }
     const root = document.createElement('div')
     root.className = 'contacts'

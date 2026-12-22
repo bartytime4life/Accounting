@@ -15,6 +15,22 @@ function ageBalances(docs,today) {
   return [...groups.values()].sort((a,b)=>a.total<b.total?1:a.total>b.total?-1:0)
 }
 
+// What was paid, less refunds, what was credited, and what is still owed.
+function documentSums(d) {
+  const sum=(list,key)=>list.reduce((n,x)=>n+BigInt(x[key]),0n)
+  const paid=sum(d.payments,'cents')-sum(d.credits,'refund'), credited=sum(d.credits,'cents')
+  return {paid,credited,balance:d.void_entry?0n:BigInt(d.total)-paid-credited}
+}
+
+// Tax to credit for this much more of the taxable amount. Crediting everything credits all the tax, as on the server.
+function creditTax(d,taxable) {
+  if (!d.tax_rate) return 0n
+  const base=d.items.filter(i=>i.taxable).reduce((n,i)=>n+BigInt(i.price)*BigInt(i.quantity),0n)
+  const past=key=>d.credits.reduce((n,c)=>n+BigInt(c[key]),0n)
+  const rest=(base-past('taxable')-taxable)*BigInt(d.tax_rate)
+  return BigInt(d.tax)-past('tax')-(rest+500000n)/1000000n
+}
+
 // Cents from a typed amount, or null when it isn't one.
 function parseCents(raw) {
   const [,whole,part='']=/^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(raw.trim())||[]
@@ -29,7 +45,7 @@ function spreadPayment(docs,value) {
     return part
   })
 }
-if (typeof module!=='undefined') module.exports={ageBalances,parseCents,spreadPayment}
+if (typeof module!=='undefined') module.exports={ageBalances,parseCents,spreadPayment,documentSums,creditTax}
 
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -54,11 +70,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const accountName=code=>esc(books.accounts.find(a=>a.code===code).name)
     const names=new Map(books.contacts.map(c=>[c.id,c.name]))
     const docs=books.documents.filter(d=>d.kind===kind).map(d=>{
-      const paid=d.payments.reduce((n,p)=>n+BigInt(p.cents),0n)
-      const balance=d.void_entry?0n:BigInt(d.total)-paid
+      const {paid,credited,balance}=documentSums(d)
       const late=balance>0n && d.due<today
-      const status=d.void_entry?'Void':!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
-      return {...d,paid,balance,status,late}
+      const status=d.void_entry?'Void':credited===BigInt(d.total)?'Credited':!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
+      return {...d,paid,credited,balance,status,late}
     })
     const wholes=new Map() // One payment can cover several items, so add up its parts.
     for (const p of docs.flatMap(d=>d.payments)) wholes.set(p.id,(wholes.get(p.id)||0n)+BigInt(p.cents))
@@ -81,7 +96,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div class="actions" id="docViews">${[`All ${kind}s`,invoice?'Who owes you':'Who you owe'].map((label,i)=>
         `<button data-view="${i}" aria-pressed="${!!i===grouped}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
-      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Void'].map(s=>option(s,s)).join('')}</select>
+      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Credited','Void'].map(s=>option(s,s)).join('')}</select>
       <span>All dates · USD</span></div><div id="docList"></div>`
     function balances() {
       const groups=ageBalances(docs,today)
@@ -221,16 +236,20 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
+      const credits=d.credits.map(c=>`<tr><td>${c.day}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
+        <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
         ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
         <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}</p>
         ${table(['Description','Qty','Unit price','Amount'],rows)}
-        <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
+        <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
+        ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
         ${invoice && !readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
-        ${!d.void_entry && !d.payments.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
+        ${!readOnly && !d.void_entry && d.credited<BigInt(d.total)?`<button type="button" data-credit="${d.id}">Credit or refund</button>`:''}
+        ${!d.void_entry && !d.payments.length && !d.credits.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
     }
 
     function letterhead(then) {
@@ -270,6 +289,43 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       panel('Void '+kind+' '+d.number,`<p>Use this for a mistake or a cancelled ${kind}. Ledger adds an entry that reverses it, and both stay in the journal. The number can't be used again${invoice?'':' for this vendor'}.</p>
         <label>Void date<input type="date" name="date" required min="${d.day}" max="${today}" value="${today}"></label>`,
       'Void '+kind,fields=>['void',{document:d.id,...fields}])
+    }
+
+    // Takes amounts off an invoice or bill. Anything already paid beyond the new balance goes back as a refund.
+    function credit(d) {
+      const left=d.items.map((i,n)=>BigInt(i.price)*BigInt(i.quantity)-d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((n,c)=>n+BigInt(c.cents),0n))
+      const accounts=books.accounts.filter(a=>['Revenue','Expense'].includes(a.kind))
+      panel('Credit '+kind+' '+d.number,`<p><b>${esc(d.party)}</b> · ${money(d.balance)} unpaid · ${money(d.paid)} paid</p>
+        <fieldset id="creditItems"><legend>What to credit${d.tax_rate?', before sales tax':''}</legend>${d.items.map((i,n)=>left[n]?`<div class="applyRow" data-item="${n}">
+          <label class="tick"><input type="checkbox"><span>${esc(i.description)}<small>${money(left[n])} left to credit${i.taxable?' · Taxable':''}</small></span></label>
+          <input aria-label="Credit for ${esc(i.description)}" inputmode="decimal" maxlength="13" placeholder="0.00"></div>`:'').join('')}</fieldset>
+        ${d.opening?`<label>Account<select name="account" required><option value="">Select account</option>${accountOptions(accounts)}</select><small>This came from before Ledger, so choose what the credit is for.</small></label>`:''}
+        <p class="billTotal" id="creditTotal" aria-live="polite"></p>
+        <label id="refundFrom" hidden>${invoice?'Refund from':'Refund received in'}<select name="code" required disabled><option value="">Choose cash account</option>${accountOptions(cash)}</select></label>
+        <div class="docFields"><label>Date<input type="date" name="date" required min="${d.day}" max="${today}" value="${today}"></label>
+        <label>Reason (optional)<input name="reason" maxlength="200" placeholder="Returned, discount, billing mistake…"></label></div>
+        <p>Credits can't be edited. ${invoice?'A refund records money you send back':'A refund records money the vendor sends back'}. No money moves.</p>`,
+      'Post credit',fields=>{
+        const items=rows.filter(r=>r.tick.checked).map(r=>({item:r.item,amount:r.box.value.trim()}))
+        if (!items.length) throw Error('Choose at least one item to credit.')
+        return ['credits',{document:d.id,...fields,items}]
+      })
+      const rows=[...el('creditItems').querySelectorAll('.applyRow')].map(row=>({item:Number(row.dataset.item),tick:row.querySelector('[type=checkbox]'),box:row.querySelector('[inputmode]')}))
+      function update() {
+        const chosen=rows.filter(r=>r.tick.checked).map(r=>({taxable:d.items[r.item].taxable,value:parseCents(r.box.value)}))
+        const add=list=>list.reduce((n,c)=>n+(c.value||0n),0n)
+        const tax=chosen.length?creditTax(d,add(chosen.filter(c=>c.taxable))):0n, total=add(chosen)+tax
+        const refund=total>d.balance?total-d.balance:0n
+        el('refundFrom').hidden=el('refundFrom').querySelector('select').disabled=!refund
+        el('saveBill').textContent=refund?'Post credit and refund':'Post credit'
+        el('creditTotal').textContent=chosen.some(c=>c.value===null)?'Enter an amount for each item you chose.':
+          `Credit ${money(total)}${tax?` with ${money(tax)} sales tax`:''} · ${refund?`Refund ${money(refund)}`:`New balance ${money(d.balance-total)}`}`
+      }
+      for (const {item,tick,box} of rows) {
+        tick.onchange=()=>{box.value=tick.checked?decimal(left[item]):'';update()}
+        box.oninput=()=>{tick.checked=!!box.value.trim();update()}
+      }
+      update()
     }
 
     // Starts from one item, or from everything a customer or vendor has unpaid.
@@ -361,6 +417,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         payment(d.contact,d)
       }
       if (settle) payment(Number(settle))
+      if (b.dataset.credit) credit(docs.find(d=>d.id===Number(b.dataset.credit)))
     }
   }
 }

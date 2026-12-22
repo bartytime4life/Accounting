@@ -1,7 +1,7 @@
 // Rates are ten-thousandths of one percent. Keep this rounding the same as tax.py.
 const taxAmount = (base,rate) => (base*BigInt(rate)+500000n)/1000000n
 const percent = rate => String(rate/10000)+'%'
-const taxNote = 'Based on invoice dates, whether or not paid. Voided invoices are subtracted on their void date. Sales posted without an invoice are not included.'
+const taxNote = 'Based on invoice dates, whether or not paid. Voids and credits are subtracted on their own date. Sales posted without an invoice are not included.'
 
 function taxReport(books,start='',end='') {
   const groups = new Map()
@@ -15,6 +15,14 @@ function taxReport(books,start='',end='') {
       const group = groups.get(label)
       for (const i of d.items) group[i.taxable ? 'taxable' : 'other'] += sign*BigInt(i.price)*BigInt(i.quantity)
       group.tax += sign*BigInt(d.tax)
+    }
+    for (const c of d.credits) {
+      if (!inside(c.day)) continue
+      if (!groups.has(label)) groups.set(label,{label,taxed:!!d.tax_rate,taxable:0n,other:0n,tax:0n})
+      const group = groups.get(label), taxable = BigInt(c.taxable)
+      group.taxable -= taxable
+      group.other -= BigInt(c.cents)-BigInt(c.tax)-taxable
+      group.tax -= BigInt(c.tax)
     }
   }
   return [...groups.values()].sort((a,b) => b.taxed-a.taxed || a.label.localeCompare(b.label))

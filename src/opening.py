@@ -115,6 +115,8 @@ def undo(db):
             f"""SELECT 1 FROM lines l JOIN journal j ON j.id=l.entry JOIN statements s ON s.code=l.code
                 WHERE l.entry IN {ours} AND s.finished IS NOT NULL AND s.end>=j.day""").fetchone():
         raise ValueError("A bank reconciliation uses these balances. Reopen it and undo its matches first.")
+    if db.execute(f"SELECT 1 FROM credits WHERE document IN {ours}").fetchone():
+        raise ValueError("A credit is recorded against an opening invoice or bill, so these balances must stay.")
     entries = [r[0] for r in db.execute("SELECT entry FROM opening_entries")]
     db.execute("DELETE FROM opening_entries")
     for table, column in (("document_items", "document"), ("documents", "id"), ("lines", "entry"), ("journal", "id")):

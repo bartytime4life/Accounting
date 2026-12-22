@@ -199,7 +199,7 @@ textarea{width:100%}
 #billingDialog .tick input,#billingDialog .taxBox input{width:auto;height:auto}
 .docItem .taxBox{display:flex;align-items:center;gap:8px;grid-column:1/-1;margin:-6px 0 14px}
 .docItem .taxBox[hidden]{display:none}
-.billing .Void{background:#eceff0;color:#526664}
+.billing .Void,.billing .Credited{background:#eceff0;color:#526664}
 .taxOwed{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:4px 22px;background:#edf6f2}
 .taxRates{padding:22px}
 .taxRates .role{display:flex;justify-content:space-between;gap:12px}
