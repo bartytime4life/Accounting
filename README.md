@@ -114,10 +114,13 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 | `LEDGER_URL` | Public address. Must be `https://` unless on this computer | `http://127.0.0.1:8766` |
 | `LEDGER_DATA` | Folder for sign-ins and books. Needs a persistent disk | `data/online` |
 | `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups` inside `LEDGER_DATA` |
+| `LEDGER_DATA_ROOT` | Folder shared with Purchasing Manager and the Production Demand Desk. Books go in `ledger` inside it and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | none |
 | `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
 | `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
 | `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](docs/connections.md) | none |
 | `LEDGER_PROXY` | Address of the HTTPS proxy, whose `X-Forwarded-For` is trusted for sign-in limits | none |
+
+`LEDGER_DATA_ROOT` must be a full path on the computer's own disk. Ledger refuses to start if it is inside a Dropbox, OneDrive or Google Drive folder, because syncing live books can damage them. It also refuses to start empty while books are still in `data/online`: stop Ledger, back up, move the contents of `data/online` into the `ledger` folder, then start again. An optional `site.json` there names the site, currency and time zone, and Ledger refuses one that breaks the shared rules. See [docs/alignment/data-root.md](docs/alignment/data-root.md). When Ledger runs beside those two modules, use this online edition, which has sign-in, change history and backups.
 
 To run it on your own server with HTTPS, follow the guide for [Windows](docs/server-windows.md) or [Linux](docs/server.md).
 

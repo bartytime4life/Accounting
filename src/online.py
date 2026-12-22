@@ -14,10 +14,11 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 if __package__:
-    from . import app, connections, importing, tenancy, twostep
+    from . import app, connections, dataroot, importing, tenancy, twostep
 else:
     import app
     import connections
+    import dataroot
     import importing
     import tenancy
     import twostep
@@ -328,10 +329,23 @@ def back_up_forever(store, stop, every=900):
             return
 
 
+def storage(setting, default=ROOT.parent / "data" / "online"):
+    """The data and backup folders. LEDGER_DATA and LEDGER_BACKUPS win over a shared data root."""
+    data, backups, root = setting("LEDGER_DATA"), setting("LEDGER_BACKUPS"), setting("LEDGER_DATA_ROOT")
+    if root and not data:
+        data, shared, _ = dataroot.locate(root, "ledger", "directory.sqlite3", default / "directory.sqlite3")
+        backups = backups or shared
+    return str(data or default), (str(backups) if backups else None)
+
+
 def main():
     setting = os.environ.get
     port = int(setting("PORT", "8766"))
-    store = tenancy.Store(setting("LEDGER_DATA", str(ROOT.parent / "data" / "online")), setting("LEDGER_BACKUPS"))
+    try:
+        folders = storage(setting)
+    except ValueError as error:
+        sys.exit(str(error))
+    store = tenancy.Store(*folders)
     url = setting("LEDGER_URL", f"http://127.0.0.1:{port}").rstrip("/")
     if len(sys.argv) == 3 and sys.argv[1] == "reset-password":
         print(f"One-time link, valid for one hour:\n{url}/reset#{store.reset_token(sys.argv[2])}")

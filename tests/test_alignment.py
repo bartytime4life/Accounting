@@ -46,7 +46,8 @@ class Alignment(unittest.TestCase):
                 self.assertTrue(re.fullmatch(statuses["format"], value), value)
         for name in sums["files"]:
             if name.endswith(".json"):
-                self.assertEqual(load(name)["version"], sums["version"], name)
+                data = load(name)
+                self.assertEqual(data.get("version", data.get("spec")), sums["version"], name)
 
 
 if __name__ == "__main__":

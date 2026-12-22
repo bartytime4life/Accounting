@@ -1,16 +1,19 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": {
-    "README.md": "b7f9e59c164d30b27b10dd799763a5e257d2acb2cd33baedc3703b06950eac54",
-    "conventions.json": "59181449d1e1a8adf24ec1fe4727bf8882c942d2fb83a4bf03106ea8774045de",
-    "glossary.md": "543fd9b856c24a143c2d39056716ca16587f1945675b7788136257457967e77c",
-    "ids.json": "4098f35ca626117b88e94ed364f1a925acb03c87552d9417fbce213daf8f4755",
-    "outbox.md": "2d51e7ee19ecc9354afbc3a6d8ed4223dfc705fa9ba1b5822f7cff834c95c6bf",
-    "ownership.json": "ba11ee5cd1104642be5e69aca5182c16d4f38a02338ef8968adf9d7f7c485326",
-    "reconciliation.json": "096170e5242e46067be3cd10b997809f4df46f46b07c97a9e88e66990b4f53b8",
-    "records.json": "ccd329327fd5ead98a440930523c96ef4987b176b9b78e40be3a070535ecf0be",
-    "roles.json": "006f582906442946a4d57942668b8ebb599af4f0158633f7c3d1ec059225f1bd",
-    "statuses.json": "a8b077e9055daa07269c61715692993e4ab7de068e26f3219f1486dfad8e636a"
+    "README.md": "ae616a335c5731f4450d3a569cb0cbfb4edcaa769d6e198766a1ab2e87810a50",
+    "conventions.json": "bc78baaf12a2ad77a03be8daba4bdc0903eff408c4613e83454880e64e86dc9a",
+    "data-root.cases.json": "bb87bebe3d2afe30eeb6a7d0c897f7e895fb966f71a3c448babc884017e211a0",
+    "data-root.md": "3a2015192bc6dc10806a3f9ce292f3cb148ff1e6c0d753d6e02bc5290bc9c5a6",
+    "glossary.md": "bf00d2fdf4992b49f17cd860140610a3029e32a777cd880d0a2cf8600c7bddf8",
+    "ids.json": "e69375b8566ab3744fd5741112d5c6982c03baad11aadd6ea38e37b2b0c6e275",
+    "outbox.md": "418279864958c605a30252eaa7e325a19c7415e0c3015856df47e8cf43d1325e",
+    "ownership.json": "7645d29d0ad4f4f5a426ff954629acc676515f1523360ba09bce38c24ede7c7b",
+    "reconciliation.json": "21d72e57b351c1213ee5a263c0933d25a9d7fc1c4e524fa4e769aaac8f814d4f",
+    "records.json": "e1baf500dd00ea2f3d3b68e6b7f8e496283327bffd6044c4a96cd21be72b65d2",
+    "roles.json": "9f101db1715f7e6ed6626ddc5e3174a4c0f5a2221708f90f8b6faaa8b1f4c312",
+    "site.example.json": "e921a553a600bf4b21bd7718edca3447f2dc5ad8c6a56e4d43cdfc8c7f3cb823",
+    "statuses.json": "0c3ef93318515b8b54041839953591a949cf27ae0e36d61a706d456c31705dc7"
   },
-  "set": "186da2a356e4fbd89b23b6abbbff63eb86b74005dd68b5a7cb28f4a32648bf4e"
+  "set": "66c4d174f3c2b92ca833025bc0abc6492bfd983de1f9b910230b73fe4c4658ea"
 }
