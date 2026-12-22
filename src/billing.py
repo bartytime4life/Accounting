@@ -1,4 +1,6 @@
-"""Invoice and bill subledgers. Each document and payment references a journal entry."""
+"""Invoice and bill subledgers. Each document and payment references a journal entry.
+
+A payment that covers several documents has one journal entry and one payments row for each document."""
 import re
 from datetime import date
 
@@ -23,17 +25,28 @@ def initialize(db):
             code TEXT NOT NULL REFERENCES accounts(code), quantity INTEGER NOT NULL CHECK(quantity>0),
             price INTEGER NOT NULL CHECK(price>0)
         );
-        CREATE TABLE IF NOT EXISTS payments(
-            id INTEGER PRIMARY KEY REFERENCES journal(id),
-            document INTEGER NOT NULL REFERENCES documents(id),
-            code TEXT NOT NULL REFERENCES accounts(code), cents INTEGER NOT NULL CHECK(cents>0),
-            reference TEXT COLLATE NOCASE, UNIQUE(document,reference)
-        );
         CREATE TABLE IF NOT EXISTS letterhead(
             id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, address TEXT NOT NULL,
             email TEXT NOT NULL, phone TEXT NOT NULL, payment TEXT NOT NULL
         );
     """)
+
+
+PAYMENTS = """(id INTEGER NOT NULL REFERENCES journal(id), document INTEGER NOT NULL REFERENCES documents(id),
+    code TEXT NOT NULL REFERENCES accounts(code), cents INTEGER NOT NULL CHECK(cents>0),
+    reference TEXT COLLATE NOCASE, PRIMARY KEY(id,document), UNIQUE(document,reference))"""
+
+
+def initialize_payments(db):
+    """Create the table within the caller's transaction, or rebuild one that allowed a single document per payment."""
+    keys = [r["name"] for r in db.execute("PRAGMA table_info(payments)") if r["pk"]]
+    if not keys:
+        db.execute("CREATE TABLE payments" + PAYMENTS)
+    elif keys == ["id"]:
+        db.execute("CREATE TABLE payments_new" + PAYMENTS)
+        db.execute("INSERT INTO payments_new SELECT id,document,code,cents,reference FROM payments")
+        db.execute("DROP TABLE payments")
+        db.execute("ALTER TABLE payments_new RENAME TO payments")
 
 
 def documents(db):
@@ -199,17 +212,34 @@ def save(db, route, obj, field, amount, post):
                           VALUES(?,?,?,?,?,?)""",((key,*item) for item in saved))
         return
 
-    key = obj.get('document') if isinstance(obj,dict) else None
-    if type(key) is not int or not 0 < key < 2**63:
-        raise ValueError("Choose a document.")
-    doc = db.execute("SELECT d.*, j.day FROM documents d JOIN journal j ON d.id=j.id WHERE d.id=?",
-                     (key,)).fetchone()
-    if not doc:
-        raise ValueError("Unknown document.")
-    if doc['void_entry']:
-        raise ValueError("This document is void.")
-    paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?", (key,)).fetchone()[0]
-    incoming = doc['kind']=='invoice'
+    pay(db, obj, field, amount, post, cash)
+
+
+def pay(db, obj, field, amount, post, cash):
+    """Record one payment, or link one already in the journal, against one or more of a contact's documents."""
+    applies = obj.get('applies') if isinstance(obj,dict) else None
+    if applies is None:
+        applies = [obj]  # A single document, with its amount beside the other fields.
+    if not isinstance(applies,list) or not 1 <= len(applies) <= 200:
+        raise ValueError("Choose 1–200 invoices or bills.")
+    docs = []
+    for item in applies:
+        key = item.get('document') if isinstance(item,dict) else None
+        if type(key) is not int or not 0 < key < 2**63:
+            raise ValueError("Choose a document.")
+        doc = db.execute("""SELECT d.*, j.day, c.name, (SELECT coalesce(sum(cents),0) FROM payments WHERE document=d.id) paid
+                            FROM documents d JOIN journal j ON d.id=j.id JOIN contacts c ON c.id=d.contact WHERE d.id=?""",
+                         (key,)).fetchone()
+        if not doc:
+            raise ValueError("Unknown document.")
+        if doc['void_entry']:
+            raise ValueError("This document is void.")
+        docs.append(doc)
+    if len({d['id'] for d in docs}) != len(docs):
+        raise ValueError("List each invoice or bill once.")
+    if len({(d['kind'],d['contact']) for d in docs}) != 1:
+        raise ValueError("One payment can only cover invoices for one customer or bills from one vendor.")
+    incoming = docs[0]['kind']=='invoice'
     control = '1100' if incoming else '2000'
     ref = obj.get('reference','')
     if not isinstance(ref,str) or len(ref)>80:
@@ -226,22 +256,33 @@ def save(db, route, obj, field, amount, post):
         if len(rows)!=2 or not line or not any(r['code']==control for r in rows):
             raise ValueError("Choose an unused two-line cash and control account posting.")
         code, day = line['code'], line['day']
-        value = line['cents'] if incoming else -line['cents']
+        total = line['cents'] if incoming else -line['cents']
+        values = [total] if 'applies' not in obj else [amount(item.get('amount')) for item in applies]
+        if sum(values) != total:
+            raise ValueError("The amounts must add up to the payment you selected.")
     else:
         code = field(obj,'code',8)
         day = iso(field(obj,'date',10))
-        value = amount(obj.get('amount'))
+        values = [amount(item.get('amount')) for item in applies]
         if code not in cash:
             raise ValueError("Select a cash account.")
-    if day < doc['day'] or day > date.today().isoformat():
-        raise ValueError("Payment must be on or after the issue date and no later than today.")
-    if value<=0 or value>doc['total']-paid:
-        raise ValueError("Enter a positive amount no greater than the unpaid balance.")
+    for doc,value in zip(docs,values):
+        name = f"{doc['kind']} {doc['number']}"
+        if day < doc['day'] or day > date.today().isoformat():
+            raise ValueError(f"Payment must be on or after the issue date of {name} and no later than today.")
+        if value<=0 or value>doc['total']-doc['paid']:
+            raise ValueError(f"Enter a positive amount no greater than the unpaid balance of {name}.")
     if existing is None:
-        signed = value if incoming else -value
-        memo = f"Payment · {doc['kind']} {doc['number']} · {doc['party']}"
+        signed = sum(values) if incoming else -sum(values)
+        if len(docs) == 1:
+            memo = f"Payment · {docs[0]['kind']} {docs[0]['number']} · {docs[0]['party']}"
+        else:
+            memo = f"Payment · {docs[0]['kind']}s {', '.join(d['number'] for d in docs)} · {docs[0]['name']}"
+            if len(memo) > 200:
+                memo = f"Payment · {len(docs)} {docs[0]['kind']}s · {docs[0]['name']}"
         existing = post(db,day,memo,field(obj,'request_id',64),{code:signed,control:-signed})
-    db.execute("INSERT INTO payments VALUES(?,?,?,?,?)",(existing,key,code,value,ref))
+    db.executemany("INSERT INTO payments(id,document,code,cents,reference) VALUES(?,?,?,?,?)",
+                   ((existing,doc['id'],code,value,ref) for doc,value in zip(docs,values)))
 
 
 def void(db, obj, field, post):

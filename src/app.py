@@ -66,6 +66,7 @@ def initialize(db, accounts=STARTER, roles=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
+        billing.initialize_payments(db)
         tax.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", accounts)
