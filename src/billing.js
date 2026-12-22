@@ -1,3 +1,21 @@
+// How late money is. Each group ends at this many days late. The server has the same list for statements.
+const ages=[['Not due yet',0],['1–30 days late',30],['31–60 days late',60],['61–90 days late',90],['Over 90 days late',Infinity]]
+
+// What each customer or vendor still owes or is owed, largest first.
+function ageBalances(docs,today) {
+  const groups=new Map()
+  for (const d of docs) {
+    if (d.balance<=0n) continue
+    const late=(Date.parse(d.due)-Date.parse(today))/-864e5
+    if (!groups.has(d.contact)) groups.set(d.contact,{contact:d.contact,amounts:ages.map(()=>0n),total:0n})
+    const group=groups.get(d.contact)
+    group.amounts[ages.findIndex(([,end])=>late<=end)]+=d.balance
+    group.total+=d.balance
+  }
+  return [...groups.values()].sort((a,b)=>a.total<b.total?1:a.total>b.total?-1:0)
+}
+if (typeof module!=='undefined') module.exports={ageBalances}
+
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
   const el=id=>document.getElementById(id)
@@ -6,6 +24,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const {role,company=''}=document.documentElement.dataset, readOnly=role==='accountant'
+  let grouped=false
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
   return function display(view,books,kind) {
@@ -18,6 +37,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
       a.kind==='Expense'||(a.kind==='Asset' && a.role!=='Cash' && a.code!=='1100'))
     const accountName=code=>esc(books.accounts.find(a=>a.code===code).name)
+    const names=new Map(books.contacts.map(c=>[c.id,c.name]))
     const docs=books.documents.filter(d=>d.kind===kind).map(d=>{
       const paid=d.payments.reduce((n,p)=>n+BigInt(p.cents),0n)
       const balance=d.void_entry?0n:BigInt(d.total)-paid
@@ -39,12 +59,26 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
-      <div class="billFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
+      <div class="actions" id="docViews">${[`All ${kind}s`,invoice?'Who owes you':'Who you owe'].map((label,i)=>
+        `<button data-view="${i}" aria-pressed="${!!i===grouped}">${label}</button>`).join('')}</div>
+      <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
       <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Void'].map(s=>option(s,s)).join('')}</select>
       <span>All dates · USD</span></div><div id="docList"></div>`
+    function balances() {
+      const groups=ageBalances(docs,today)
+      const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
+      const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button></td>${cells(g.amounts,g.total)}
+        ${invoice?`<td><button data-statement="${g.contact}">↓ Statement</button></td>`:''}</tr>`).join('')
+      const total=ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
+      el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',...(invoice?['']:[])],
+        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}${invoice?'<td></td>':''}</tr>`)}</div><p id="listError" role="alert"></p>`:
+        `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`
+    }
     function list() {
+      el('docFilters').hidden=grouped
+      if (grouped) return balances()
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
-      const visible=docs.filter(d=>(d.number+' '+d.party).toLowerCase().includes(q) &&
+      const visible=docs.filter(d=>(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
         <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
@@ -180,7 +214,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     function letterhead(then) {
       const l=books.letterhead||{name:company}
       const box=(label,name,max,type='text',more='')=>`<label>${label}<input name="${name}" type="${type}" maxlength="${max}" value="${esc(l[name]||'')}" ${more}></label>`
-      panel('Business details',`<p>${then?'Add these once, then download the invoice.':'These appear on the invoice PDFs you download.'} Your customers will see them.</p>
+      panel('Business details',`<p>${then?`Add these once, then download the ${then}.`:'These appear on the invoices and statements you download.'} Your customers will see them.</p>
         ${box('Business name','name',100,'text','required')}
         <label>Address<textarea name="address" rows="3" maxlength="300">${esc(l.address||'')}</textarea></label>
         <div class="docFields">${box('Email','email',254,'email')}${box('Phone','phone',40,'tel')}</div>
@@ -188,24 +222,25 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       'Save',fields=>['letterhead',fields])
     }
 
-    async function pdf(d,button) {
+    async function download(button,what,url,data,name) {
+      const error=el(what==='invoice'?'billError':'listError')
       if (!books.letterhead) {
-        if (readOnly) el('billError').textContent='Ask an owner or bookkeeper to add the business details first.'
-        else letterhead(true)
+        if (readOnly) error.textContent='Ask an owner or bookkeeper to add the business details first.'
+        else letterhead(what)
         return
       }
       button.disabled=true
-      el('billError').textContent=''
+      error.textContent=''
       try {
-        const response=await fetch('invoice-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:d.id})})
+        const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
         if (!response.ok) throw Error(await response.json())
         const a=document.createElement('a')
-        a.download=`Invoice ${d.number}.pdf`.replace(/[\\/:*?"<>|]/g,'-')
+        a.download=`${name}.pdf`.replace(/[\\/:*?"<>|]/g,'-')
         a.href=URL.createObjectURL(await response.blob())
         a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),30000)
       } catch(err) {
-        if (el('billError')) el('billError').textContent=err instanceof TypeError?'Could not download. Check your connection and try again.':err.message
+        error.textContent=err instanceof TypeError?'Could not download. Check your connection and try again.':err.message
       } finally {button.disabled=false}
     }
 
@@ -246,8 +281,20 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry,void:cancel,pdf:download}=b.dataset
-      if (download) pdf(docs.find(d=>d.id===Number(download)),b)
+      const {detail,pay,entry,void:cancel,pdf,statement,party:who,view:tab}=b.dataset
+      if (tab) {
+        grouped=tab==='1'
+        for (const button of el('docViews').children) button.setAttribute('aria-pressed',button===b)
+        list()
+      }
+      if (who) {
+        el('docViews').firstElementChild.click()
+        el('docSearch').value=names.get(Number(who))
+        el('docFilter').value='Unpaid'
+        list()
+      }
+      if (statement) download(b,'statement','statement-pdf',{contact:Number(statement),date:today},`Statement ${names.get(Number(statement))} ${today}`)
+      if (pdf) download(b,'invoice','invoice-pdf',{document:Number(pdf)},'Invoice '+docs.find(d=>d.id===Number(pdf)).number)
       if (entry && dialog.contains(b)) {
         dialog.close()
         showEntry(entry)
