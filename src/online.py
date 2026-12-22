@@ -292,6 +292,8 @@ class Online:
         if path == "/pdf":
             return app.act(None, path, data)
         label = path
+        if path == "/close" and isinstance(data, dict) and data.get("through") is None:
+            label = "/close/reopen"
         if path == "/bank":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/bank/{step}" if isinstance(step, str) else path
@@ -300,12 +302,16 @@ class Online:
         if label in ("/bank/state", "/invoice-pdf", "/statement-pdf"):
             with closing(self.store.books(key, user, label)) as db:
                 return app.act(db, path, data)
-        if role == "accountant":
-            raise Stop(403, "Your access to this company is read-only.")
+
+        def allow(role):
+            if role == "accountant":
+                raise Stop(403, "Your access to this company is read-only.")
+            if path == "/close" and role != "owner":
+                raise Stop(403, "Only an owner can close or reopen the books.")
+        allow(role)
         with self.store.lock(key):
             # Access may have changed while this request waited for the books.
-            if self.store.membership(user["id"], key)["role"] == "accountant":
-                raise Stop(403, "Your access to this company is read-only.")
+            allow(self.store.membership(user["id"], key)["role"])
             with closing(self.store.books(key, user, label[:40])) as db:
                 return app.act(db, path, data)
 

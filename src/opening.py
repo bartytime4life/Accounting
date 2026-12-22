@@ -6,9 +6,10 @@ Those entries offset account 3900, and the main entry brings 3900 back to zero.
 from datetime import date
 
 if __package__:
-    from . import contacts
+    from . import closed_books, contacts
     from .billing import CARRIED, iso
 else:
+    import closed_books
     import contacts
     from billing import CARRIED, iso
 
@@ -105,6 +106,7 @@ def undo(db):
     """Remove opening balances that nothing depends on yet."""
     if not status(db):
         raise ValueError("There are no opening balances to undo.")
+    closed_books.check(db, status(db)["day"])
     ours = "(SELECT entry FROM opening_entries)"
     if db.execute(f"SELECT 1 FROM payments WHERE document IN {ours} OR id IN {ours}").fetchone():
         raise ValueError("A payment is recorded against an opening invoice or bill, so these balances must stay. Use a journal entry to correct them.")

@@ -77,6 +77,10 @@ Importing again later adds new accounts and contacts. Balances come in once. US 
 - **Contacts** lists customers and vendors with what each one owes or is owed. Posting an invoice or bill for a new name also saves it. Payment terms fill in the due date. Renaming a contact does not change documents already posted.
 - To correct an unpaid invoice or bill, open it and choose **Void**. This posts a reversing entry on the void date and keeps both entries. Documents with payments and documents from opening balances cannot be voided.
 
+## Close a finished month or year
+
+Choose **Journal → Close books** and pick the last day that is finished. Ledger then refuses every entry, invoice, bill, payment and void dated on or before it. To correct something from a closed period, date the correction later, or have an owner reopen the books. Linking an invoice or bill to a payment already in the journal still works, because it adds no entry. Only owners can close or reopen, and the change history records both. Names, contacts and cash flow classifications can still change. Restoring a backup brings back the closed date it was saved with.
+
 ## Sales tax
 
 1. Open **Sales tax** and add each combined rate you must charge. Ledger does not look up rates, decide what is taxable, charge several rates on one invoice or file returns. Confirm the rules with your state or a tax adviser.
