@@ -10,7 +10,7 @@ function createBankPanel({escapeText:esc,money,table,record}) {
     `<button type="button" data-do="${type}" data-key="${key}" ${disabled?'disabled':''}>${text}</button>`
 
   async function api(action,values={}) {
-    const response = await fetch('/bank',{method:'POST',headers:{'Content-Type':'application/json'},
+    const response = await fetch('bank',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action,code,id,...values})})
     const data = await response.json()
     if (!response.ok) throw Error(data)
@@ -77,7 +77,7 @@ function createBankPanel({escapeText:esc,money,table,record}) {
       <label>CSV date format<select name="order"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select></label>
       <label>Statement CSV<input id="file" type="file" accept=".csv,text/csv" required></label></div>
       <button class="primary">Preview statement</button> ${latest?action('Cancel','cancel'):''}
-      <p>Preview and import leave journal balances unchanged. Files are processed on this computer.</p>
+      <p>Preview and import leave journal balances unchanged. Only the parsed bank rows are saved.</p>
       </form><div id="preview"></div>`
     const form = ref('importForm')
     form.oninput = () => {

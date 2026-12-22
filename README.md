@@ -1,6 +1,6 @@
 # Ledger
 
-Single-user USD bookkeeping on one computer. Requires Python 3.11+ with SQLite and a modern browser. PDF downloads use ReportLab.
+USD bookkeeping for small businesses. Run it for one person on one computer, or as the **online edition** with sign-in, several companies and a role for each person. Requires Python 3.11+ with SQLite and a modern browser. PDF downloads use ReportLab.
 
 ## Run
 
@@ -60,9 +60,34 @@ Select **PDF** or **CSV** on the trial balance, balance sheet, income statement 
 6. For missing items such as bank fees, **Create entry** prefills the date, description and amount. Verify the entry, choose the other account, post and match. Journal postings survive discarding a statement.
 7. Verify that remaining outstanding items are genuine timing differences. Adjusted bank balance equals statement ending plus outstanding deposits less outstanding payments. The difference is statement ending less cleared ledger. Finishing requires a zero difference, verified opening and no unmatched bank transactions. Outstanding items carry forward. Finished statements prevent new entries on that account through their end date. Reopen the latest statement to correct it.
 
+## Online edition
+
+Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then open <http://127.0.0.1:8766/>. Create an account and add a company. The single-user app and its `data/ledger.sqlite3` are separate and unchanged.
+
+- **Companies** each have their own database file. A person sees only the companies they created or were invited to.
+- **Owners** manage people and backups. **Bookkeepers** post, import and reconcile. **Accountants** view and export without changing anything. The server enforces roles on every request.
+- **Invitations** are links created under **Settings**. Ledger does not send email. A link works once, for whoever opens it, and expires after 7 days.
+- **Change history** records the person, time and before and after values of every change to the books, in the same transaction as the change. It cannot be edited in Ledger and survives a restore.
+- **Backups** run daily for books that changed. Each copy must open, pass an integrity check and balance. Ledger keeps 35 daily copies and the first of each of 12 months. An owner can download or restore one. Restoring first saves the current books.
+
+### Settings
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `LEDGER_URL` | Public address. Must be `https://` unless on this computer | `http://127.0.0.1:8766` |
+| `LEDGER_DATA` | Folder for sign-ins and books. Needs a persistent disk | `data/online` |
+| `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups` inside `LEDGER_DATA` |
+| `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
+| `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
+| `LEDGER_PROXY` | Address of the HTTPS proxy, whose `X-Forwarded-For` is trusted for sign-in limits | none |
+
+Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. If someone forgets their password, run `online.py reset-password EMAIL` on the server with the same settings and send them the one-time link.
+
+Not included yet: email delivery, email address verification, two-step sign-in, disk encryption and off-site copies. Set these up before storing customer records.
+
 ## Storage and limitations
 
-The server listens only on 127.0.0.1. There is no user authentication, database encryption or automatic backup. Use a trusted computer. Before backing up, stop the server and copy `data/ledger.sqlite3` to protected storage. Git ignores the data directory except for its placeholder. Keep real records out of source files and tests.
+This section describes the single-user app. The server listens only on 127.0.0.1. There is no user authentication, database encryption or automatic backup. Use a trusted computer. Before backing up, stop the server and copy `data/ledger.sqlite3` to protected storage. Git ignores the data directory except for its placeholder. Keep real records out of source files and tests.
 
 ## Tests
 
