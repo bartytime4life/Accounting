@@ -226,7 +226,7 @@ function startLedger() {
 
   const $ = selector => document.querySelector(selector)
   const form = $('#editor'), modal = $('#modal')
-  let books, names, plainNames, texts, report, page = 0
+  let books, names, plainNames, texts, report, page = 11
   const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
@@ -312,14 +312,19 @@ function startLedger() {
   $('#opening').onclick = () => openOpening()
   const openImport = createImportPanel({escapeText,money,decimal,load,getBooks:()=>books,openOpening})
   $('#import').onclick = () => openImport()
+  const homePanel = createHomePanel({escapeText,money,go(to) {
+    if (to === 'import' || to === 'opening') return $('#'+to).click()
+    document.querySelector('nav [data-page="'+to+'"]').click()
+  }})
   function render() {
     $('#exports').hidden = true
     download = null
     $('#roles').hidden = page !== 5
     $('#closeBooks').hidden = page !== 1 || !['owner',undefined].includes(document.documentElement.dataset.role)
-    document.querySelectorAll('nav button').forEach((button,i) => {
-      button.classList.toggle('active', i === page)
-      if (i === page) $('h1').textContent = button.textContent
+    document.querySelectorAll('nav button').forEach(button => {
+      const current = Number(button.dataset.page) === page
+      button.classList.toggle('active', current)
+      if (current) $('h1').textContent = button.textContent
     })
     $('#filters').hidden = page !== 0
     $('#exportBooks').hidden = $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
@@ -327,6 +332,11 @@ function startLedger() {
     $('#dates').hidden = !period
     $('#findLabel').hidden = page !== 1
     $('#post').hidden = page >= 7
+    if (page === 11) {
+      report = buildReport(books)
+      homePanel($('#view'), books)
+      return
+    }
     if (page === 9) {
       contactsPanel($('#view'), books)
       return
@@ -556,8 +566,8 @@ function startLedger() {
       event.submitter.disabled = false
     }
   }
-  document.querySelectorAll('nav button').forEach((button,i) => button.onclick = () => {
-    if (books) { page = i; render() }
+  document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
+    if (books) { page = Number(button.dataset.page); render() }
   })
   $('#preset').onchange = event => {
     const value = event.target.value

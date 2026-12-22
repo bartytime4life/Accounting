@@ -202,7 +202,7 @@ def snapshot(db):
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
-                    closed=closed_books.through(db), repeats=repeating.rows(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
+                    closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
@@ -301,6 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
                  "/repeating.js": ("repeating.js", "text/javascript"),
+                 "/home.js": ("home.js", "text/javascript"),
                  "/receipts.js": ("receipts.js", "text/javascript"),
                  "/estimating.js": ("estimating.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
