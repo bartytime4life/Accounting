@@ -180,6 +180,52 @@ def accounts_and_cash(db):
     return accounts, cash
 
 
+def price(db, obj, field, amount, kind, party):
+    """Check what an invoice, bill or estimate lists, and work out its total and sales tax."""
+    accounts, cash = accounts_and_cash(db)
+    invoice = kind == 'invoice'
+    items = obj.get('items')
+    if not isinstance(items,list) or not 1 <= len(items) <= 80:
+        raise ValueError("Include 1–80 items.")
+    saved, lines, total, base = [], {}, 0, 0
+    for item in items:
+        code = field(item,'code',8)
+        desc = field(item,'description',200)
+        qty = field(item,'quantity',6)
+        each = amount(item.get('price'))
+        if not re.fullmatch('[1-9][0-9]{0,5}',qty) or not each:
+            raise ValueError("Enter a positive whole quantity and positive unit price.")
+        valid = ('Revenue',) if invoice else ('Expense','Asset')
+        if code not in accounts or accounts[code]['kind'] not in valid or code in cash or code=='1100':
+            raise ValueError("Choose revenue for invoices or an expense or noncash asset for bills.")
+        value = int(qty)*each
+        total += value
+        if total > 999999999999:
+            raise ValueError("Document total exceeds $9,999,999,999.99.")
+        lines[code] = lines.get(code,0) + (-value if invoice else value)
+        taxable = invoice and item.get('taxable') is True
+        base += value if taxable else 0
+        saved.append((desc,code,int(qty),each,taxable))
+    contact, taxed, rate = contacts.find(db,kind,party), 0, None
+    if obj.get('tax_rate') is not None:
+        key = obj['tax_rate']
+        rate = db.execute("SELECT id,name,rate FROM tax_rates WHERE id=? AND active",(key,)).fetchone() \
+            if invoice and type(key) is int and 0 < key < 2**63 else None
+        if not rate:
+            raise ValueError("Choose a current sales tax rate.")
+        if db.execute("SELECT exempt FROM contacts WHERE id=?",(contact,)).fetchone()[0]:
+            raise ValueError(f"{party} is marked exempt from sales tax.")
+        if not base:
+            raise ValueError("Mark at least one item as taxable, or choose no sales tax.")
+        taxed = tax.amount(base,rate['rate'])
+        total += taxed
+        if taxed:
+            lines[tax.account(db)] = -taxed
+    elif base:
+        raise ValueError("Choose a sales tax rate for the taxable items.")
+    return saved, lines, total, contact, taxed, rate
+
+
 def save(db, route, obj, field, amount, post):
     if route == '/void':
         return void(db, obj, field, post)
@@ -195,45 +241,7 @@ def save(db, route, obj, field, amount, post):
         issued, due = iso(field(obj,'date',10)), iso(field(obj,'due',10))
         if due < issued:
             raise ValueError("Due date cannot precede the issue date.")
-        items = obj.get('items')
-        if not isinstance(items,list) or not 1 <= len(items) <= 80:
-            raise ValueError("Include 1–80 items.")
-        saved, lines, total, base = [], {}, 0, 0
-        for item in items:
-            code = field(item,'code',8)
-            desc = field(item,'description',200)
-            qty = field(item,'quantity',6)
-            price = amount(item.get('price'))
-            if not re.fullmatch('[1-9][0-9]{0,5}',qty) or not price:
-                raise ValueError("Enter a positive whole quantity and positive unit price.")
-            valid = ('Revenue',) if invoice else ('Expense','Asset')
-            if code not in accounts or accounts[code]['kind'] not in valid or code in cash or code=='1100':
-                raise ValueError("Choose revenue for invoices or an expense or noncash asset for bills.")
-            value = int(qty)*price
-            total += value
-            if total > 999999999999:
-                raise ValueError("Document total exceeds $9,999,999,999.99.")
-            lines[code] = lines.get(code,0) + (-value if invoice else value)
-            taxable = invoice and item.get('taxable') is True
-            base += value if taxable else 0
-            saved.append((desc,code,int(qty),price,taxable))
-        contact, taxed, rate = contacts.find(db,kind,party), 0, None
-        if obj.get('tax_rate') is not None:
-            key = obj['tax_rate']
-            rate = db.execute("SELECT name,rate FROM tax_rates WHERE id=? AND active",(key,)).fetchone() \
-                if invoice and type(key) is int and 0 < key < 2**63 else None
-            if not rate:
-                raise ValueError("Choose a current sales tax rate.")
-            if db.execute("SELECT exempt FROM contacts WHERE id=?",(contact,)).fetchone()[0]:
-                raise ValueError(f"{party} is marked exempt from sales tax.")
-            if not base:
-                raise ValueError("Mark at least one item as taxable, or choose no sales tax.")
-            taxed = tax.amount(base,rate['rate'])
-            total += taxed
-            if taxed:
-                lines[tax.account(db)] = -taxed
-        elif base:
-            raise ValueError("Choose a sales tax rate for the taxable items.")
+        saved, lines, total, contact, taxed, rate = price(db,obj,field,amount,kind,party)
         lines['1100' if invoice else '2000'] = total if invoice else -total
         key = post(db,issued,f"{kind.title()} {number} · {party}",field(obj,'request_id',64),lines)
         db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact,tax,tax_name,tax_rate)
@@ -241,6 +249,11 @@ def save(db, route, obj, field, amount, post):
                                                      rate and rate['name'],rate and rate['rate']))
         db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable)
                           VALUES(?,?,?,?,?,?)""",((key,*item) for item in saved))
+        if obj.get('estimate') is not None:
+            source = obj['estimate']
+            if not invoice or type(source) is not int or not 0 < source < 2**63 or not db.execute(
+                    "UPDATE estimates SET document=?,declined=0 WHERE id=? AND document IS NULL",(key,source)).rowcount:
+                raise ValueError("This estimate is missing or already became an invoice.")
         return
 
     pay(db, obj, field, amount, post, cash)
@@ -337,6 +350,7 @@ def void(db, obj, field, post):
     lines = {r['code']:-r['cents'] for r in db.execute("SELECT code,cents FROM lines WHERE entry=?",(key,))}
     entry = post(db,day,f"Void · {doc['kind'].title()} {doc['number']} · {doc['party']}",field(obj,'request_id',64),lines)
     db.execute("UPDATE documents SET void_entry=? WHERE id=?",(entry,key))
+    db.execute("UPDATE estimates SET document=NULL WHERE document=?",(key,))  # It can be invoiced again.
 
 
 def credit(db, obj, field, amount, post):
