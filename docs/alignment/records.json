@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "note": "Required fields of each record in an outbox file. Modules may add fields; readers ignore fields they do not know.",
   "common": ["id", "status", "updated_at", "updated_by"],
   "records": {

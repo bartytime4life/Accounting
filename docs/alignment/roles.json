@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "roles": {
     "planner": { "desk": "edit plans and raise requirements", "purchasing": "Planner", "ledger": null },
     "requester": { "desk": null, "purchasing": "Requester", "ledger": null },

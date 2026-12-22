@@ -1,6 +1,6 @@
 # Outbox
 
-Version 0.1.0. How records travel between modules.
+Version 0.2.0. How records travel between modules.
 
 ## Where
 
@@ -31,7 +31,7 @@ One batch per file, in JSON Lines (one JSON object per line, UTF-8, LF line endi
 Every line has the same outer shape:
 
 ```json
-{"spec":"0.1.0","site":"prairie-test","module":"purchasing","type":"purchase_order","id":"PO-0001","rev":3,"at":"2027-01-15T16:02:11Z","by":"u-17","record":{}}
+{"spec":"0.2.0","site":"prairie-test","module":"purchasing","type":"purchase_order","id":"PO-0001","rev":3,"at":"2027-01-15T16:02:11Z","by":"u-17","record":{}}
 ```
 
 - `rev` rises by one each time the owner changes the record. Readers keep the highest `rev` they have seen for an ID.
@@ -43,7 +43,7 @@ Every line has the same outer shape:
 Each outbox folder has `manifest.json`, rewritten by its owner after every batch:
 
 ```json
-{"spec":"0.1.0","site":"prairie-test","module":"purchasing","files":[{"name":"purchasing.purchase_order.000042.jsonl","bytes":1834,"sha256":"...","records":6}]}
+{"spec":"0.2.0","site":"prairie-test","module":"purchasing","files":[{"name":"purchasing.purchase_order.000042.jsonl","bytes":1834,"sha256":"...","records":6}]}
 ```
 
 A reader refuses a file that is missing from the manifest, out of sequence, or whose size or checksum differs. It imports nothing from that file and reports it (reconciliation check R11).

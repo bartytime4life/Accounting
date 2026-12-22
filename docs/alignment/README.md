@@ -1,6 +1,6 @@
 # Alignment spec
 
-Version 0.1.0. Status: proposed. No module implements it yet.
+Version 0.2.0. Status: proposed. Modules implement it in stages; `data-root.md` is the first part in use.
 
 This folder is the shared contract between three modules that work as one system:
 
@@ -24,6 +24,9 @@ The same files, byte for byte, live at `docs/alignment/` in all three repositori
 | `roles.json` | Shared roles and the control rules |
 | `records.json` | Required fields of each record as it travels between modules |
 | `outbox.md` | How records travel: file names, envelope, manifest |
+| `data-root.md` | The one folder that holds a site's data, the setting that names it, and `site.json` |
+| `site.example.json` | A filled-in `site.json` to copy |
+| `data-root.cases.json` | Test cases every module runs against its own data root code |
 | `reconciliation.json` | The checks that find disagreements between modules |
 | `CHECKSUMS.json` | Version, a SHA-256 for each file above, and one for the whole set |
 

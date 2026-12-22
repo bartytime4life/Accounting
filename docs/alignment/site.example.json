@@ -1,0 +1,10 @@
+{
+  "spec": "0.2.0",
+  "site": "prairie-test",
+  "name": "Prairie Test Cycles",
+  "currency": "USD",
+  "time_zone": "America/Chicago",
+  "level": 1,
+  "suite": null,
+  "dropbox": { "intake": false, "exports": false, "backup": false, "bridge": false }
+}
