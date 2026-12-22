@@ -74,11 +74,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}${invoice?'<td></td>':''}</tr>`)}</div><p id="listError" role="alert"></p>`:
         `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`
     }
+    let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
     function list() {
       el('docFilters').hidden=grouped
       if (grouped) return balances()
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
-      const visible=docs.filter(d=>(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q) &&
+      const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
         <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
@@ -88,7 +89,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
     }
-    el('docSearch').oninput=el('docFilter').onchange=list
+    el('docSearch').oninput=()=>{only=null;list()}
+    el('docFilter').onchange=list
     list()
 
     function panel(heading,body,submit,send) {
@@ -289,7 +291,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
       if (who) {
         el('docViews').firstElementChild.click()
-        el('docSearch').value=names.get(Number(who))
+        only=Number(who)
+        el('docSearch').value=names.get(only)
         el('docFilter').value='Unpaid'
         list()
       }
