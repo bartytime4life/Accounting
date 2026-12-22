@@ -50,9 +50,35 @@ article b{margin-right:12px}
 article table{margin-top:14px}
 .total{font-weight:bold}
 .amounts td:nth-last-child(2),.amounts th:nth-last-child(2){text-align:right}
-@media(max-width:720px){
+[hidden]{display:none!important}
+#dates{display:flex;gap:16px;align-items:end;flex-wrap:wrap;padding:20px;border-bottom:1px solid #dce4e2}
+#dates label{margin:0;font-size:13px;font-weight:600;color:#526664}
+#dates input,#dates select{height:42px;color:#1c3336;font:15px "Segoe UI",sans-serif}
+#scope{margin:auto 0 10px auto;font-size:13px;color:#516968}
+.statement{white-space:normal}
+.statement th{font-size:15px;font-weight:500;letter-spacing:normal;text-transform:none;background:transparent;color:inherit}
+.statement td:nth-child(2){width:32%;white-space:nowrap}
+.statement .group th{background:#f1f6f4;color:#4a6762;font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+.statement small{display:inline-block;min-width:66px;color:#667a78;font-weight:400}
+.statement .link{text-align:left;background:transparent}
+.statement .subtotal,.statement .subtotal th,.statement .total th{font-weight:700}
+.statement .total{font-size:19px}
+.statement .total th{font-size:inherit}
+.check{color:#126245;text-align:right;margin:12px 22px;font-size:14px}
+[role=alert]{color:#a1382a}
+@media(max-width:960px){
 header .bar{flex-wrap:wrap;padding-top:15px}
-nav{order:3;width:100%;gap:0;justify-content:space-between}
+nav{order:3;width:100%;justify-content:space-between;overflow:auto}
+nav button{white-space:nowrap;padding:12px 5px}
+#scope{margin:0;width:100%}
+}
+@media(max-width:720px){
+#dates{gap:10px;padding:12px}
+#dates label{flex:1 1 135px;min-width:0}
+#dates input,#dates select{width:100%;padding:6px}
+.statement small{display:block}
+.statement .total{font-size:16px}
+nav{gap:12px;flex-wrap:wrap;justify-content:start;row-gap:0}
 nav button{font-size:14px;padding:12px 3px}
 th,td,article{padding:10px}
 dialog{padding:14px}
