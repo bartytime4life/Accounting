@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {ageBalances,parseCents,spreadPayment} = require('../src/billing.js')
+const {ageBalances,parseCents,spreadPayment,documentSums,creditTax} = require('../src/billing.js')
 
 test('groups what is owed by how late it is', () => {
   const doc = (contact,due,balance) => ({contact,due,balance})
@@ -19,4 +19,19 @@ test('spreads a payment over unpaid items in order', () => {
   const docs = [{balance:3050n},{balance:0n},{balance:3050n},{balance:100n}]
   assert.deepEqual(spreadPayment(docs,4000n),[3050n,0n,950n,0n])
   assert.deepEqual(spreadPayment(docs,6200n),[3050n,0n,3050n,100n])
+})
+
+test('credits and refunds change what is paid and owed', () => {
+  const doc = {total:'11999',void_entry:null,payments:[{cents:'10000'}],credits:[{cents:'5000',refund:'3001'}]}
+  assert.deepEqual(documentSums(doc),{paid:6999n,credited:5000n,balance:0n})
+  assert.equal(documentSums({...doc,void_entry:9}).balance,0n)
+})
+
+test('credits the same tax as the server', () => {
+  const doc = {tax:'825',tax_rate:82500,items:[{taxable:1,price:'3333',quantity:3},{taxable:0,price:'2000',quantity:1}],credits:[]}
+  for (const [taxable,tax] of [[5n,0n],[3333n,275n],[5000n,413n],[1661n,137n]]) {
+    assert.equal(creditTax(doc,taxable),tax)
+    doc.credits.push({taxable:String(taxable),tax:String(tax)})
+  }
+  assert.equal(creditTax({...doc,tax_rate:null},5n),0n)
 })

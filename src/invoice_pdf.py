@@ -138,7 +138,7 @@ def render(business, invoice):
                   ((LEFT, "DESCRIPTION", False), (350, "QTY", True), (455, "PRICE", True), (RIGHT, "AMOUNT", True)))
     facts = [("Number", invoice["number"], INK), ("Issued", long_date(invoice["issued"]), INK), ("Due", long_date(invoice["due"]), INK)]
     if invoice["void"] or not invoice["balance"]:
-        facts.append(("Status", "Void", RED) if invoice["void"] else ("Status", "Paid", INK))
+        facts.append(("Status", "Void", RED) if invoice["void"] else ("Status", "Credited" if invoice["credited"] == invoice["total"] else "Paid", INK))
     y = sheet.top("INVOICE", facts, "BILL TO", invoice)
 
     def lines(item):
@@ -158,6 +158,8 @@ def render(business, invoice):
         totals += [("Subtotal", money(invoice["total"] - invoice["tax"])),
                    (f"{invoice['tax_name']} ({percent(invoice['tax_rate'])})", money(invoice["tax"]))]
     totals.append(("Total", money(invoice["total"])))
+    if invoice["credited"]:
+        totals.append(("Credits", "-" + money(invoice["credited"])))
     if invoice["paid"]:
         totals.append(("Paid", "-" + money(invoice["paid"])))
     if y - 20 * len(totals) - 40 < BOTTOM:
@@ -177,9 +179,10 @@ def render(business, invoice):
 
 def render_statement(business, statement):
     """Everything one customer still owes. statement: see billing.statement()."""
+    credited = any(item["credited"] for item in statement["invoices"])
     sheet = Sheet(business, f"Statement for {statement['party']}", f"Statement, {short_date(statement['date'])}",
                   ((LEFT, "INVOICE", False), (170, "ISSUED", False), (240, "DUE", False), (392, "AMOUNT", True),
-                   (478, "PAID", True), (RIGHT, "BALANCE", True)))
+                   (478, "PAID / CREDITED" if credited else "PAID", True), (RIGHT, "BALANCE", True)))
     y = sheet.top("STATEMENT", [("Date", long_date(statement["date"]), INK)], "FOR", statement)
 
     def number(item):
@@ -195,7 +198,7 @@ def render_statement(business, statement):
         sheet.text(240, y, short_date(item["due"]), size=9)
         if item["late"]:
             sheet.text(240, y - 13, f"{item['late']:,} day{'' if item['late'] == 1 else 's'} late", size=8.5, color=RED)
-        for x, value in ((392, item["total"]), (478, item["paid"]), (RIGHT, item["total"] - item["paid"])):
+        for x, value in ((392, item["total"]), (478, item["paid"] + item["credited"]), (RIGHT, item["total"] - item["paid"] - item["credited"])):
             sheet.text(x, y, money(value), size=9, right=True)
         return y - height(item)
     y = sheet.rows(y, statement["invoices"], draw, height)

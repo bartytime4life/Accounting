@@ -76,7 +76,8 @@ Importing again later adds new accounts and contacts. Balances come in once. US 
 ## Customers, vendors and mistakes
 
 - **Contacts** lists customers and vendors with what each one owes or is owed. Posting an invoice or bill for a new name also saves it. Payment terms fill in the due date. Renaming a contact does not change documents already posted.
-- To correct an unpaid invoice or bill, open it and choose **Void**. This posts a reversing entry on the void date and keeps both entries. Documents with payments and documents from opening balances cannot be voided.
+- To correct an unpaid invoice or bill, open it and choose **Void**. This posts a reversing entry on the void date and keeps both entries. Documents with payments or credits and documents from opening balances cannot be voided.
+- To take part or all of an amount off an invoice or bill, open it and choose **Credit or refund**. Tick the items and enter how much to credit. Ledger works out the sales tax, reverses the income or cost, and lowers the balance. If the credit is more than what is still unpaid, the rest was already paid, so Ledger also posts a refund from the cash account you choose. The refund is its own entry, so it matches your bank statement. Credits show on the invoice PDF, statements and the sales tax report on the credit's own date. They can't be edited.
 
 ## Close a finished month or year
 

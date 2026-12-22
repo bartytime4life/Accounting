@@ -103,7 +103,7 @@ def save(db, route, obj):
         if route in ("/contacts", "/tax-rates"):
             db.execute("BEGIN IMMEDIATE")
             return (contacts if route == "/contacts" else tax).save(db, obj, field)
-        if route in ("/documents", "/payments", "/void"):
+        if route in ("/documents", "/payments", "/credits", "/void"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post)
         if route == "/opening":
@@ -195,7 +195,7 @@ def snapshot(db):
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/letterhead", "/invoice-pdf", "/statement-pdf")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf")
 
 
 def body_limit(path):
@@ -232,7 +232,7 @@ def act(db, path, body):
     except (ValueError, csv.Error) as error:
         return str(error), 400, kind
     except sqlite3.IntegrityError:
-        if path in ("/documents", "/payments", "/opening"):
+        if path in ("/documents", "/payments", "/credits", "/opening"):
             return "Duplicate document number, payment reference or posting. Refresh and verify.", 409, kind
         return "Check for a duplicate account, repeated submission or unknown account.", 409, kind
     return True, 201, kind

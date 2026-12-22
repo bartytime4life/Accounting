@@ -25,12 +25,28 @@ def initialize(db):
             code TEXT NOT NULL REFERENCES accounts(code), quantity INTEGER NOT NULL CHECK(quantity>0),
             price INTEGER NOT NULL CHECK(price>0)
         );
+        CREATE TABLE IF NOT EXISTS credits(
+            id INTEGER PRIMARY KEY REFERENCES journal(id), document INTEGER NOT NULL REFERENCES documents(id),
+            cents INTEGER NOT NULL CHECK(cents>0), tax INTEGER NOT NULL, taxable INTEGER NOT NULL, reason TEXT NOT NULL,
+            refund INTEGER NOT NULL, refund_entry INTEGER REFERENCES journal(id), code TEXT REFERENCES accounts(code)
+        );
+        CREATE INDEX IF NOT EXISTS credits_document ON credits(document);
+        -- item is the position of the credited line on its document, from 0.
+        CREATE TABLE IF NOT EXISTS credit_items(
+            credit INTEGER NOT NULL REFERENCES credits(id), item INTEGER NOT NULL,
+            cents INTEGER NOT NULL CHECK(cents>0), PRIMARY KEY(credit,item)
+        );
         CREATE TABLE IF NOT EXISTS letterhead(
             id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, address TEXT NOT NULL,
             email TEXT NOT NULL, phone TEXT NOT NULL, payment TEXT NOT NULL
         );
     """)
 
+
+# For queries that call the documents table d. What is still owed is the total less both.
+PAID = """((SELECT coalesce(sum(cents),0) FROM payments WHERE document=d.id)
+          -(SELECT coalesce(sum(refund),0) FROM credits WHERE document=d.id))"""
+CREDITED = "(SELECT coalesce(sum(cents),0) FROM credits WHERE document=d.id)"
 
 PAYMENTS = """(id INTEGER NOT NULL REFERENCES journal(id), document INTEGER NOT NULL REFERENCES documents(id),
     code TEXT NOT NULL REFERENCES accounts(code), cents INTEGER NOT NULL CHECK(cents>0),
@@ -50,7 +66,7 @@ def initialize_payments(db):
 
 
 def documents(db):
-    docs = {r['id']: dict(r, total=str(r['total']), tax=str(r['tax']), items=[], payments=[]) for r in db.execute(
+    docs = {r['id']: dict(r, total=str(r['total']), tax=str(r['tax']), items=[], payments=[], credits=[]) for r in db.execute(
         """SELECT d.*, j.day, v.day void_day, o.entry IS NOT NULL opening FROM documents d
            JOIN journal j ON d.id=j.id LEFT JOIN journal v ON v.id=d.void_entry
            LEFT JOIN opening_entries o ON o.entry=d.id ORDER BY d.due,d.id""")}
@@ -59,6 +75,14 @@ def documents(db):
     for r in db.execute("""SELECT p.*, j.day, j.memo FROM payments p JOIN journal j
                            ON p.id=j.id ORDER BY j.day,p.id"""):
         docs[r['document']]['payments'].append(dict(r,cents=str(r['cents'])))
+    credits = {}
+    for r in db.execute("SELECT c.*, j.day FROM credits c JOIN journal j ON j.id=c.id ORDER BY j.day,c.id"):
+        credits[r['id']] = dict(r,items=[])
+        for key in ('cents','tax','taxable','refund'):
+            credits[r['id']][key] = str(r[key])
+        docs[r['document']]['credits'].append(credits[r['id']])
+    for r in db.execute("SELECT * FROM credit_items ORDER BY credit,item"):
+        credits[r['credit']]['items'].append(dict(item=r['item'],cents=str(r['cents'])))
     return list(docs.values())
 
 
@@ -104,17 +128,17 @@ def statement(db, obj, field):
     if not contact:
         raise ValueError("Unknown customer.")
     invoices, aging = [], [0]*len(AGES)
-    for r in list(db.execute("""SELECT d.id,d.number,d.due,d.total,j.day,
-            (SELECT coalesce(sum(cents),0) FROM payments WHERE document=d.id) paid,
+    for r in list(db.execute(f"""SELECT d.id,d.number,d.due,d.total,j.day,{PAID} paid,{CREDITED} credited,
             (SELECT description FROM document_items WHERE document=d.id ORDER BY rowid LIMIT 1) description
             FROM documents d JOIN journal j ON j.id=d.id
             WHERE d.contact=? AND d.kind='invoice' AND d.void_entry IS NULL ORDER BY d.due,d.id""",(key,))):
-        if r['paid'] >= r['total']:
+        owed = r['total']-r['paid']-r['credited']
+        if owed <= 0:
             continue
         late = max(0,(day-date.fromisoformat(r['due'])).days)
-        aging[next(i for i,(_,end) in enumerate(AGES) if end is None or late<=end)] += r['total']-r['paid']
+        aging[next(i for i,(_,end) in enumerate(AGES) if end is None or late<=end)] += owed
         invoices.append(dict(number=r['number'],issued=carried_date(db,r['id'],r['description']) or r['day'],
-                             due=r['due'],late=late,total=r['total'],paid=r['paid']))
+                             due=r['due'],late=late,total=r['total'],paid=r['paid'],credited=r['credited']))
     if not invoices:
         raise ValueError(f"{contact['name']} doesn't owe anything.")
     return dict(party=contact['name'],address=contact['address'],email=contact['email'],date=day.isoformat(),
@@ -123,12 +147,11 @@ def statement(db, obj, field):
 
 def invoice(db, key):
     """One invoice with everything its PDF shows."""
-    doc = db.execute("""SELECT d.*, j.day, c.address, c.email FROM documents d JOIN journal j ON j.id=d.id
+    doc = db.execute(f"""SELECT d.*, j.day, c.address, c.email, {PAID} paid, {CREDITED} credited FROM documents d JOIN journal j ON j.id=d.id
                         LEFT JOIN contacts c ON c.id=d.contact WHERE d.id=? AND d.kind='invoice'""",
                      (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
     if not doc:
         raise ValueError("Unknown invoice.")
-    paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?",(key,)).fetchone()[0]
     items = [dict(r) for r in db.execute(
         "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))]
     carried = carried_date(db,key,items[0]['description'])
@@ -136,7 +159,8 @@ def invoice(db, key):
         items[0]['description'] = "Unpaid balance brought forward"
     return dict(number=doc['number'],party=doc['party'],issued=carried or doc['day'],due=doc['due'],address=doc['address'] or '',
                 email=doc['email'] or '',total=doc['total'],tax=doc['tax'],tax_name=doc['tax_name'],tax_rate=doc['tax_rate'],
-                paid=paid,void=bool(doc['void_entry']),balance=0 if doc['void_entry'] else doc['total']-paid,
+                paid=doc['paid'],credited=doc['credited'],void=bool(doc['void_entry']),
+                balance=0 if doc['void_entry'] else doc['total']-doc['paid']-doc['credited'],
                 items=items)
 
 
@@ -146,15 +170,22 @@ def iso(value):
     return value
 
 
-def save(db, route, obj, field, amount, post):
-    if route == '/void':
-        return void(db, obj, field, post)
+def accounts_and_cash(db):
     accounts = {r['code']:r for r in db.execute("""
         SELECT a.code,a.kind,coalesce(f.role,case when a.code in ('1000','1010')
         then 'Cash' else 'Review' end) role FROM accounts a LEFT JOIN flow_roles f ON f.code=a.code
     """)}
     cash = {code for code,a in accounts.items()
             if a['kind']=='Asset' and code!='1100' and a['role']=='Cash'}
+    return accounts, cash
+
+
+def save(db, route, obj, field, amount, post):
+    if route == '/void':
+        return void(db, obj, field, post)
+    if route == '/credits':
+        return credit(db, obj, field, amount, post)
+    accounts, cash = accounts_and_cash(db)
     if route == '/documents':
         kind = field(obj,'kind',8)
         if kind not in ('invoice','bill'):
@@ -227,7 +258,7 @@ def pay(db, obj, field, amount, post, cash):
         key = item.get('document') if isinstance(item,dict) else None
         if type(key) is not int or not 0 < key < 2**63:
             raise ValueError("Choose a document.")
-        doc = db.execute("""SELECT d.*, j.day, c.name, (SELECT coalesce(sum(cents),0) FROM payments WHERE document=d.id) paid
+        doc = db.execute(f"""SELECT d.*, j.day, c.name, d.total-{PAID}-{CREDITED} balance
                             FROM documents d JOIN journal j ON d.id=j.id JOIN contacts c ON c.id=d.contact WHERE d.id=?""",
                          (key,)).fetchone()
         if not doc:
@@ -270,7 +301,7 @@ def pay(db, obj, field, amount, post, cash):
         name = f"{doc['kind']} {doc['number']}"
         if day < doc['day'] or day > date.today().isoformat():
             raise ValueError(f"Payment must be on or after the issue date of {name} and no later than today.")
-        if value<=0 or value>doc['total']-doc['paid']:
+        if value<=0 or value>doc['balance']:
             raise ValueError(f"Enter a positive amount no greater than the unpaid balance of {name}.")
     if existing is None:
         signed = sum(values) if incoming else -sum(values)
@@ -296,6 +327,8 @@ def void(db, obj, field, post):
         raise ValueError("This document is already void.")
     if db.execute("SELECT 1 FROM payments WHERE document=?",(key,)).fetchone():
         raise ValueError("A payment is recorded against this document, so it cannot be voided.")
+    if db.execute("SELECT 1 FROM credits WHERE document=?",(key,)).fetchone():
+        raise ValueError("A credit is recorded against this document, so it cannot be voided. Credit the rest instead.")
     if db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone():
         raise ValueError("This came from opening balances. Undo those to correct it.")
     day = iso(field(obj,'date',10))
@@ -304,3 +337,74 @@ def void(db, obj, field, post):
     lines = {r['code']:-r['cents'] for r in db.execute("SELECT code,cents FROM lines WHERE entry=?",(key,))}
     entry = post(db,day,f"Void · {doc['kind'].title()} {doc['number']} · {doc['party']}",field(obj,'request_id',64),lines)
     db.execute("UPDATE documents SET void_entry=? WHERE id=?",(entry,key))
+
+
+def credit(db, obj, field, amount, post):
+    """Take amounts off an invoice or bill, with their sales tax.
+
+    When that's more than what is still owed, the rest was already paid, so it goes back as a second entry
+    that matches the bank. A balance never drops below zero.
+    """
+    key = obj.get("document") if isinstance(obj, dict) else None
+    doc = db.execute(f"""SELECT d.*, j.day, {PAID} paid, {CREDITED} credited,
+                         o.entry IS NOT NULL opening FROM documents d JOIN journal j ON j.id=d.id
+                         LEFT JOIN opening_entries o ON o.entry=d.id WHERE d.id=?""",
+                     (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
+    if not doc:
+        raise ValueError("Unknown document.")
+    if doc["void_entry"]:
+        raise ValueError("This document is void.")
+    incoming, name = doc["kind"] == "invoice", f"{doc['kind'].title()} {doc['number']} · {doc['party']}"
+    day, reason = iso(field(obj, "date", 10)), contacts.optional(obj, "reason", 200)
+    if day < doc["day"] or day > date.today().isoformat():
+        raise ValueError("Credit it on or after the issue date and no later than today.")
+
+    items = list(db.execute("SELECT * FROM document_items WHERE document=? ORDER BY rowid", (key,)))
+    left = [i["quantity"] * i["price"] for i in items]
+    for r in db.execute("SELECT i.* FROM credit_items i JOIN credits c ON c.id=i.credit WHERE c.document=?", (key,)):
+        left[r["item"]] -= r["cents"]
+    account, (accounts, cash) = None, accounts_and_cash(db)
+    if doc["opening"]:
+        # An invoice from before Ledger doesn't say which account it was for.
+        account = field(obj, "account", 8)
+        if account not in accounts or accounts[account]["kind"] not in ("Revenue", "Expense"):
+            raise ValueError("Choose the revenue or expense account this credit belongs to.")
+    chosen, lines, taxable, total = {}, {}, 0, 0
+    if not isinstance(obj.get("items"), list) or not obj["items"]:
+        raise ValueError("Choose at least one item to credit.")
+    for item in obj["items"]:
+        index = item.get("item") if isinstance(item, dict) else None
+        if type(index) is not int or not 0 <= index < len(items) or index in chosen:
+            raise ValueError("Choose each item once.")
+        value = amount(item.get("amount"))
+        if not 0 < value <= left[index]:
+            raise ValueError(f"Enter a positive amount no greater than what is left of “{items[index]['description']}”.")
+        chosen[index] = value
+        code = account or items[index]["code"]
+        lines[code] = lines.get(code, 0) + (value if incoming else -value)
+        total += value
+        taxable += value if items[index]["taxable"] else 0
+    taxed = 0
+    if doc["tax_rate"]:
+        # Tax the amount that's left and credit the difference, so crediting everything credits all the tax.
+        past = db.execute("SELECT coalesce(sum(taxable),0), coalesce(sum(tax),0) FROM credits WHERE document=?", (key,)).fetchone()
+        base = sum(i["quantity"] * i["price"] for i in items if i["taxable"])
+        taxed = doc["tax"] - past[1] - tax.amount(base - past[0] - taxable, doc["tax_rate"])
+        if taxed:
+            lines[tax.account(db)] = taxed
+        total += taxed
+
+    refund, code = max(0, total - (doc["total"] - doc["credited"] - doc["paid"])), None
+    if refund:
+        code = field(obj, "code", 8)
+        if code not in cash:
+            raise ValueError("Select the cash account for the refund.")
+        if day < db.execute("SELECT max(j.day) FROM payments p JOIN journal j ON j.id=p.id WHERE p.document=?", (key,)).fetchone()[0]:
+            raise ValueError("The refund can't be dated before the payment it returns.")
+    control, sign = ("1100", 1) if incoming else ("2000", -1)
+    token = field(obj, "request_id", 50)
+    entry = post(db, day, f"Credit · {name}", token, {**lines, control: -sign * total})
+    back = post(db, day, f"Refund · {name}", token + "-refund", {control: sign * refund, code: -sign * refund}) if refund else None
+    db.execute("INSERT INTO credits(id,document,cents,tax,taxable,reason,refund,refund_entry,code) VALUES(?,?,?,?,?,?,?,?,?)",
+               (entry, key, total, taxed, taxable, reason, refund, back, code))
+    db.executemany("INSERT INTO credit_items VALUES(?,?,?)", ((entry, index, value) for index, value in chosen.items()))
