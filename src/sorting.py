@@ -52,8 +52,10 @@ def unpaid(db, document=None):
 
 def waiting(db, account, state):
     """Each unmatched bank transaction, with a suggestion when there's a good reason for one."""
-    known, taken, cash = learned(db), set(), account in billing.accounts_and_cash(db)[1]
-    docs = [d for d in unpaid(db) if d["balance"] > 0] if cash else []  # Only a cash account can pay one.
+    known, taken = learned(db), set()
+    cash, card = account in billing.accounts_and_cash(db)[1], account in billing.cards(db)
+    # Customers pay into a cash account. Bills can also be paid by card.
+    docs = [d for d in unpaid(db) if d["balance"] > 0 and (cash or card and d["kind"] == "bill")]
     posted = {l["cents"] for l in state["ledger"] if not l["matched"] and not l["opening"]}
     rows = []
     for r in state["rows"]:

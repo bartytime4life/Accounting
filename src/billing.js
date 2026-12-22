@@ -64,6 +64,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const title=invoice?'Invoice':'Bill', control=invoice?'1100':'2000'
     const today=dateString(new Date())
     const cash=books.accounts.filter(a=>a.kind==='Asset' && a.role==='Cash' && a.code!=='1100')
+    const cards=books.accounts.filter(a=>!invoice && a.kind==='Liability' && !['2000','2200'].includes(a.code))
     const contacts=books.contacts.filter(c=>c.kind===party.toLowerCase())
     const rates=books.tax_rates.filter(r=>r.active)
     const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
@@ -383,7 +384,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <label>Payment source<select name="existing" id="existing">
         <option value="">Post a new payment</option>${eligible.map(e=>option(e.id,
           '#'+e.id+' · '+e.day+' · '+money(applied(e))+' · '+e.memo)).join('')}</select></label>
-        <fieldset id="paymentFields"><div class="docFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose cash account</option>${accountOptions(cash)}</select></label>
+        <fieldset id="paymentFields"><div class="docFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose ${invoice?'cash account':'account'}</option>${accountOptions(cash)}${cards.length?`<optgroup label="Credit cards and loans">${accountOptions(cards)}</optgroup>`:''}</select></label>
         <label>Payment date<input type="date" name="date" min="${from}" max="${today}" required value="${today}"></label></div></fieldset>
         <fieldset id="applies"><legend>${unpaid.length>1?`${title}s this payment covers`:title}</legend>${unpaid.map(d=>`<div class="applyRow">
           <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${d.due}<small>${money(d.balance)} unpaid</small></span></label>

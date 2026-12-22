@@ -180,6 +180,11 @@ def accounts_and_cash(db):
     return accounts, cash
 
 
+def cards(db):
+    """Credit cards and loans, which can pay a bill."""
+    return {r[0] for r in db.execute("SELECT code FROM accounts WHERE kind='Liability' AND code NOT IN ('2000','2200')")}
+
+
 def price(db, obj, field, amount, kind, party):
     """Check what an invoice, bill or estimate lists, and work out its total and sales tax."""
     accounts, cash = accounts_and_cash(db)
@@ -308,8 +313,8 @@ def pay(db, obj, field, amount, post, cash):
         code = field(obj,'code',8)
         day = iso(field(obj,'date',10))
         values = [amount(item.get('amount')) for item in applies]
-        if code not in cash:
-            raise ValueError("Select a cash account.")
+        if code not in cash and (incoming or code not in cards(db)):
+            raise ValueError("Select a cash account." if incoming else "Select a cash or credit card account.")
     for doc,value in zip(docs,values):
         name = f"{doc['kind']} {doc['number']}"
         if day < doc['day'] or day > date.today().isoformat():
