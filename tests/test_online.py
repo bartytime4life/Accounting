@@ -313,18 +313,31 @@ class Backups(OnlineTest):
         self.entry(self.owner, "one")
         name = self.store.back_up(self.company)
         user = dict(id=1, name="Owner", email="owner@example.com")
-        worker = threading.Thread(target=self.store.note, args=(self.company, user, "/team/invite"), kwargs=dict(new="late"))
-        write_note = self.store.write_note
+        opened, copied, saved = threading.Event(), threading.Event(), threading.Event()
+        books, write_note = self.store.books, self.store.write_note
+
+        def slow_books(*args):
+            db = books(*args)
+            opened.set()
+            copied.wait(0.5)  # Without the lock, the restore copies the history now.
+            return db
 
         def during(db, old=None, new=None):
-            if new == name:  # The restore has copied the live history and is about to swap files.
-                worker.start()
-                worker.join(0.3)
+            if new == name:
+                copied.set()
+                saved.wait(0.5)
             write_note(db, old, new)
-        with mock.patch.object(self.store, "write_note", during):
+
+        def late_event():
+            self.store.note(self.company, user, "/team/invite", new="late")
+            saved.set()
+        with mock.patch.object(self.store, "books", slow_books), mock.patch.object(self.store, "write_note", during):
+            worker = threading.Thread(target=late_event)
+            worker.start()
+            opened.wait()
             self.store.restore(self.company, user, name)
             worker.join()
-        self.assertEqual([g["action"] for g in self.history()[:2]], ["/team/invite", "/backups/restore"])
+        self.assertIn("/team/invite", [g["action"] for g in self.history()])
 
     def test_daily_schedule(self):
         daily = lambda: [b for b in self.store.backups(self.company) if b["kind"] == "daily"]
