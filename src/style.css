@@ -249,3 +249,10 @@ textarea{width:100%}
 @media(max-width:720px){.home{padding:13px}.tiles{grid-template-columns:1fr 1fr;gap:9px}.pair{grid-template-columns:1fr}}
 nav{flex-wrap:wrap;gap:0 2px}
 nav button{font-size:14px;padding-left:4px;padding-right:4px}
+.contractors table{margin-bottom:22px}
+.contractors .notes{color:#526461;font-size:13px;line-height:1.6;padding-left:18px}
+.contractors summary{cursor:pointer}
+.contractors .actions{align-items:end}
+.contractors td:nth-child(n+3){overflow-wrap:normal}
+.contractors .actions label{margin:0}
+@media(max-width:600px){.contractors :is(td,th){padding-left:4px;padding-right:4px;letter-spacing:0}.contractors table{font-size:13px;min-width:0}}

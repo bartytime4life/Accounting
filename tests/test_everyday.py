@@ -119,6 +119,13 @@ class Everyday(unittest.TestCase):
                 self.save("/contacts", dict(kind="vendor", name="Another"), **change)
         self.assertEqual(len(self.books()["contacts"]), 2)
 
+    def test_marks_contractors(self):
+        self.save("/contacts", kind="vendor", name="Ann Lee", contractor=True)
+        self.save("/contacts", kind="customer", name="Cafe", contractor=True)
+        self.assertEqual({c["name"]: c["contractor"] for c in self.books()["contacts"]}, {"Ann Lee": 1, "Cafe": 0})
+        self.save("/contacts", kind="vendor", id=self.books()["contacts"][0]["id"], name="Ann Lee", contractor=False)
+        self.assertEqual(self.books()["contacts"][0]["contractor"], 0)
+
     def test_books_from_before_contacts_are_upgraded_once(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)

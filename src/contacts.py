@@ -11,6 +11,8 @@ def initialize(db):
         name TEXT NOT NULL COLLATE NOCASE, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
         address TEXT NOT NULL DEFAULT '', terms INTEGER, exempt INTEGER NOT NULL DEFAULT 0,
         active INTEGER NOT NULL DEFAULT 1, UNIQUE(kind,name))""")
+    if "contractor" not in {r["name"] for r in db.execute("PRAGMA table_info(contacts)")}:
+        db.execute("ALTER TABLE contacts ADD COLUMN contractor INTEGER NOT NULL DEFAULT 0")
     if "contact" in {r["name"] for r in db.execute("PRAGMA table_info(documents)")}:
         return
     db.execute("ALTER TABLE documents ADD COLUMN contact INTEGER REFERENCES contacts(id)")
@@ -46,14 +48,15 @@ def save(db, obj, field):
     kind, key = obj.get("kind"), obj.get("id")
     if kind not in KINDS.values():
         raise ValueError("Choose a customer or vendor.")
+    contractor = obj.get("contractor") is True and kind == "vendor"
     exempt, active = obj.get("exempt") is True and kind == "customer", obj.get("active") is not False
     try:
         if key is None:
-            db.execute("INSERT INTO contacts(kind,name,email,phone,address,terms,exempt,active) VALUES(?,?,?,?,?,?,?,?)",
-                       (kind, name, email, phone, address, terms, exempt, active))
+            db.execute("INSERT INTO contacts(kind,name,email,phone,address,terms,exempt,active,contractor) VALUES(?,?,?,?,?,?,?,?,?)",
+                       (kind, name, email, phone, address, terms, exempt, active, contractor))
         elif type(key) is not int or not 0 < key < 2**63 or not db.execute(
-                """UPDATE contacts SET name=?,email=?,phone=?,address=?,terms=?,exempt=?,active=?
-                   WHERE id=? AND kind=?""", (name, email, phone, address, terms, exempt, active, key, kind)).rowcount:
+                """UPDATE contacts SET name=?,email=?,phone=?,address=?,terms=?,exempt=?,active=?,contractor=?
+                   WHERE id=? AND kind=?""", (name, email, phone, address, terms, exempt, active, contractor, key, kind)).rowcount:
             raise ValueError(f"That {kind} no longer exists.")
     except sqlite3.IntegrityError:
         raise ValueError(f"A {kind} with that name already exists.") from None
