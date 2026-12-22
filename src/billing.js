@@ -54,9 +54,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const accountOptions=list=>list.map(a=>option(a.code,a.code+' · '+a.name)).join('')
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const {role,company=''}=document.documentElement.dataset, readOnly=role==='accountant'
+  const {role,company='',orders:ordering}=document.documentElement.dataset, readOnly=role==='accountant'
   let reopen=null // An invoice or bill to show again once its files have changed.
-  let tab=0 // Which view is showing: all items, balances or estimates.
+  let tab=0 // Which view is showing: all items, balances, estimates or orders.
+  let shared=null // Orders from Purchasing Manager, once read for the books being shown.
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
   return function display(view,books,kind) {
@@ -86,7 +87,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today})
-    if (!invoice && tab===2) tab=0
+    if (tab===(invoice?3:2)) tab=0
+    const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates'}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
+    shared=null
     const root=document.createElement('div')
     root.className='billing'
     view.replaceChildren(root)
@@ -97,11 +100,14 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
       ${invoice && !readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?'1 repeating invoice is':repeating.ready.length+' repeating invoices are'} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
-      <div class="actions" id="docViews">${[`All ${kind}s`,...(invoice?['Who owes you','Estimates']:['Who you owe'])].map((label,i)=>
-        `<button data-view="${i}" aria-pressed="${i===tab}">${label}</button>`).join('')}</div>
+      <div class="actions" id="docViews">${Object.entries(views).map(([i,label])=>
+        `<button data-view="${i}" aria-pressed="${Number(i)===tab}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
       <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Credited','Void'].map(s=>option(s,s)).join('')}</select>
-      <span>All dates · USD</span></div><div id="docList"></div>`
+      <span>All dates · USD</span></div>
+      <div class="billFilters" id="orderFilters" hidden><input type="search" aria-label="Search orders" placeholder="Search order or vendor" id="orderSearch">
+      <select id="orderFilter" aria-label="Order status">${['Not billed','To bill','Awaiting delivery','Billed early','Billed','All'].map(s=>option(s,s)).join('')}</select>
+      <span>From Purchasing Manager</span></div><div id="docList"></div>`
     function balances() {
       const groups=ageBalances(docs,today)
       const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
@@ -115,8 +121,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
     function list() {
       el('docFilters').hidden=tab>0
+      el('orderFilters').hidden=tab!==3
       el('newDoc').textContent='+ New '+(tab===2?'estimate':kind)
       if (tab===1) return balances()
+      if (tab===3) return orders()
       if (tab===2) return el('docList').innerHTML=estimateList({escapeText:esc,money,table,books,today,readOnly})
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
@@ -129,6 +137,22 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
     }
+    async function orders() {
+      const show=()=>{el('docList').innerHTML=orderList({escapeText:esc,money,table,shared,filter:el('orderFilter').value,query:el('orderSearch').value.toLowerCase().trim(),readOnly})}
+      if (shared) return show()
+      el('docList').innerHTML='<p class="empty">Reading orders…</p>'
+      let found
+      try {
+        const response=await fetch('purchasing')
+        if (!response.ok) throw Error(await response.json())
+        found=await response.json()
+      } catch(err) {found={error:err instanceof TypeError?'Could not reach Ledger. Reload and try again.':err.message}}
+      if (tab!==3 || !root.isConnected) return
+      if (found.error) return el('docList').innerHTML=`<p class="empty" role="alert">${esc(found.error)}</p>`
+      shared=found
+      show()
+    }
+    el('orderSearch').oninput=el('orderFilter').onchange=list
     el('docSearch').oninput=()=>{only=null;list()}
     el('docFilter').onchange=list
     list()
@@ -162,10 +186,11 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     // An estimate uses the same form. from is the estimate to change, or to make an invoice from.
-    function newDoc(estimating,from) {
+    // order is a purchasing order the bill is for. Its items keep the order line they came from.
+    function newDoc(estimating,from,order) {
       const parties=contacts.filter(c=>c.active).map(c=>c.name)
-      const number=from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
-      panel(estimating?from?'Edit estimate '+from.number:'New estimate':from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
+      const number=order?'':from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
+      panel(estimating?from?'Edit estimate '+from.number:'New estimate':order?'Bill for order '+order.id:from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
         <label>${party}<input name="party" maxlength="100" required list="parties"></label>
         <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
         <label>${estimating?'Estimate':title} number<input name="number" maxlength="40" required value="${esc(number)}"></label>
@@ -176,15 +201,20 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>${estimating?"An estimate doesn't change your books until you make it an invoice.":`Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.`}</small>`,
-      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(from && {estimate:from.id})}),...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
+      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(order?{order:order.id}:from && {estimate:from.id})}),...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
-        quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
+        ...(row.dataset.line && {line:Number(row.dataset.line)}),quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
         taxable:!!el('taxRate')?.value && row.querySelector('.taxable').checked
       }))}])
       function update() {
         let total=0n, base=0n
         const rate=rates.find(r=>r.id===Number(el('taxRate')?.value))
         for (const row of el('items').children) row.querySelector('.taxBox').hidden=!rate
+        if (order) for (const row of el('items').querySelectorAll('[data-line]')) {
+          const line=order.lines.find(l=>l.line===Number(row.dataset.line))
+          row.querySelector('.orderNote').innerHTML=esc(`${line.limit} ordered · ${line.received} received · ${line.billed} billed`)+
+            lineWarnings(line,Number(row.querySelector('.qty').value)||0,parseCents(row.querySelector('.price').value),money).map(n=>`<b>${esc(n)}</b>`).join('')
+        }
         for (const row of el('items').children) {
           const q=row.querySelector('.qty').value,price=parseCents(row.querySelector('.price').value)
           if (!/^[1-9][0-9]{0,5}$/.test(q) || price===null) {
@@ -217,6 +247,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
           row.querySelector('.qty').value=item.quantity
           row.querySelector('.price').value=decimal(BigInt(item.price))
           row.querySelector('.taxable').checked=!!item.taxable || !from.tax_name
+          if (item.line) {
+            row.dataset.line=item.line
+            row.insertAdjacentHTML('beforeend','<small class="orderNote" aria-live="polite"></small>')
+          }
         }
         el('items').append(row)
         update()
@@ -229,9 +263,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       fields.due.oninput=()=>{dueSet=true}
       function applyContact() {
         const c=contacts.find(c=>c.name.toLowerCase()===fields.party.value.trim().toLowerCase())
-        if (c && c.terms!==null && !dueSet && fields.date.value) {
+        const terms=c?.terms??order?.terms??null
+        if (terms!==null && !dueSet && fields.date.value) {
           const due=new Date(fields.date.value+'T00:00:00Z')
-          due.setUTCDate(due.getUTCDate()+c.terms)
+          due.setUTCDate(due.getUTCDate()+terms)
           fields.due.value=due.toISOString().slice(0,10)
         }
         if (invoice) {
@@ -252,8 +287,17 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('billError').textContent=`This estimate charged ${from.tax_name}, which can't be used now. Check the sales tax before you save.`
     }
 
+    // The account comes from the last bill for this vendor, because orders don't have one.
+    function billOrder(o) {
+      const saved=contacts.find(c=>c.id===o.contact), party=saved?.name??o.party.trim().slice(0,100)
+      const last=docs.filter(d=>names.get(d.contact).toLowerCase()===party.toLowerCase() && !d.void_entry && !d.opening).sort((a,b)=>b.id-a.id)[0]
+      const code=categories.some(a=>a.code===last?.items[0].code)?last.items[0].code:''
+      newDoc(false,{party,items:linesToBill(o).map(l=>({...l,code}))},o)
+    }
+
     function details(d) {
-      const rows=d.items.map(i=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}</small></td>
+      const lines=new Map(books.bill_orders.filter(o=>o.document===d.id).map(o=>[o.item,o]))
+      const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · Order ${esc(lines.get(n).purchase_order)}, line ${lines.get(n).line}`:''}</small></td>
         <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
@@ -440,6 +484,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('docFilter').value='Unpaid'
         list()
       }
+      if (b.dataset.order) billOrder(shared.orders.find(o=>o.id===b.dataset.order))
       const {invoice:accepted,revise,decline,reopen,estimatePdf}=b.dataset, estimate=id=>books.estimates.find(e=>e.id===Number(id))
       if (accepted) newDoc(false,estimate(accepted))
       if (revise) newDoc(true,estimate(revise))

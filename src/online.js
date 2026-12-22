@@ -184,7 +184,7 @@ const actions = {
   '/bank/sort':'Sorted bank transactions into accounts','/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
   '/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
-  '/team/two-step':'Changed the two-step sign-in rule','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
+  '/team/two-step':'Changed the two-step sign-in rule','/purchasing/connect':'Changed reading orders from Purchasing Manager','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
 }
 
 function change(group) {
@@ -228,6 +228,11 @@ async function settings() {
       <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +
+    (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them.'
+      : data.purchasing.available ? 'Show orders and deliveries from Purchasing Manager on the Bills page, and enter bills from them.'
+      : 'Another company here reads these orders, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
+      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger reads them and never changes them.</p>
+      ${data.purchasing.connected ? '<button id="orders" data-on="">Stop reading orders</button>' : data.purchasing.available ? '<button id="orders" data-on="1">Read orders</button>' : ''}`) : '') +
     card('<h2>Change history</h2><div id="history"></div><button id="older" hidden>Show older changes</button>')
   let last = null
   async function more() {
@@ -262,6 +267,7 @@ async function settings() {
     if (cancel) act(button,'team/cancel',{id:Number(cancel)})
     if (restore) act(button,'backups/restore',{name:restore},
       `Return the books to ${at}? Everything recorded since then leaves the books. Ledger saves a copy of the current books first.`)
+    if (button.id === 'orders') act(button,'purchasing/connect',{on:!!button.dataset.on})
     if (button.id === 'backup') act(button,'backups/create',{})
   }
   if (owner) submit(page.querySelector('#invite'), async (fields,form) => {
