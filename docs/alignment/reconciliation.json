@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "schedule": "nightly at 02:00 site time, and on demand",
+  "rules": [
+    "The job reads the three outboxes and changes no business record.",
+    "An exception stays open until the data agrees or a named human closes it with a reason."
+  ],
+  "defaults": { "receipt_without_invoice_days": 10, "quantity_tolerance": 0, "price_tolerance_percent": 1, "price_tolerance_minor_units": 500 },
+  "checks": {
+    "R01": { "finds": "Purchase order line with no material requirement and no not-for-production mark", "resolver": "buyer" },
+    "R02": { "finds": "Material requirement open past its release date with no requisition", "resolver": "buyer" },
+    "R03": { "finds": "Requirement quantity changed after it was ordered", "resolver": "planner" },
+    "R04": { "finds": "Receipt quantity different from the order line when the order is closed", "resolver": "receiver" },
+    "R05": { "finds": "Receipt older than the allowed days with no vendor invoice", "resolver": "payables_clerk" },
+    "R06": { "finds": "Vendor invoice with no purchase order", "resolver": "payables_clerk" },
+    "R07": { "finds": "Invoiced quantity or price outside tolerance of order and receipt", "resolver": "payables_clerk" },
+    "R08": { "finds": "Payment without an approved, matched vendor invoice, or an invoice paid twice", "resolver": "payment_approver" },
+    "R09": { "finds": "Vendor, item or account ID unknown or inactive in its owning module", "resolver": "site_admin" },
+    "R10": { "finds": "Same record ID with different content in two modules, or a currency or unit mismatch", "resolver": "site_admin" },
+    "R11": { "finds": "Outbox batch missing, out of sequence, altered, or failing its checksum", "resolver": "site_admin" },
+    "R12": { "finds": "Accounts payable control account different from the sum of unpaid vendor invoices", "resolver": "payables_clerk" },
+    "R13": { "finds": "Stock value in purchasing different from the inventory account in Ledger", "resolver": "payables_clerk" },
+    "R14": { "finds": "Requester of a purchase also approved its payment, or sole-operator mode was on", "resolver": "site_admin" }
+  }
+}

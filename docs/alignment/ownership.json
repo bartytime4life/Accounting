@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "modules": ["desk", "purchasing", "ledger"],
+  "records": {
+    "demand_signal": { "owner": "desk", "readers": ["purchasing"] },
+    "forecast": { "owner": "desk", "readers": ["purchasing"] },
+    "production_schedule": { "owner": "desk", "readers": [] },
+    "bill_of_materials": { "owner": "desk", "readers": ["purchasing"] },
+    "material_requirement": { "owner": "desk", "readers": ["purchasing", "ledger"] },
+    "item": { "owner": "purchasing", "readers": ["desk", "ledger"] },
+    "stock_balance": { "owner": "purchasing", "readers": ["desk"] },
+    "stock_movement": { "owner": "purchasing", "readers": ["desk"] },
+    "vendor": { "owner": "purchasing", "readers": ["desk", "ledger"] },
+    "requisition": { "owner": "purchasing", "readers": ["desk", "ledger"] },
+    "purchase_order": { "owner": "purchasing", "readers": ["desk", "ledger"] },
+    "receipt": { "owner": "purchasing", "readers": ["desk", "ledger"] },
+    "account": { "owner": "ledger", "readers": ["purchasing"] },
+    "item_account": { "owner": "ledger", "readers": ["purchasing"] },
+    "budget": { "owner": "ledger", "readers": ["purchasing", "desk"] },
+    "vendor_invoice": { "owner": "ledger", "readers": ["purchasing"] },
+    "match_result": { "owner": "ledger", "readers": ["purchasing"] },
+    "payment": { "owner": "ledger", "readers": ["purchasing"] },
+    "ledger_posting": { "owner": "ledger", "readers": ["purchasing"] }
+  }
+}
