@@ -29,6 +29,15 @@ class DataRoot(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "site.json is not valid"):
                 dataroot.check_site(value)
 
+    def test_currencies_match_the_shared_spec(self):
+        rules = json.loads((SPEC / "conventions.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(dataroot.CURRENCIES), rules["money"]["supported_now"])
+
+    def test_the_module_needs_nothing_outside_src(self):
+        # Installed servers copy only src, so importing must not read the docs folder.
+        source = (Path(dataroot.__file__)).read_text(encoding="utf-8")
+        self.assertNotIn('"docs"', source)
+
     def test_synced_folder_cases_from_the_shared_spec(self):
         for case in CASES["paths"]:
             with self.subTest(case["path"]):

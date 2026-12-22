@@ -4,8 +4,9 @@ import json
 import re
 from pathlib import Path
 
-RULES = json.loads((Path(__file__).resolve().parent.parent / "docs" / "alignment" / "conventions.json")
-                   .read_text(encoding="utf-8"))
+# Installed servers ship only src, so the shared rule is repeated here. A test keeps it equal
+# to supported_now in docs/alignment/conventions.json.
+CURRENCIES = ("USD",)
 EXACT = ("dropbox", "google drive", "googledrive", "my drive")
 STARTS = ("dropbox (", "onedrive", "googledrive-")
 SWITCHES = {"intake", "exports", "backup", "bridge"}
@@ -36,9 +37,8 @@ def check_site(site):
         fail("site must be lower-case letters, digits and single hyphens")
     if not text(site.get("name"), 80):
         fail("name must be 1 to 80 characters")
-    supported = RULES["money"]["supported_now"]
-    if not isinstance(site.get("currency"), str) or site["currency"] not in supported:
-        fail("currency must be " + " or ".join(supported))
+    if not isinstance(site.get("currency"), str) or site["currency"] not in CURRENCIES:
+        fail("currency must be " + " or ".join(CURRENCIES))
     zone = site.get("time_zone")
     if not isinstance(zone, str) or not re.fullmatch(r"UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2}", zone):
         fail("time_zone must be UTC or a name such as America/Chicago")
