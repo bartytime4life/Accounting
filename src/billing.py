@@ -5,9 +5,10 @@ import re
 from datetime import date
 
 if __package__:
-    from . import contacts, tax
+    from . import contacts, purchasing, tax
 else:
     import contacts
+    import purchasing
     import tax
 
 
@@ -226,7 +227,7 @@ def price(db, obj, field, amount, kind, party):
     return saved, lines, total, contact, taxed, rate
 
 
-def save(db, route, obj, field, amount, post):
+def save(db, route, obj, field, amount, post, shared=None):
     if route == '/void':
         return void(db, obj, field, post)
     if route == '/credits':
@@ -249,6 +250,10 @@ def save(db, route, obj, field, amount, post):
                                                      rate and rate['name'],rate and rate['rate']))
         db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable)
                           VALUES(?,?,?,?,?,?)""",((key,*item) for item in saved))
+        if obj.get('order') is not None:
+            if invoice:
+                raise ValueError("Only a bill can be for an order.")
+            purchasing.link(db, key, contact, obj, shared)
         if obj.get('estimate') is not None:
             source = obj['estimate']
             if not invoice or type(source) is not int or not 0 < source < 2**63 or not db.execute(
