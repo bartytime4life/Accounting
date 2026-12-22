@@ -151,12 +151,12 @@ nav button{white-space:nowrap;padding:13px 7px}
 .repeats table{min-width:620px}
 #docViews{margin-bottom:16px}
 #docViews [aria-pressed=true]{background:#e6f6ef;border-color:#087455;color:#126245}
-#docFilters[hidden]{display:none}
-.billing .Paid{background:#def4e9;color:#126245}
+#docFilters[hidden],#orderFilters[hidden]{display:none}
+.billing .Paid,.billing .Billed{background:#def4e9;color:#126245}
 .billing .Invoiced{background:#def4e9;color:#126245}
 .billing .Overdue{background:#ffeef1;color:#a03d4d}
-.billing .Partial{background:#fff0dc;color:#924f19}
-.billing .Open{background:#e8f1ff;color:#245991}
+.billing .Partial,.billing .Billedearly{background:#fff0dc;color:#924f19}
+.billing .Open,.billing .Tobill{background:#e8f1ff;color:#245991}
 #billingDialog{width:min(850px,96vw);overflow-wrap:anywhere}
 #billingDialog fieldset{margin:0;border:0;padding:0;min-width:0}
 .docFields,.docItem{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
@@ -200,7 +200,9 @@ textarea{width:100%}
 #billingDialog .tick input,#billingDialog .taxBox input{width:auto;height:auto}
 .docItem .taxBox{display:flex;align-items:center;gap:8px;grid-column:1/-1;margin:-6px 0 14px}
 .docItem .taxBox[hidden]{display:none}
-.billing .Void,.billing .Credited,.billing .Declined,.billing .Expired{background:#eceff0;color:#526664}
+.docItem .orderNote{grid-column:1/-1;margin:-8px 0 14px}
+.docItem .orderNote b{display:block;color:#924f19}
+.billing .Void,.billing .Awaitingdelivery,.billing .Credited,.billing .Declined,.billing .Expired{background:#eceff0;color:#526664}
 .taxOwed{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:4px 22px;background:#edf6f2}
 .taxRates{padding:22px}
 .taxRates .role{display:flex;justify-content:space-between;gap:12px}
