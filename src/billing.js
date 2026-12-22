@@ -55,6 +55,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const {role,company=''}=document.documentElement.dataset, readOnly=role==='accountant'
+  let reopen=null // An invoice or bill to show again once its files have changed.
   let tab=0 // Which view is showing: all items, balances or estimates.
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
@@ -68,6 +69,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
       a.kind==='Expense'||(a.kind==='Asset' && a.role!=='Cash' && a.code!=='1100'))
     const accountName=code=>esc(books.accounts.find(a=>a.code===code).name)
+    const filesOf=id=>books.receipts.filter(f=>f.document===id)
     const names=new Map(books.contacts.map(c=>[c.id,c.name]))
     const docs=books.documents.filter(d=>d.kind===kind).map(d=>{
       const {paid,credited,balance}=documentSums(d)
@@ -119,7 +121,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
-        <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
+        <td>${esc(d.party)}<small>Issued ${d.day}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td>${d.due}</td>
         <td><span class="${d.status}">${d.status}</span></td><td>${money(BigInt(d.total))}</td>
         <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
         <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
@@ -263,11 +265,13 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
         ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
+        ${fileSection(filesOf(d.id),readOnly,esc)}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
         ${invoice && !readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!readOnly && !d.void_entry && d.credited<BigInt(d.total)?`<button type="button" data-credit="${d.id}">Credit or refund</button>`:''}
         ${!d.void_entry && !d.payments.length && !d.credits.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
+      if (el('attach')) el('attach').onchange=e=>changeFiles(d.id,[...e.target.files].map(file=>()=>attachFile(d.id,file)))
     }
 
     function letterhead(then) {
@@ -301,6 +305,23 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       } catch(err) {
         error.textContent=err instanceof TypeError?'Could not download. Check your connection and try again.':err.message
       } finally {button.disabled=false}
+    }
+
+    async function changeFiles(id,steps) {
+      let problem=''
+      dialog.inert=true
+      el('billError').textContent='Saving…'
+      try {
+        for (const step of steps) await step()
+      } catch(err) {problem=err instanceof TypeError?'Save unconfirmed. Refresh before retrying.':err.message}
+      try {
+        if (dialog.open) reopen=id
+        await load()
+      } finally {
+        reopen=null
+        dialog.inert=false
+        el('billError').textContent=problem
+      }
     }
 
     function voidDoc(d) {
@@ -428,7 +449,11 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
       if (estimatePdf) download(b,'estimate','estimate-pdf',{estimate:Number(estimatePdf)},'Estimate '+estimate(estimatePdf).number)
       if (statement) download(b,'statement','statement-pdf',{contact:Number(statement),date:today},`Statement ${names.get(Number(statement))} ${today}`)
-      const {repeat,skip,stop}=b.dataset
+      const {repeat,skip,stop,unfile}=b.dataset
+      if (unfile) {
+        const file=books.receipts.find(f=>f.id===Number(unfile))
+        changeFiles(file.document,[()=>sendFile({remove:file.id})])
+      }
       if (repeat) repeating.start(docs.find(d=>d.id===Number(repeat)))
       if (skip) repeating.confirm('skip',Number(skip))
       if (stop) repeating.confirm('stop',Number(stop))
@@ -446,5 +471,6 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       if (settle) payment(Number(settle))
       if (b.dataset.credit) credit(docs.find(d=>d.id===Number(b.dataset.credit)))
     }
+    if (docs.some(d=>d.id===reopen)) details(docs.find(d=>d.id===reopen))
   }
 }

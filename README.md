@@ -62,7 +62,7 @@ Importing again later adds new accounts and contacts. Balances come in once. US 
 
 ## Export everything
 
-On **Chart of accounts**, choose **Export** to download the whole set of books as spreadsheets in one ZIP file: every entry, account, invoice, bill, payment, credit, contact and bank transaction. Give it to an accountant, or use it to move to another system. Anyone with access to the company can export, including accountants, and the change history records it. An export can't be restored into Ledger. Use a backup for that.
+On **Chart of accounts**, choose **Export** to download the whole set of books as spreadsheets in one ZIP file: every entry, account, invoice, bill, payment, credit, contact and bank transaction, along with attached receipts. Give it to an accountant, or use it to move to another system. Anyone with access to the company can export, including accountants, and the change history records it. An export can't be restored into Ledger. Use a backup for that.
 
 ## Invoices and bills
 
@@ -76,6 +76,12 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 - Choose **Who owes you** or **Who you owe** to see each balance by how late it is. Select a name to see its unpaid items. **↓ Statement** makes a PDF of everything one customer still owes, to attach to an email.
 - To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. Ledger doesn't send email.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
+
+### Receipts
+
+Open a bill or invoice and choose a file under **Attach receipts**. PDF, JPEG and PNG files up to 3 MB work, with up to 20 on each bill or invoice and 2 GB for each company. Large photos are made smaller first. Click a file to view it. Everyone with access to the company can view files, and accountants can't change them.
+
+**Remove** takes a file off the bill, but the file itself stays in Ledger's folder so that restoring a backup still works. Backups keep one copy of each file. A backup downloaded from Settings holds the books without the files, so use **Export** to get those.
 
 ### Repeating invoices
 
@@ -154,7 +160,7 @@ Not included yet: email delivery and email address verification. Ledger does not
 
 ## Storage and limitations
 
-This section describes the single-user app. The server listens only on 127.0.0.1. There is no user authentication, database encryption or automatic backup. Use a trusted computer. Before backing up, stop the server and copy `data/ledger.sqlite3` to protected storage. Git ignores the data directory except for its placeholder. Keep real records out of source files and tests.
+This section describes the single-user app. The server listens only on 127.0.0.1. There is no user authentication, database encryption or automatic backup. Use a trusted computer. Before backing up, stop the server and copy `data/ledger.sqlite3` and the `data/ledger.files` folder to protected storage. Git ignores the data directory except for its placeholder. Keep real records out of source files and tests.
 
 ## Tests
 

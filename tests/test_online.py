@@ -34,7 +34,10 @@ class Browser:
             env.update(HTTP_ORIGIN=URL, CONTENT_TYPE="application/json")
         env.update(headers)
         seen = {}
-        raw = b"".join(self.site(env, lambda status, head: seen.update(status=int(status[:3]), headers=dict(head))))
+        parts = self.site(env, lambda status, head: seen.update(status=int(status[:3]), headers=dict(head)))
+        raw = b"".join(parts)
+        if hasattr(parts, "close"):
+            parts.close()
         self.headers = seen["headers"]
         if "Set-Cookie" in self.headers:
             self.cookie = self.headers["Set-Cookie"].split(";")[0]
