@@ -275,6 +275,7 @@ function startLedger() {
     $('#exports').hidden = true
     download = null
     $('#roles').hidden = page !== 5
+    $('#closeBooks').hidden = page !== 1 || !['owner',undefined].includes(document.documentElement.dataset.role)
     document.querySelectorAll('nav button').forEach((button,i) => {
       button.classList.toggle('active', i === page)
       if (i === page) $('h1').textContent = button.textContent
@@ -343,7 +344,7 @@ function startLedger() {
       return
     }
     if (page === 1) {
-      $('#view').innerHTML = historyRows()
+      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+books.closed+'. Nothing on or before that date can be added or changed.</p>' : '')+historyRows()
       return
     }
     const query = $('#query').value.trim().toLowerCase()
@@ -427,6 +428,16 @@ function startLedger() {
     + '<label>Type<select name="kind" required><option value="">Choose type</option>'+options(books.types)+'</select></label>', 'Save account')
   $('#pdf').onclick = () => exportReport('pdf')
   $('#csv').onclick = () => exportReport('csv')
+  $('#closeBooks').onclick = () => {
+    const now = new Date(), lastMonth = new Date(Date.UTC(now.getFullYear(),now.getMonth(),0)).toISOString().slice(0,10)
+    const closed = books.closed
+    openPanel('Close books','<p>'+(closed ? 'The books are closed through <b>'+closed+'</b>. Choose a later date to close more, or an earlier one to reopen what came after it.'
+        : 'Closing keeps finished months from changing, for example after you file taxes. Reconcile your bank accounts and check your reports first.')+'</p>'
+      + '<label>Close through<input type="date" name="through" id="through" required value="'+(closed > lastMonth ? closed : lastMonth)+'"></label>'
+      + '<p>Entries, invoices, bills and payments dated on or before this day will be refused. You can reopen the books at any time, and the change history records it.</p>','Close books')
+    // Last, because pressing Enter in the date uses the form's first button.
+    if (closed) form.querySelector('footer').insertAdjacentHTML('beforeend',' <button id="reopen" formnovalidate>Reopen all</button>')
+  }
   $('#roles').onclick = () => {
     const controls = books.accounts.map(a => {
       const choices = ['Operating','Investing','Financing','Review']
@@ -461,10 +472,11 @@ function startLedger() {
     event.preventDefault()
     const entry = !!$('#lines')
     const payload = Object.fromEntries(new FormData(form))
+    if (event.submitter.id === 'reopen') payload.through = null
     if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
     event.submitter.disabled = true
     try {
-      const response = await fetch(entry ? 'entries' : $('#flowRoles') ? 'flows' : 'accounts', {
+      const response = await fetch(entry ? 'entries' : $('#flowRoles') ? 'flows' : $('#through') ? 'close' : 'accounts', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       })
       if (!response.ok) {
