@@ -1,6 +1,6 @@
 // Accounts a bank transaction can go to, most likely types first. Invoices, bills and carried balances have their own list.
-function sortGroups(accounts,bank,incoming) {
-  const kinds = incoming ? ['Revenue','Equity','Liability','Asset','Expense'] : ['Expense','Asset','Liability','Equity','Revenue']
+function sortGroups(accounts,bank,incoming,card=false) {
+  const kinds = card && incoming ? ['Asset','Expense','Liability','Equity','Revenue'] : incoming ? ['Revenue','Equity','Liability','Asset','Expense'] : ['Expense','Asset','Liability','Equity','Revenue']
   return kinds.map(kind => [kind,accounts.filter(a => a.kind === kind && a.code !== bank && !['1100','2000','3900'].includes(a.code))]).filter(g => g[1].length)
 }
 if (typeof module !== 'undefined') module.exports = {sortGroups}
@@ -8,6 +8,9 @@ if (typeof module !== 'undefined') module.exports = {sortGroups}
 function createBankPanel({escapeText:esc,money,table,load,record}) {
   let code, id, everyAccount, accounts, root, state, draft, version=0
   const dollars = n => BigInt(n)<0n ? '−'+money(-BigInt(n)) : money(BigInt(n))
+  // What is owed on a card is below zero in the ledger, and is shown as a positive balance.
+  const card = () => accounts.find(a=>a.code===code)?.kind==='Liability'
+  const balance = n => card() ? -BigInt(n) : BigInt(n)
   const decimal = n => dollars(n).replace(/[,$]/g,'').replace('−','-')
   const ref = key => root.querySelector('#'+key)
   const option = (value,text,selected) =>
@@ -41,7 +44,8 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const latest = state.history[0]
     const selected = state.history.find(s=>s.id===id)
     root.innerHTML = `<div class="bankBar">
-      <label>Bank account<select id="bankAccount">${accounts.map(a=>option(a.code,a.code+' · '+a.name,code===a.code)).join('')}</select></label>
+      <label>Account<select id="bankAccount">${[['Bank and other assets','Asset'],['Credit cards and loans','Liability']].map(([label,kind])=>
+        `<optgroup label="${label}">${accounts.filter(a=>a.kind===kind).map(a=>option(a.code,a.code+' · '+a.name,code===a.code)).join('')}</optgroup>`).join('')}</select></label>
       ${latest?`<label>Statement<select id="statement">${state.history.map(s=>option(s.id,s.start+' – '+s.end+(s.finished?' · Reconciled':' · Draft'),s.id===id)).join('')}</select></label>`:''}
       ${latest?.finished?'<button class="primary" data-do="new">Import statement</button>':''}
       </div><p id="bankError" role="alert"></p><div id="bankBody"></div>`
@@ -69,18 +73,18 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       const next = new Date(latest.end+'T00:00:00Z')
       next.setUTCDate(next.getUTCDate()+1)
       start = next.toISOString().slice(0,10)
-      opening = decimal(latest.ending)
+      opening = decimal(balance(latest.ending))
     }
     ref('bankError').textContent=''
     ref('bankBody').innerHTML = `<form id="importForm">
-      <h2>Import a bank statement</h2>
+      <h2>Import a ${card()?'card':'bank'} statement</h2>
       <p>Download the transactions from your bank's website as CSV, QFX, QBO or OFX and choose the file as it is.
-      Enter the dates and balances from the statement. Transactions outside those dates are left out.</p>
+      Enter the dates and balances from the statement. Transactions outside those dates are left out.${card()?' Enter what you owe as a positive amount.':''}</p>
       <div class="bankFields">
       <label>From<input type="date" name="start" required value="${start}" ${latest?'readonly':''}></label>
       <label>Through<input type="date" name="end" required></label>
-      <label>Opening balance<input name="opening" required placeholder="0.00" value="${opening}" ${latest?'readonly':''}></label>
-      <label>Ending balance<input name="ending" required placeholder="0.00"></label>
+      <label>${card()?'Previous balance owed':'Opening balance'}<input name="opening" required placeholder="0.00" value="${opening}" ${latest?'readonly':''}></label>
+      <label>${card()?'New balance owed':'Ending balance'}<input name="ending" required placeholder="0.00"></label>
       <label>Date order in the file<select name="order"><option value="MDY">Month first (01/31/2026)</option><option value="DMY">Day first (31/01/2026)</option></select></label>
       <label>Bank file<input id="file" type="file" accept=".csv,.qfx,.qbo,.ofx,.txt,text/csv" required></label></div>
       <button class="primary">Preview statement</button> ${latest?action('Cancel','cancel'):''}
@@ -109,7 +113,8 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
         draft = payload
         const repeats = data.rows.some(r=>r.duplicate)
         ref('bankError').textContent=''
-        ref('preview').innerHTML = `<h3>${data.rows.length} bank transactions · Net ${dollars(data.net)}</h3>
+        ref('preview').innerHTML = `<h3>${data.rows.length} ${card()?'card':'bank'} transactions · Net ${dollars(data.net)}</h3>
+          ${card()?'<p>Charges are negative. Payments and refunds are positive.</p>':''}
           ${data.outside?`<p>${data.outside===1?'1 transaction':data.outside+' transactions'} outside the statement dates left out.</p>`:''}
           ${table(['Date','Description','Transaction ID','Amount'],data.rows.map(r=>
             `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''))}
@@ -151,9 +156,9 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     }).join('')
     const adjusted = BigInt(s.ending)+BigInt(d.deposits)+BigInt(d.payments)
     ref('bankBody').innerHTML = `<div class="metrics">
-      ${metric('Statement ending',s.ending)}${metric('Cleared ledger',d.cleared)}
-      ${metric('Book balance',d.book)}${metric('Difference',d.gap)}</div>
-      <p>${s.finished?'Reconciled · '+s.finished+' UTC':pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(s.opening)} · Prior cleared ${dollars(d.base)}</p>
+      ${metric(card()?'Statement balance owed':'Statement ending',balance(s.ending))}${metric(card()?'Cleared in Ledger':'Cleared ledger',balance(d.cleared))}
+      ${metric(card()?'Owed in Ledger':'Book balance',balance(d.book))}${metric('Difference',balance(d.gap))}</div>
+      <p>${s.finished?'Reconciled · '+s.finished+' UTC':pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(balance(s.opening))} · Prior cleared ${dollars(balance(d.base))}</p>
       ${earlier.length?`<details ${s.opening!==d.base?'open':''}><summary>Opening items · ${earlier.length} earlier postings</summary>
       <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
       ${d.base!==s.opening?'<p role="alert">Prior cleared postings must equal the opening balance. Check earlier entries in the journal.</p>':''}
@@ -162,7 +167,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       ${pending.length?'<p>Choose <b>Sort</b> to record transactions missing from Ledger, all at once. Match the ones that are. Use <b>Create entry</b> to split one between accounts.</p>':''}
       <h3>Outstanding ledger items · ${available.length}</h3>
       ${available.length?ledgerRows(available):'<p>No outstanding items.</p>'}
-      <div class="metrics">${metric('Deposits in transit',d.deposits)}${metric('Outstanding payments',d.payments)}${metric('Adjusted bank balance',adjusted)}</div>
+      <div class="metrics">${metric(card()?'Payments not on it yet':'Deposits in transit',d.deposits)}${metric(card()?'Charges not on it yet':'Outstanding payments',d.payments)}${metric(card()?'Adjusted balance owed':'Adjusted bank balance',balance(adjusted))}</div>
       <div class="bankBar">${!s.finished?`<button class="primary" data-do="finish" ${d.ready?'':'disabled'}>Finish reconciliation</button>${action('Discard draft','discard')}`:
         s.id===state.history[0].id?action('Reopen statement','reopen'):''}</div>`
   }
@@ -212,7 +217,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const choices=r=>{
       const pays=r.documents.length?`<optgroup label="${BigInt(r.cents)>0n?'Unpaid invoices':'Unpaid bills'}">${r.documents.map(d=>
         option('d'+d.id,`${d.number} · ${d.party} · ${dollars(d.balance)}`,d.id===r.document)).join('')}</optgroup>`:''
-      return option('','Skip for now',false)+pays+sortGroups(everyAccount,code,BigInt(r.cents)>0n).map(([kind,list])=>
+      return option('','Skip for now',false)+pays+sortGroups(everyAccount,code,BigInt(r.cents)>0n,card()).map(([kind,list])=>
         `<optgroup label="${kind}">${list.map(a=>option(a.code,a.code+' · '+a.name,a.code===r.code)).join('')}</optgroup>`).join('')
     }
     dialog.innerHTML=`<div class="bar"><h2>Sort bank transactions</h2><button type="button" id="shut" aria-label="Close">×</button></div>
@@ -297,7 +302,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
 
   return {show(view,all) {
     everyAccount=all
-    accounts=all.filter(a=>a.kind==='Asset')
+    accounts=all.filter(a=>a.kind==='Asset' || (a.kind==='Liability' && !['2000','2200'].includes(a.code)))
     if (!code) code=accounts.find(a=>a.role==='Cash')?.code || accounts[0]?.code
     root=document.createElement('div')
     root.className='bank'

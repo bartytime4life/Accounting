@@ -8,7 +8,7 @@ def lines(*rows):
     return "Date,Memo,Amount\n" + "\n".join(",".join(map(str, r)) for r in rows)
 
 
-class Sorting(unittest.TestCase):
+class Books(unittest.TestCase):
     def setUp(self):
         self.db = app.connect(":memory:")
         self.addCleanup(self.db.close)
@@ -39,6 +39,8 @@ class Sorting(unittest.TestCase):
                                      items=[dict(description="Work", code=code, quantity="1", price=price)]))
         return self.db.execute("SELECT max(id) FROM documents").fetchone()[0]
 
+
+class Sorting(Books):
     def test_a_month_becomes_entries_that_reconcile(self):
         invoice, bill = self.document("invoice", "101", "500"), self.document("bill", "B1", "80", "Oak")
         self.load(("01/05/2026", "SHELL OIL 5744 AUSTIN TX", -40.25), ("01/06/2026", "Mobile deposit", 500), ("01/07/2026", "CHECK 1044", -80),

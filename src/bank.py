@@ -39,9 +39,20 @@ def initialize(db):
     """)
 
 
+def is_card(db, code):
+    """Whether an account is a credit card or loan. What is owed on one is below zero in the ledger. None if it has no statements."""
+    row = db.execute("SELECT kind FROM accounts WHERE code=?", (code,)).fetchone() if isinstance(code, str) else None
+    if not row or row['kind'] not in ('Asset','Liability') or code in ('2000','2200'):
+        return None
+    return row['kind'] == 'Liability'
+
+
 def prepare(db, code, data, previous):
     start, end = day(data.get('start')), day(data.get('end'))
     opening, ending = cents(data.get('opening')), cents(data.get('ending'))
+    card = is_card(db, code)
+    if card:  # People enter what they owe as a positive amount.
+        opening, ending = -opening, -ending
     if start > end:
         raise ValueError("Statement dates are reversed.")
     if previous:
@@ -52,6 +63,8 @@ def prepare(db, code, data, previous):
         if previous['ending'] != opening:
             raise ValueError("Opening balance must equal the previous ending balance.")
     rows, outside = bankfiles.read(data.get('csv'), data.get('order'), start, end)
+    if card:
+        bankfiles.face(rows, ending-opening)
     known = {r[0] for r in db.execute("""SELECT ref FROM bank_rows b JOIN statements s
         ON b.statement=s.id WHERE s.code=? AND ref!=''""", (code,))}
     if any(r['ref'] in known for r in rows):
@@ -103,9 +116,8 @@ def request(db, data, field=None, amount=None, post=None):
     code, action = data.get('code'), data.get('action')
     with db:
         db.execute("BEGIN IMMEDIATE")
-        if not isinstance(code, str) or not db.execute(
-                "SELECT 1 FROM accounts WHERE code=? AND kind='Asset'", (code,)).fetchone():
-            raise ValueError("Choose an asset account.")
+        if is_card(db, code) is None:
+            raise ValueError("Choose a bank or credit card account.")
         history = list(db.execute("SELECT * FROM statements WHERE code=? ORDER BY end DESC", (code,)))
         latest = history[0] if history else None
         if action in ('preview','import'):

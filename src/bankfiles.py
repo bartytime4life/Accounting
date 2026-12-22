@@ -149,6 +149,16 @@ def ofx(raw):
             raise ValueError(f"Transaction {number} in the file — {error}") from error
 
 
+def face(rows, change):
+    """Point card charges down and payments up. Card files do it either way, so use whichever fits the balances."""
+    net = sum(int(r["cents"]) for r in rows)
+    if net == change != -net:
+        return
+    if -net == change != net or sum(int(r["cents"]) > 0 for r in rows) * 2 > len(rows):  # Most card transactions are charges.
+        for r in rows:
+            r["cents"] = str(-int(r["cents"]))
+
+
 def read(raw, order, start, end):
     """Transactions within the statement dates, and how many were left out for being outside them."""
     if not isinstance(raw, str) or order not in ("MDY", "DMY") or "\x00" in raw:
