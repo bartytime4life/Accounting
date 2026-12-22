@@ -196,8 +196,8 @@ def snapshot(db):
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
-ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
-           "/contacts", "/tax-rates", "/void", "/repeats", "/import", "/import/files",
+ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
+           "/contacts", "/tax-rates", "/void", "/import", "/import/files",
            "/letterhead", "/invoice-pdf", "/statement-pdf")
 
 
