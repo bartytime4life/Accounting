@@ -78,7 +78,7 @@ Importing again later adds new accounts and contacts. Balances come in once. US 
 
 ## Close a finished month or year
 
-Choose **Journal → Close books** and pick the last day that is finished. Ledger then refuses every entry, invoice, bill, payment and void dated on or before it. To correct something from a closed period, date the correction later, or have an owner reopen the books. Only owners can close or reopen, and the change history records both. Names, contacts and cash flow classifications can still change. Restoring a backup brings back the closed date it was saved with.
+Choose **Journal → Close books** and pick the last day that is finished. Ledger then refuses every entry, invoice, bill, payment and void dated on or before it. To correct something from a closed period, date the correction later, or have an owner reopen the books. Linking an invoice or bill to a payment already in the journal still works, because it adds no entry. Only owners can close or reopen, and the change history records both. Names, contacts and cash flow classifications can still change. Restoring a backup brings back the closed date it was saved with.
 
 ## Sales tax
 
