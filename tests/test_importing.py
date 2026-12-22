@@ -384,18 +384,43 @@ class Connect(OnlineTest):
         links = self.site.connections
         waiting = self.read(self.approve("xero"))[1]["id"]
         links.sweep()
+        links.cancel()
         self.assertIn(waiting, links.pending)
         with mock.patch.object(connections.time, "monotonic", return_value=connections.time.monotonic() + 601):
             links.sweep()
-        self.assertEqual(links.pending, {})
+            # Forgetting is immediate. Telling the vendor is separate, so a slow one can't hold it up.
+            self.assertEqual((links.pending, [c for c in self.calls if c[0] == "DELETE"]), ({}, []))
+            links.cancel()
         self.assertEqual([c[1] for c in self.calls if c[0] == "DELETE"], ["https://api.xero.com/connections/c1", "https://api.xero.com/connections/c2"])
         # Starting over replaces the earlier attempt, even before a company was chosen.
         self.approve("xero")
         self.calls.clear()
         self.start("xero")
-        links.sweep()
+        links.cancel()
         self.assertEqual(len([c for c in self.calls if c[0] == "DELETE"]), 2)
         self.assertEqual(len(links.pending), 1)
+
+    def test_waiting_cancellations_do_not_keep_access(self):
+        links = self.site.connections
+        self.approve("xero")
+        self.start("xero")
+        self.calls.clear()
+        with mock.patch.object(connections.time, "monotonic", return_value=connections.time.monotonic() + 61):
+            links.sweep()
+        self.assertEqual(len(links.leaving), 0)
+        links.cancel()
+        self.assertEqual(self.calls, [])
+
+    def test_a_full_server_still_lets_someone_start_over(self):
+        links = self.site.connections
+        self.start("sage")
+        for n in range(199):
+            links.keep(dict(user=-1, company=str(n), name="sage", until=connections.time.monotonic() + 600))
+        self.assertEqual(self.start("sage")[0], 200)
+        other = self.owner.post("/companies", name="B", kind="sole", sells="both")[1]
+        before = set(links.pending)
+        self.assertEqual(self.start("sage", f"/c/{other}")[0], 400)
+        self.assertEqual(set(links.pending), before)
 
     def test_state_belongs_to_one_person_company_and_use(self):
         other = self.join("other@example.com")

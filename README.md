@@ -130,4 +130,4 @@ This section describes the single-user app. The server listens only on 127.0.0.1
 
 ## Tests
 
-Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. Tests create temporary databases separate from your books. Run `node --test tests/reports.test.js tests/flow.test.js` with Node.js 20+ to check statement calculations and date boundaries.
+Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. Tests create temporary databases separate from your books. Run `node --test` with each `tests/*.test.js` file and Node.js 20+ to check statement, date and tax calculations. GitHub runs all of them on every pull request.

@@ -359,7 +359,7 @@ def main():
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
-    threading.Thread(target=online.connections.sweep_forever, args=(threading.Event(),), daemon=True).start()
+    online.connections.start_cleaning()
     proxy = setting("LEDGER_PROXY")
     options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}
     print(f"Open {url}", flush=True)
