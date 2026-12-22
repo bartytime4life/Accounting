@@ -215,7 +215,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/repeating.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/repeating.js", "/estimating.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
@@ -305,7 +305,7 @@ class Online:
             label = "/opening/undo"
         if label == "/export":
             self.store.note(key, user, label)
-        if label in ("/bank/state", "/invoice-pdf", "/statement-pdf", "/export"):
+        if label in ("/bank/state", "/invoice-pdf", "/statement-pdf", "/estimate-pdf", "/export"):
             with closing(self.store.books(key, user, label)) as db:
                 return app.act(db, path, data)
 

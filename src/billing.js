@@ -55,7 +55,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const {role,company=''}=document.documentElement.dataset, readOnly=role==='accountant'
-  let grouped=false
+  let tab=0 // Which view is showing: all items, balances or estimates.
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
   return function display(view,books,kind) {
@@ -83,6 +83,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today})
+    if (!invoice && tab===2) tab=0
     const root=document.createElement('div')
     root.className='billing'
     view.replaceChildren(root)
@@ -93,8 +94,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
       ${invoice && !readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?'1 repeating invoice is':repeating.ready.length+' repeating invoices are'} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
-      <div class="actions" id="docViews">${[`All ${kind}s`,invoice?'Who owes you':'Who you owe'].map((label,i)=>
-        `<button data-view="${i}" aria-pressed="${!!i===grouped}">${label}</button>`).join('')}</div>
+      <div class="actions" id="docViews">${[`All ${kind}s`,...(invoice?['Who owes you','Estimates']:['Who you owe'])].map((label,i)=>
+        `<button data-view="${i}" aria-pressed="${i===tab}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
       <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Credited','Void'].map(s=>option(s,s)).join('')}</select>
       <span>All dates · USD</span></div><div id="docList"></div>`
@@ -110,8 +111,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
     let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
     function list() {
-      el('docFilters').hidden=grouped
-      if (grouped) return balances()
+      el('docFilters').hidden=tab>0
+      el('newDoc').textContent='+ New '+(tab===2?'estimate':kind)
+      if (tab===1) return balances()
+      if (tab===2) return el('docList').innerHTML=estimateList({escapeText:esc,money,table,books,today,readOnly})
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
@@ -155,20 +158,22 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
     }
 
-    function newDoc() {
+    // An estimate uses the same form. from is the estimate to change, or to make an invoice from.
+    function newDoc(estimating,from) {
       const parties=contacts.filter(c=>c.active).map(c=>c.name)
-      panel('New '+kind,`<div class="docFields">
+      const number=from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
+      panel(estimating?from?'Edit estimate '+from.number:'New estimate':from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
         <label>${party}<input name="party" maxlength="100" required list="parties"></label>
         <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
-        <label>${title} number<input name="number" maxlength="40" required></label>
-        <label>Issue date<input type="date" name="date" value="${today}" required></label>
-        <label>Due date<input type="date" name="due" required></label></div>
+        <label>${estimating?'Estimate':title} number<input name="number" maxlength="40" required value="${esc(number)}"></label>
+        <label>${estimating?'Date':'Issue date'}<input type="date" name="date" value="${estimating && from?from.day:today}" required></label>
+        <label>${estimating?'Valid until (optional)':'Due date'}<input type="date" name="due" ${estimating?`value="${from?.expires||''}"`:'required'}></label></div>
         ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
           option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
-        <small>Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.</small>`,
-      'Post '+kind,fields=>['documents',{kind,...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
+        <small>${estimating?"An estimate doesn't change your books until you make it an invoice.":`Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.`}</small>`,
+      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(from && {estimate:from.id})}),...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
         quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
         taxable:!!el('taxRate')?.value && row.querySelector('.taxable').checked
@@ -190,7 +195,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         const tax=rate?taxAmount(base,rate.rate):0n
         el('billTotal').textContent=rate?`Subtotal ${money(total)} · Tax ${money(tax)} · Total ${money(total+tax)}`:'Total '+money(total)
       }
-      function add() {
+      function add(item) {
         const row=document.createElement('div')
         row.className='docItem'
         row.innerHTML=`<label>Description<input required maxlength="200"></label>
@@ -203,6 +208,13 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
           if (el('items').childElementCount>1) row.remove()
           update()
         }
+        if (item) {
+          row.querySelector('input').value=item.description
+          row.querySelector('select').value=item.code
+          row.querySelector('.qty').value=item.quantity
+          row.querySelector('.price').value=decimal(BigInt(item.price))
+          row.querySelector('.taxable').checked=!!item.taxable || !from.tax_name
+        }
         el('items').append(row)
         update()
       }
@@ -210,7 +222,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       if (invoice) el('taxRate').onchange=update
       // A saved contact fills in its payment terms and tax status until the person changes them.
       const fields=el('billForm').elements
-      let dueSet=false
+      let dueSet=!!estimating
       fields.due.oninput=()=>{dueSet=true}
       function applyContact() {
         const c=contacts.find(c=>c.name.toLowerCase()===fields.party.value.trim().toLowerCase())
@@ -227,8 +239,14 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         update()
       }
       fields.party.onchange=fields.date.onchange=applyContact
-      el('addItem').onclick=add
-      add()
+      el('addItem').onclick=()=>add()
+      if (!from) return add()
+      from.items.forEach(add)
+      fields.party.value=from.party
+      if (rates.some(r=>r.id===from.rate_id)) el('taxRate').value=from.rate_id
+      applyContact()
+      if (from.tax_name && !el('taxRate').value)
+        el('billError').textContent=`This estimate charged ${from.tax_name}, which can't be used now. Check the sales tax before you save.`
     }
 
     function details(d) {
@@ -382,14 +400,14 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
       update()
     }
-    el('newDoc').onclick=newDoc
+    el('newDoc').onclick=()=>newDoc(tab===2)
     if (el('letterhead')) el('letterhead').onclick=()=>letterhead()
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry,void:cancel,pdf,statement,settle,party:who,view:tab}=b.dataset
-      if (tab) {
-        grouped=tab==='1'
+      const {detail,pay,entry,void:cancel,pdf,statement,settle,party:who,view}=b.dataset
+      if (view) {
+        tab=Number(view)
         for (const button of el('docViews').children) button.setAttribute('aria-pressed',button===b)
         list()
       }
@@ -400,6 +418,15 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('docFilter').value='Unpaid'
         list()
       }
+      const {invoice:accepted,revise,decline,reopen,estimatePdf}=b.dataset, estimate=id=>books.estimates.find(e=>e.id===Number(id))
+      if (accepted) newDoc(false,estimate(accepted))
+      if (revise) newDoc(true,estimate(revise))
+      if (decline || reopen) {
+        const {id,number,party:customer}=estimate(decline||reopen)
+        panel(decline?'Mark estimate declined':'Reopen estimate',`<p>Estimate <b>${esc(number)}</b> for ${esc(customer)}. ${decline?'You can reopen it later.':'It will be open again.'}</p>`,
+          decline?'Mark declined':'Reopen',()=>['estimates',{id,declined:!!decline}])
+      }
+      if (estimatePdf) download(b,'estimate','estimate-pdf',{estimate:Number(estimatePdf)},'Estimate '+estimate(estimatePdf).number)
       if (statement) download(b,'statement','statement-pdf',{contact:Number(statement),date:today},`Statement ${names.get(Number(statement))} ${today}`)
       const {repeat,skip,stop}=b.dataset
       if (repeat) repeating.start(docs.find(d=>d.id===Number(repeat)))

@@ -40,6 +40,12 @@ SHEETS = (
         coalesce(c.code,'') "Refund account" FROM credits c JOIN journal j ON j.id=c.id JOIN documents d ON d.id=c.document ORDER BY j.day,c.id"""),
     ("credit-items", "Which items each credit was for. Item 1 is the first on the invoice or bill", """SELECT credit "Credit entry", item+1 "Item",
         cents "$Amount" FROM credit_items ORDER BY credit,item"""),
+    ("estimates", "Estimates and the invoice each one became", """SELECT e.id "Estimate", e.number "Number", e.party "Customer", e.day "Date",
+        coalesce(e.expires,'') "Valid until", e.total-e.tax "$Before tax", coalesce(e.tax_name,'') "Sales tax rate", e.tax "$Sales tax", e.total "$Total",
+        CASE WHEN e.document IS NOT NULL THEN 'Invoiced' WHEN e.declined THEN 'Declined' ELSE 'Open' END "Status", coalesce(e.document,'') "Invoice entry"
+        FROM estimates e ORDER BY e.day,e.id"""),
+    ("estimate-items", "What each estimate lists", """SELECT estimate "Estimate", description "Description", code "Account code", quantity "Quantity",
+        price "$Unit price", quantity*price "$Amount", CASE WHEN taxable THEN 'Yes' ELSE '' END "Taxable" FROM estimate_items ORDER BY estimate,rowid"""),
     ("contacts", "Customers and vendors", """SELECT name "Name", kind "Kind", email "Email", phone "Phone", address "Address",
         coalesce(terms,'') "Payment terms (days)", CASE WHEN exempt THEN 'Yes' ELSE '' END "Tax exempt", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
         FROM contacts ORDER BY kind,name,id"""),
@@ -56,7 +62,7 @@ SHEETS = (
 # The change history names people and is in the backups, which only owners can download.
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
-         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books"}
+         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items"}
 
 
 def cell(value):

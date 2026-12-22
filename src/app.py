@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, importing, opening, repeating, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, opening, repeating, tax
 else:
-    import bank, billing, closed_books, contacts, importing, opening, repeating, tax
+    import bank, billing, closed_books, contacts, estimating, importing, opening, repeating, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -64,6 +64,7 @@ def initialize(db, accounts=STARTER, roles=None):
     opening.initialize(db)
     closed_books.initialize(db)
     repeating.initialize(db)
+    estimating.initialize(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
@@ -107,6 +108,9 @@ def save(db, route, obj):
         if route in ("/documents", "/payments", "/credits", "/void"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post)
+        if route == "/estimates":
+            db.execute("BEGIN IMMEDIATE")
+            return estimating.save(db, obj, field, amount)
         if route == "/repeats":
             db.execute("BEGIN IMMEDIATE")
             return repeating.save(db, obj, field, amount, post)
@@ -193,13 +197,13 @@ def snapshot(db):
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
-                    closed=closed_books.through(db), repeats=repeating.rows(db),
+                    closed=closed_books.through(db), repeats=repeating.rows(db), estimates=estimating.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf")
 
 
 def body_limit(path):
@@ -220,7 +224,7 @@ def act(db, path, body):
             return exporting.books(db), 200, "application/zip"
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
-        if path in ("/pdf", "/invoice-pdf", "/statement-pdf"):
+        if path in ("/pdf", "/invoice-pdf", "/statement-pdf", "/estimate-pdf"):
             try:
                 if __package__:
                     from .invoice_pdf import render, render_statement
@@ -237,6 +241,8 @@ def act(db, path, body):
                 raise ValueError("Add your business details first.")
             if path == "/statement-pdf":
                 return render_statement(business, billing.statement(db, body, field)), 200, "application/pdf"
+            if path == "/estimate-pdf":
+                return render(business, estimating.sheet(db, body.get("estimate") if isinstance(body, dict) else None)), 200, "application/pdf"
             return render(business, billing.invoice(db, body.get("document") if isinstance(body, dict) else None)), 200, "application/pdf"
         save(db, path, body)
     except (ValueError, csv.Error) as error:
@@ -274,6 +280,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
                  "/repeating.js": ("repeating.js", "text/javascript"),
+                 "/estimating.js": ("estimating.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}

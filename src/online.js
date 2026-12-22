@@ -174,6 +174,7 @@ const actions = {
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
+  '/estimates':'Saved an estimate',
   '/repeats/start':'Set up a repeating invoice','/repeats/post':'Posted repeating invoices',
   '/repeats/skip':'Skipped a repeating invoice','/repeats/stop':'Stopped a repeating invoice',
   '/letterhead':'Changed the business details on invoices',

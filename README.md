@@ -83,6 +83,13 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 2. When one is due, **Invoices** shows that it's ready. Choose **Review**, check the suggested numbers and dates, and post them together. If one can't be posted, none are. Nothing posts on its own.
 3. Choose **Repeating** to see every schedule, skip the next invoice or stop. After a long gap, each review shows one invoice per schedule until it catches up. To change what an invoice bills, stop it, post a new one and repeat that.
 
+### Estimates
+
+1. On **Invoices**, choose **Estimates**, then **New estimate**. List the work and prices as on an invoice, with an optional date it's valid until. An estimate doesn't change your books.
+2. **PDF** downloads a copy to send. You can edit an estimate until it becomes an invoice.
+3. When the customer accepts, choose **Make invoice**. Check the number, dates and items, change anything that's different, and post it. The estimate then links to its invoice. Voiding that invoice opens the estimate again.
+4. If the customer says no, choose **Declined**. You can reopen it later.
+
 ## Customers, vendors and mistakes
 
 - **Contacts** lists customers and vendors with what each one owes or is owed. Posting an invoice or bill for a new name also saves it. Payment terms fill in the due date. Renaming a contact does not change documents already posted.

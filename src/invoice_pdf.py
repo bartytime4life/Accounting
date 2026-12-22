@@ -133,13 +133,16 @@ class Sheet:
 
 
 def render(business, invoice):
-    """business: name, address, email, phone, payment. invoice: see billing.invoice()."""
-    sheet = Sheet(business, f"Invoice {invoice['number']}", invoice["number"],
+    """business: name, address, email, phone, payment. invoice: see billing.invoice() or estimating.sheet()."""
+    estimate = invoice.get("estimate")
+    sheet = Sheet(business, f"{'Estimate' if estimate else 'Invoice'} {invoice['number']}", invoice["number"],
                   ((LEFT, "DESCRIPTION", False), (350, "QTY", True), (455, "PRICE", True), (RIGHT, "AMOUNT", True)))
-    facts = [("Number", invoice["number"], INK), ("Issued", long_date(invoice["issued"]), INK), ("Due", long_date(invoice["due"]), INK)]
+    facts = [("Number", invoice["number"], INK), ("Date" if estimate else "Issued", long_date(invoice["issued"]), INK)]
+    if invoice["due"]:
+        facts.append(("Valid until" if estimate else "Due", long_date(invoice["due"]), INK))
     if invoice["void"] or not invoice["balance"]:
         facts.append(("Status", "Void", RED) if invoice["void"] else ("Status", "Credited" if invoice["credited"] == invoice["total"] else "Paid", INK))
-    y = sheet.top("INVOICE", facts, "BILL TO", invoice)
+    y = sheet.top("ESTIMATE" if estimate else "INVOICE", facts, "FOR" if estimate else "BILL TO", invoice)
 
     def lines(item):
         return list(wrap(item["description"], 250, "Regular", 10))
@@ -157,7 +160,8 @@ def render(business, invoice):
     if invoice["tax_name"]:
         totals += [("Subtotal", money(invoice["total"] - invoice["tax"])),
                    (f"{invoice['tax_name']} ({percent(invoice['tax_rate'])})", money(invoice["tax"]))]
-    totals.append(("Total", money(invoice["total"])))
+    if not estimate:
+        totals.append(("Total", money(invoice["total"])))
     if invoice["credited"]:
         totals.append(("Credits", "-" + money(invoice["credited"])))
     if invoice["paid"]:
@@ -171,8 +175,8 @@ def render(business, invoice):
             y -= 13
         sheet.text(RIGHT, y + 13, value, right=True)
         y -= 6
-    y = sheet.balance(y - 8, "Balance due (USD)", invoice["balance"])
-    if invoice["balance"]:
+    y = sheet.balance(y - 8, "Estimated total (USD)" if estimate else "Balance due (USD)", invoice["balance"])
+    if invoice["balance"] and not estimate:
         sheet.how_to_pay(y)
     return sheet.finish()
 
