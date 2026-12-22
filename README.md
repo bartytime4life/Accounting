@@ -55,11 +55,25 @@ Account 3900 holds the other side of the unpaid items and returns to zero. **Ope
 
 - **Invoices** tracks customer receivables. Post an invoice to debit 1100 Accounts receivable and credit the revenue accounts selected on its items. Invoice numbers are unique across customers.
 - **Bills** tracks vendor payables. Post a bill to debit the selected expense or noncash asset accounts and credit 2000 Accounts payable. Different vendors can use the same bill number.
-- Enter a customer or vendor name, document number, issue and due dates, descriptions, positive whole quantities and USD unit prices. Select an existing name from the suggestions to keep spelling consistent. Review before posting. The app records the transaction on the issue date and does not send invoices, calculate tax or edit posted documents.
+- Enter a customer or vendor name, document number, issue and due dates, descriptions, positive whole quantities and USD unit prices. Select an existing name from the suggestions to keep spelling consistent. Review before posting. The app records the transaction on the issue date and does not send invoices or edit posted documents.
 - Select **Receive** or **Record payment** for a partial or full payment. Choose a cash account, date, amount and optional reference. Cash accounts are configured in **Cash flow → Classify accounts**. Receipts debit cash and credit 1100. Bill payments debit 2000 and credit cash. This records money already moved outside Ledger. Payment dates run from the issue date through today.
 - Already recorded the payment? Select the existing journal entry under **Payment source** to link it without posting again. Eligible entries have one cash line and one corresponding receivables or payables line and must fit the outstanding balance. Each payment applies to a single document. Verify the party and reference before linking. For a new payment, post it here first and then match it in **Reconcile**.
 - Select a number to view items, payments and linked journal entries. Totals include all posted documents and payments, independent of the list filters. A remaining balance is overdue after the due date. A partly paid overdue document appears in both Overdue and Partial filters. A warning shows any net difference from the control account, including manual journal activity.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
+
+## Customers, vendors and mistakes
+
+- **Contacts** lists customers and vendors with what each one owes or is owed. Posting an invoice or bill for a new name also saves it. Payment terms fill in the due date. Renaming a contact does not change documents already posted.
+- To correct an unpaid invoice or bill, open it and choose **Void**. This posts a reversing entry on the void date and keeps both entries. Documents with payments and documents from opening balances cannot be voided.
+
+## Sales tax
+
+1. Open **Sales tax** and add each combined rate you must charge. Ledger does not look up rates, decide what is taxable, charge several rates on one invoice or file returns. Confirm the rules with your state or a tax adviser.
+2. On an invoice, choose the rate and mark each item taxable or not. Tax is calculated on the taxable subtotal, with half a cent rounded up, and credited to 2200 Sales tax payable. Customers marked exempt cannot be charged tax.
+3. The report shows sales and tax by rate, using invoice dates whether or not customers have paid. Voids are subtracted on the void date. Sales entered without an invoice are not included.
+4. **Record tax payment** prepares an entry that debits 2200. Choose the bank account and confirm the amount and date.
+
+A posted invoice keeps its rate. To change a rate, turn off the old one and add a new one. For bills, include tax you paid in the item's price.
 
 ## Bank reconciliation
 

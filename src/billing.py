@@ -2,6 +2,12 @@
 import re
 from datetime import date
 
+if __package__:
+    from . import contacts, tax
+else:
+    import contacts
+    import tax
+
 
 def initialize(db):
     db.executescript("""
@@ -12,7 +18,6 @@ def initialize(db):
             due TEXT NOT NULL, total INTEGER NOT NULL CHECK(total>0)
         );
         CREATE UNIQUE INDEX IF NOT EXISTS invoice_no ON documents(number) WHERE kind='invoice';
-        CREATE UNIQUE INDEX IF NOT EXISTS vendor_no ON documents(party,number) WHERE kind='bill';
         CREATE TABLE IF NOT EXISTS document_items(
             document INTEGER NOT NULL REFERENCES documents(id), description TEXT NOT NULL,
             code TEXT NOT NULL REFERENCES accounts(code), quantity INTEGER NOT NULL CHECK(quantity>0),
@@ -28,8 +33,10 @@ def initialize(db):
 
 
 def documents(db):
-    docs = {r['id']: dict(r, total=str(r['total']), items=[], payments=[]) for r in db.execute(
-        "SELECT d.*, j.day FROM documents d JOIN journal j ON d.id=j.id ORDER BY d.due,d.id")}
+    docs = {r['id']: dict(r, total=str(r['total']), tax=str(r['tax']), items=[], payments=[]) for r in db.execute(
+        """SELECT d.*, j.day, v.day void_day, o.entry IS NOT NULL opening FROM documents d
+           JOIN journal j ON d.id=j.id LEFT JOIN journal v ON v.id=d.void_entry
+           LEFT JOIN opening_entries o ON o.entry=d.id ORDER BY d.due,d.id""")}
     for r in db.execute("SELECT * FROM document_items ORDER BY rowid"):
         docs[r['document']]['items'].append(dict(r,price=str(r['price'])))
     for r in db.execute("""SELECT p.*, j.day, j.memo FROM payments p JOIN journal j
@@ -45,6 +52,8 @@ def iso(value):
 
 
 def save(db, route, obj, field, amount, post):
+    if route == '/void':
+        return void(db, obj, field, post)
     accounts = {r['code']:r for r in db.execute("""
         SELECT a.code,a.kind,coalesce(f.role,case when a.code in ('1000','1010')
         then 'Cash' else 'Review' end) role FROM accounts a LEFT JOIN flow_roles f ON f.code=a.code
@@ -63,7 +72,7 @@ def save(db, route, obj, field, amount, post):
         items = obj.get('items')
         if not isinstance(items,list) or not 1 <= len(items) <= 80:
             raise ValueError("Include 1–80 items.")
-        saved, lines, total = [], {}, 0
+        saved, lines, total, base = [], {}, 0, 0
         for item in items:
             code = field(item,'code',8)
             desc = field(item,'description',200)
@@ -79,11 +88,33 @@ def save(db, route, obj, field, amount, post):
             if total > 999999999999:
                 raise ValueError("Document total exceeds $9,999,999,999.99.")
             lines[code] = lines.get(code,0) + (-value if invoice else value)
-            saved.append((desc,code,int(qty),price))
+            taxable = invoice and item.get('taxable') is True
+            base += value if taxable else 0
+            saved.append((desc,code,int(qty),price,taxable))
+        contact, taxed, rate = contacts.find(db,kind,party), 0, None
+        if obj.get('tax_rate') is not None:
+            key = obj['tax_rate']
+            rate = db.execute("SELECT name,rate FROM tax_rates WHERE id=? AND active",(key,)).fetchone() \
+                if invoice and type(key) is int and 0 < key < 2**63 else None
+            if not rate:
+                raise ValueError("Choose a current sales tax rate.")
+            if db.execute("SELECT exempt FROM contacts WHERE id=?",(contact,)).fetchone()[0]:
+                raise ValueError(f"{party} is marked exempt from sales tax.")
+            if not base:
+                raise ValueError("Mark at least one item as taxable, or choose no sales tax.")
+            taxed = tax.amount(base,rate['rate'])
+            total += taxed
+            if taxed:
+                lines[tax.account(db)] = -taxed
+        elif base:
+            raise ValueError("Choose a sales tax rate for the taxable items.")
         lines['1100' if invoice else '2000'] = total if invoice else -total
         key = post(db,issued,f"{kind.title()} {number} · {party}",field(obj,'request_id',64),lines)
-        db.execute("INSERT INTO documents VALUES(?,?,?,?,?,?)",(key,kind,number,party,due,total))
-        db.executemany("INSERT INTO document_items VALUES(?,?,?,?,?)",((key,*item) for item in saved))
+        db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact,tax,tax_name,tax_rate)
+                      VALUES(?,?,?,?,?,?,?,?,?,?)""",(key,kind,number,party,due,total,contact,taxed,
+                                                     rate and rate['name'],rate and rate['rate']))
+        db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable)
+                          VALUES(?,?,?,?,?,?)""",((key,*item) for item in saved))
         return
 
     key = obj.get('document') if isinstance(obj,dict) else None
@@ -93,6 +124,8 @@ def save(db, route, obj, field, amount, post):
                      (key,)).fetchone()
     if not doc:
         raise ValueError("Unknown document.")
+    if doc['void_entry']:
+        raise ValueError("This document is void.")
     paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?", (key,)).fetchone()[0]
     incoming = doc['kind']=='invoice'
     control = '1100' if incoming else '2000'
@@ -127,3 +160,24 @@ def save(db, route, obj, field, amount, post):
         memo = f"Payment · {doc['kind']} {doc['number']} · {doc['party']}"
         existing = post(db,day,memo,field(obj,'request_id',64),{code:signed,control:-signed})
     db.execute("INSERT INTO payments VALUES(?,?,?,?,?)",(existing,key,code,value,ref))
+
+
+def void(db, obj, field, post):
+    """Reverse a mistaken document with a second entry. Both stay in the journal."""
+    key = obj.get('document') if isinstance(obj,dict) else None
+    doc = db.execute("SELECT d.*, j.day FROM documents d JOIN journal j ON d.id=j.id WHERE d.id=?",
+                     (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
+    if not doc:
+        raise ValueError("Unknown document.")
+    if doc['void_entry']:
+        raise ValueError("This document is already void.")
+    if db.execute("SELECT 1 FROM payments WHERE document=?",(key,)).fetchone():
+        raise ValueError("A payment is recorded against this document, so it cannot be voided.")
+    if db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone():
+        raise ValueError("This came from opening balances. Undo those to correct it.")
+    day = iso(field(obj,'date',10))
+    if day < doc['day'] or day > date.today().isoformat():
+        raise ValueError("Void it on or after the issue date and no later than today.")
+    lines = {r['code']:-r['cents'] for r in db.execute("SELECT code,cents FROM lines WHERE entry=?",(key,))}
+    entry = post(db,day,f"Void · {doc['kind'].title()} {doc['number']} · {doc['party']}",field(obj,'request_id',64),lines)
+    db.execute("UPDATE documents SET void_entry=? WHERE id=?",(entry,key))

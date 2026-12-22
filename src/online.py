@@ -190,7 +190,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/contacts.js", "/tax.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
