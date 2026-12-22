@@ -7,7 +7,7 @@ header{background:#132f33;color:white}
 header .bar{min-height:74px}
 strong{font-size:22px;letter-spacing:-.6px}
 header span,#count{font-size:13px;color:#b8cecd}
-button,input,select{font:inherit;border:1px solid #d4dddc;background:white;border-radius:7px;color:inherit;padding:9px 14px;min-width:0}
+button,input,select,textarea{font:inherit;border:1px solid #d4dddc;background:white;border-radius:7px;color:inherit;padding:9px 14px;min-width:0}
 button{font-weight:600;cursor:pointer}
 button:hover{background:#e5f3ec}
 nav button{color:#c0d2d4;border:none;background:none;border-radius:0;padding:25px 12px;border-bottom:3px solid transparent}
@@ -157,3 +157,12 @@ nav button{font-size:14px;padding:8px 2px}
 .billing td:nth-child(2){min-width:130px}
 }
 @media(max-width:500px){.docFields{grid-template-columns:1fr}}
+
+.openRow{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:8px;align-items:center;margin-bottom:6px;overflow-wrap:anywhere}
+#openingDialog h3{margin:20px 0 10px}
+.openDoc{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;border-top:1px solid #dce4e2;padding:12px 0}
+.openDoc label{margin:0;min-width:0}
+.openDoc>b{align-self:center}
+.openTotals{background:#e6f6ef;color:#126245;padding:14px;border-radius:6px;font-weight:600}
+textarea{width:100%}
+@media(max-width:720px){.openRow{grid-template-columns:minmax(0,1fr) 84px 84px}.openRow input{padding:8px 5px}}

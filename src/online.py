@@ -134,8 +134,8 @@ class Online:
         if path == "/me" and method == "GET":
             return dict(name=user["name"], email=user["email"], companies=self.store.companies(user["id"])), 200, JSON
         if path == "/companies" and method == "POST":
-            data = self.fields(env, "name")
-            return self.store.create_company(user, data["name"]), 201, JSON
+            data = self.fields(env, "name", "kind", "sells", "partners")
+            return self.store.create_company(user, **data), 201, JSON
         match = COMPANY.fullmatch(path)
         if match:
             return self.company(env, method, match[1], match[2], user)
@@ -190,7 +190,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
@@ -244,6 +244,8 @@ class Online:
         if path == "/bank":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/bank/{step}" if isinstance(step, str) else path
+        if path == "/opening" and isinstance(data, dict) and data.get("undo"):
+            label = "/opening/undo"
         if label == "/bank/state":
             with closing(self.store.books(key, user, label)) as db:
                 return app.act(db, path, data)

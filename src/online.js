@@ -4,6 +4,9 @@ const secret = location.hash.slice(1)
 const roles = {owner:'Owner',bookkeeper:'Bookkeeper',accountant:'Accountant (read-only)'}
 const roleOptions = chosen => Object.entries(roles).map(([k,v]) =>
   `<option value="${k}" ${k === chosen ? 'selected' : ''}>${v}</option>`).join('')
+const kinds = {sole:'Sole owner or single-member LLC',partnership:'Partnership or multi-member LLC',
+  corporation:'Corporation (C or S)',nonprofit:'Nonprofit'}
+const options = list => Object.entries(list).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')
 const when = text => new Date(text.replace(' ','T')+'Z').toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})
 const input = (label,name,type='text',more='') => `<label>${label}<input name="${name}" type="${type}" required ${more}></label>`
 const newPassword = label => input(label,'password','password','minlength="12" maxlength="200" autocomplete="new-password"')
@@ -95,12 +98,24 @@ async function home() {
   page.innerHTML = card(`<h1>Your companies</h1>${me.companies.map(c =>
     `<div class="pick"><a href="/c/${c.id}/">${esc(c.name)}</a><span class="note">${roles[c.role]}</span></div>`).join('')
     || '<p>Add your first company to open its books. Accepting an invitation adds a company here too.</p>'}`) +
-    card(`<h2>Add a company</h2><form id="add"><div class="fields">${input('Company name','name','text','maxlength="100"')}
-      <button class="primary">Create books</button></div></form>`) +
+    card(`<h2>Add a company</h2><form id="add">${input('Company name','name','text','maxlength="100"')}
+      <div class="fields"><label>Type of business<select name="kind" required><option value="">Choose a type</option>${options(kinds)}</select></label>
+      <label>What it provides<select name="sells" required><option value="">Choose one</option>${options({services:'Services',goods:'Products',both:'Products and services'})}</select></label></div>
+      <label id="partners" hidden>Partners, one on each line<textarea name="partners" rows="3"></textarea></label>
+      <p class="note">This chooses your starter accounts. You can add accounts later. The type here doesn't affect how you're taxed.</p>
+      <button class="primary">Create books</button></form>`) +
     card(`<h2>Change your password</h2><form id="password"><div class="fields">
       ${input('Current password','current','password','autocomplete="current-password"')}${newPassword('New password')}
       <button class="primary">Change password</button></div></form><p class="good" role="status"></p>`)
-  submit(page.querySelector('#add'), async data => { location.href = '/c/'+await call('/companies',data)+'/' })
+  submit(page.querySelector('#add'), async data => {
+    const partners = data.partners.split('\n').map(p => p.trim()).filter(Boolean)
+    location.href = '/c/'+await call('/companies',{...data,partners})+'/#welcome'
+  })
+  page.querySelector('#add [name=kind]').onchange = event => {
+    const label = page.querySelector('#partners'), show = event.target.value === 'partnership'
+    label.hidden = !show
+    label.firstElementChild.required = show
+  }
   submit(page.querySelector('#password'), async (data,form) => {
     await call('/auth/password',data)
     form.reset()
@@ -111,6 +126,7 @@ async function home() {
 const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
+  '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
   '/bank/import':'Imported a bank statement','/bank/match':'Matched a bank transaction','/bank/undo':'Undid a bank match',
   '/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
@@ -147,7 +163,7 @@ async function settings() {
     ${new Date(i.expires*1000).toLocaleDateString('en-US',{dateStyle:'medium'})}</td><td>${roles[i.role]}</td>
     <td>${owner ? `<button data-cancel="${i.id}">Cancel</button>` : ''}</td></tr>`).join('')
   const kinds = {daily:'Automatic',manual:'Manual',safety:'Before a restore'}
-  page.innerHTML = card(`<h1>People</h1><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+  page.innerHTML = card(`${data.kind ? `<p class="note">${esc(data.name)} · ${kinds[data.kind]}</p>` : ''}<h1>People</h1><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
       <tbody>${people}${open}</tbody></table></div>
       ${owner ? `<form id="invite"><div class="fields">${input('Invite someone (name or email)','label','text','maxlength="100"')}
       <label>Role<select name="role">${roleOptions('bookkeeper')}</select></label><button class="primary">Create link</button></div></form>
