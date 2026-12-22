@@ -28,7 +28,7 @@ Posted entries cannot be edited in the app. To reverse a mistake, create a new e
 - **Balance sheet** includes every posting through the selected date. Equity includes the net balance of equity accounts plus cumulative revenue less expenses. Select **Cumulative earnings** to see the calculation. Owner draws reduce equity.
 - **Income statement** defaults to January 1 through today. It includes revenue and expenses within the selected period, including both endpoints. Cost of goods sold is included in expenses. Parentheses indicate negative amounts.
 - **Trial balance** shows debit and credit balances through the selected date. Both this report and the balance sheet default to today.
-- **Journal** supports the same date ranges as the income statement. Posting an entry returns the journal to all dates.
+- **Journal** supports the same date ranges as the income statement. Posting an entry returns the journal to all dates. Search by description, account, amount, date or entry number, such as `rent 1200`. The newest 100 entries show first, and **Show more** adds the next. Printing includes every entry that matches.
 
 Dates use the journal entry date. Each tab remembers its own selection until reload. Clear a date for an open boundary. **All dates** includes future postings. Select an account to inspect matching journal entries. These are unadjusted reports. Manual closing entries affect the reported period like any other posting.
 

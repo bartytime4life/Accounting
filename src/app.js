@@ -72,6 +72,19 @@ function decimal(n) {
   return (n < 0n ? '-' : '') + a/100n + '.' + String(a%100n).padStart(2,'0')
 }
 
+// Everything about an entry that the Journal search looks at.
+function entryText(entry, names) {
+  return ['#'+entry.id,entry.day,entry.memo,...entry.lines.flatMap(l => {
+    const cents = BigInt(l.cents)
+    return [l.code,names.get(l.code),decimal(cents < 0n ? -cents : cents)]
+  })].join(' ').toLowerCase()
+}
+
+// Search words, with amounts written the way entryText has them.
+function searchWords(raw) {
+  return raw.toLowerCase().replace(/\$(?=\d)/g,'').replace(/(\d),(?=\d{3})/g,'$1').split(/\s+/).filter(Boolean)
+}
+
 // Render, download and print from the same signed, integer-cent rows.
 function financialRows(page, report, flow) {
   const rows = []
@@ -155,7 +168,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, exportData, csvText}
+if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -213,7 +226,7 @@ function startLedger() {
 
   const $ = selector => document.querySelector(selector)
   const form = $('#editor'), modal = $('#modal')
-  let books, names, report, page = 0
+  let books, names, plainNames, texts, report, page = 0
   const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
@@ -224,6 +237,8 @@ function startLedger() {
       const response = await fetch('books')
       if (!response.ok) throw Error()
       books = await response.json()
+      plainNames = new Map(books.accounts.map(a => [a.code, a.name]))
+      texts = new WeakMap()
       names = new Map(books.accounts.map(a => [a.code, escapeText(a.name)]))
       $('#kind').innerHTML = '<option value="">All types</option>' + options(books.types)
       $('#status').textContent = ''
@@ -234,8 +249,33 @@ function startLedger() {
     }
   }
 
-  function historyRows(code,id) {
-    const entries = report.entries.filter(e => id ? e.id === id : !code || e.lines.some(l => l.code === code))
+  const accountEntries = code => report.entries.filter(e => e.lines.some(l => l.code === code))
+
+  // Drawing years of entries at once takes seconds, so show the newest and add more on request.
+  function journalEntries() {
+    const words = searchWords($('#find').value)
+    if (!words.length) return report.entries
+    return report.entries.filter(e => {
+      if (!texts.has(e)) texts.set(e,entryText(e,plainNames))
+      return words.every(word => texts.get(e).includes(word))
+    })
+  }
+
+  function batch(code,from=0,size=100) {
+    const entries = code ? accountEntries(code) : journalEntries(), left = entries.length-from-size
+    return articles(entries.slice(from,from+size)) + (left > 0 ? '<button type="button" class="more" data-more="'+(from+size)+'" data-of="'+code+'">Show '
+      + Math.min(left,size)+' more · '+left.toLocaleString('en-US')+' left</button>' : '')
+  }
+
+  function showMore(button,size) {
+    const {more,of} = button.dataset
+    button.insertAdjacentHTML('afterend',batch(of,Number(more),size))
+    const next = button.nextElementSibling
+    button.remove()
+    return next
+  }
+
+  function articles(entries) {
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
       return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
@@ -255,8 +295,9 @@ function startLedger() {
     otherLine.children[0].focus()
     update()
   }})
+  const showEntry = id => openPanel('Journal entry #'+id,articles(report.entries.filter(e => e.id === Number(id))))
   const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
-    showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
+    showEntry})
   const contactsPanel = createContactsPanel({escapeText,money,table,load})
   const taxPanel = createTaxPanel({escapeText,money,load,pay(amount) {
     $('#post').click()
@@ -284,6 +325,7 @@ function startLedger() {
     $('#exportBooks').hidden = $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
+    $('#findLabel').hidden = page !== 1
     $('#post').hidden = page >= 7
     if (page === 9) {
       contactsPanel($('#view'), books)
@@ -344,7 +386,9 @@ function startLedger() {
       return
     }
     if (page === 1) {
-      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+books.closed+'. Nothing on or before that date can be added or changed.</p>' : '')+historyRows()
+      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+books.closed+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      const shown = journalEntries().length
+      if (shown !== report.entries.length) $('#scope').textContent = describe(period) + ' · ' + shown + ' of ' + report.entries.length + ' entries'
       return
     }
     const query = $('#query').value.trim().toLowerCase()
@@ -468,17 +512,17 @@ function startLedger() {
     if (code) {
       event.preventDefault()
       openPanel(code+' · '+books.accounts.find(a => a.code === code).name,
-        '<p>'+describe(periods[page])+'</p>'+historyRows(code))
+        '<p>'+describe(periods[page])+'</p>'+batch(code))
     }
   })
   $('#close').onclick = () => modal.close()
   $('#view').onclick = event => {
     const id = event.target.closest('button')?.dataset.entry
-    if (id) return openPanel('Journal entry #'+id,historyRows(null,Number(id)))
+    if (id) return showEntry(id)
     const code = event.target.closest("button")?.dataset.code
     if (code) {
       const title = code+' · '+books.accounts.find(a => a.code === code).name
-      openPanel(title, '<p>'+describe(periods[page])+'</p>'+historyRows(code))
+      openPanel(title, '<p>'+describe(periods[page])+'</p>'+batch(code))
     }
     if (event.target.id === 'earnings') {
       openPanel('Cumulative earnings', '<p>'+describe(periods[page])+'</p>'+statement(financialRows(4,report)))
@@ -500,7 +544,7 @@ function startLedger() {
         return
       }
       modal.close()
-      $('#query').value = ''
+      $('#query').value = $('#find').value = ''
       if (entry && page !== 6) {
         page = 1
         periods[1] = presetDates('All dates')
@@ -535,6 +579,15 @@ function startLedger() {
       render()
     }
   }
-  $('#query').oninput = $('#kind').onchange = render
+  $('#query').oninput = $('#kind').onchange = $('#find').oninput = render
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-more]')
+    if (!button) return
+    const next = showMore(button)
+    next.tabIndex = -1
+    next.focus({preventScroll:true})
+  })
+  // Paper has no button to press, so print everything.
+  window.addEventListener('beforeprint', () => document.querySelectorAll('[data-more]').forEach(button => showMore(button,Infinity)))
   load()
 }
