@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import secrets
+import sys
 import threading
 import time
 import urllib.error
@@ -48,11 +49,11 @@ def fetch(method, url, headers, body, timeout):
 class Client:
     """Requests to one system, within one time limit."""
 
-    def __init__(self, label, token=None, home=None, sandbox=False, seconds=120):
+    def __init__(self, label, token=None, home=None, sandbox=False, seconds=120, scheme="Bearer"):
         self.label, self.home, self.sandbox = label, home, sandbox
         self.headers = {"Accept": "application/json", "User-Agent": "Ledger"}
         if token:
-            self.headers["Authorization"] = f"Bearer {token}"
+            self.headers["Authorization"] = f"{scheme} {token}"
         self.until = time.monotonic() + seconds
 
     def too_much(self):
@@ -148,15 +149,29 @@ class Connections:
 
     def keep(self, job):
         with self.lock:
-            now = time.monotonic()
-            for key in [k for k, j in self.pending.items() if j["until"] < now
-                        or (j["user"], j["company"]) == (job["user"], job["company"])]:
-                del self.pending[key]
+            for earlier in self.pending.values():
+                if (earlier["user"], earlier["company"]) == (job["user"], job["company"]):
+                    earlier["until"] = 0  # Starting over ends the earlier attempt. sweep() cancels it.
             if len(self.pending) >= 200:
                 raise ValueError("Too many connections are in progress. Try again in a few minutes.")
             key = secrets.token_urlsafe(32)
             self.pending[key] = job
             return key
+
+    def sweep(self):
+        """Forget and cancel access that was never used."""
+        with self.lock:
+            old = [self.pending.pop(k) for k in [k for k, j in self.pending.items() if j["until"] <= time.monotonic()]]
+        for job in old:
+            if "token" in job:
+                self.disconnect(job, PROVIDERS[job["name"]])
+
+    def sweep_forever(self, stop, every=5):
+        while not stop.wait(every):
+            try:
+                self.sweep()
+            except Exception as error:
+                print(f"Connection cleanup failed: {type(error).__name__}", file=sys.stderr, flush=True)
 
     def take(self, key, user, company=None):
         """Remove and return a job, if it belongs to this person. Each step can happen once."""
@@ -209,7 +224,7 @@ class Connections:
         provider = PROVIDERS[job["name"]]
         if "token" not in job:
             raise ValueError("Finish connecting on the other site first.")
-        client = Client(provider["name"], job["token"], job["home"], self.sandbox)
+        client = Client(provider["name"], job["token"], job["home"], self.sandbox, scheme=provider.get("scheme", "Bearer"))
         if not self.busy.acquire(timeout=5):
             self.keep(job)
             raise ValueError("Ledger is busy with other connections. Try again in a minute.")
@@ -244,7 +259,7 @@ class Connections:
         client = Client(provider["name"], job["token"], seconds=10)
         try:
             if job["name"] == "xero":
-                for choice in job.get("choices") or ():
+                for choice in job.get("choices") or provider["orgs"](client):
                     client.send("DELETE", f"https://api.xero.com/connections/{choice[2]}")
             elif provider.get("revoke"):
                 app_id, secret = self.keys[job["name"]]
@@ -255,5 +270,5 @@ class Connections:
                 else:
                     send = client.post if provider["token_style"] == "json" else client.form
                     send(provider["revoke"], dict(client_id=app_id, client_secret=secret, token=token))
-        except ValueError:
+        except (ValueError, KeyError, TypeError, AttributeError):
             pass

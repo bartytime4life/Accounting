@@ -102,6 +102,12 @@ Total,,,,,350.00
         found = self.files(order="DMY", bills="Date,No.,Due date,Amount due\nOak Supply,,,\n15/01/2026,A1,14/02/2026,20.00\nTotal Oak Supply,,,20.00\n")
         self.assertEqual([(d["party"], d["issued"], d["due"]) for d in found["documents"]], [("Oak Supply", "2026-01-15", "2026-02-14")])
 
+    def test_the_extra_document_gets_its_own_number(self):
+        found = self.files(accounts="Account,Balance\nChecking,-80\nAccounts receivable,100\nAccounts payable,-20\n",
+                           invoices="Customer,Number,Date,Balance\nA,Opening,1/1/2026,30\n", bills="Vendor,Number,Date,Balance\nVendors not listed separately,OPENING,1/1/2026,5\n")
+        self.assertEqual([d["number"] for d in found["documents"]], ["Opening", "OPENING", "OPENING (2)", "OPENING (2)"])
+        self.assertEqual(self.bring_in(found)["Accounts receivable"], 10000)
+
     def test_repeated_and_missing_numbers_stay_distinct(self):
         found = self.files(invoices="Customer,Number,Date,Balance\nA,,1/1/2026,5\nB,,1/1/2026,6\nC,7,1/1/2026,1\nD,7,1/1/2026,1\n")
         self.assertEqual([d["number"] for d in found["documents"]], ["No number", "No number (2)", "7", "7 (2)"])
@@ -309,7 +315,7 @@ class Connect(OnlineTest):
             return 200, {}, b""
         if "token" in plain:
             return 200, {}, json.dumps(dict(access_token="private-token", refresh_token="private-refresh")).encode()
-        self.assertEqual(headers["Authorization"], "Bearer " + ("k" * 40 if self.name == "odoo" else "private-token"))
+        self.assertEqual(headers["Authorization"], ("Zoho-oauthtoken " if self.name == "zoho" else "Bearer ") + ("k" * 40 if self.name == "odoo" else "private-token"))
         data = json.loads(body) if body else None
         return 200, {}, json.dumps(ANSWERS[self.name](method, plain, dict(parse_qsl(parts.query)), data)).encode()
 
@@ -373,6 +379,23 @@ class Connect(OnlineTest):
                 self.assertNotIn(b"private-", path.read_bytes(), path)
         self.assertEqual(self.calls[-1][1], "https://developer.api.intuit.com/v2/oauth2/tokens/revoke")
         self.assertTrue(any(h["action"] == "/connect/read" for h in self.history()))
+
+    def test_abandoned_access_is_dropped_and_cancelled(self):
+        links = self.site.connections
+        waiting = self.read(self.approve("xero"))[1]["id"]
+        links.sweep()
+        self.assertIn(waiting, links.pending)
+        with mock.patch.object(connections.time, "monotonic", return_value=connections.time.monotonic() + 601):
+            links.sweep()
+        self.assertEqual(links.pending, {})
+        self.assertEqual([c[1] for c in self.calls if c[0] == "DELETE"], ["https://api.xero.com/connections/c1", "https://api.xero.com/connections/c2"])
+        # Starting over replaces the earlier attempt, even before a company was chosen.
+        self.approve("xero")
+        self.calls.clear()
+        self.start("xero")
+        links.sweep()
+        self.assertEqual(len([c for c in self.calls if c[0] == "DELETE"]), 2)
+        self.assertEqual(len(links.pending), 1)
 
     def test_state_belongs_to_one_person_company_and_use(self):
         other = self.join("other@example.com")

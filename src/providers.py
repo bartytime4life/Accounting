@@ -505,7 +505,7 @@ PROVIDERS = {
                  authorize="https://api.waveapps.com/oauth2/authorize/", token="https://api.waveapps.com/oauth2/token/",
                  scope="business:read account:read customer:read vendor:read invoice:read user:read", revoke="https://api.waveapps.com/oauth2/token-revoke/",
                  files="Reports → Trial Balance, then Export"),
-    "zoho": dict(name="Zoho Books", read=zoho, orgs=zoho_orgs, token_style="form", home="https://accounts.zoho.com", extra=dict(prompt="consent"),
+    "zoho": dict(name="Zoho Books", read=zoho, orgs=zoho_orgs, scheme="Zoho-oauthtoken", token_style="form", home="https://accounts.zoho.com", extra=dict(prompt="consent"),
                  authorize="https://accounts.zoho.com/oauth/v2/auth", token="/oauth/v2/token", scope_joiner=",",
                  scope="ZohoBooks.settings.READ ZohoBooks.accountants.READ ZohoBooks.contacts.READ ZohoBooks.invoices.READ ZohoBooks.bills.READ",
                  files="Reports → Trial Balance, then Export as CSV"),
