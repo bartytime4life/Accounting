@@ -282,7 +282,7 @@ function startLedger() {
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
-  const bankPanel = createBankPanel({escapeText,money,table,record(code,row) {
+  const bankPanel = createBankPanel({escapeText,money,table,load,record(code,row) {
     $('#post').click()
     form.elements.date.value=row.day
     form.elements.description.value=row.memo.slice(0,200)

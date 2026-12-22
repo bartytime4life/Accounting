@@ -1,5 +1,12 @@
-function createBankPanel({escapeText:esc,money,table,record}) {
-  let code, id, accounts, root, state, draft, version=0
+// Accounts a bank transaction can go to, most likely types first. Invoices, bills and carried balances have their own list.
+function sortGroups(accounts,bank,incoming) {
+  const kinds = incoming ? ['Revenue','Equity','Liability','Asset','Expense'] : ['Expense','Asset','Liability','Equity','Revenue']
+  return kinds.map(kind => [kind,accounts.filter(a => a.kind === kind && a.code !== bank && !['1100','2000','3900'].includes(a.code))]).filter(g => g[1].length)
+}
+if (typeof module !== 'undefined') module.exports = {sortGroups}
+
+function createBankPanel({escapeText:esc,money,table,load,record}) {
+  let code, id, everyAccount, accounts, root, state, draft, version=0
   const dollars = n => BigInt(n)<0n ? '−'+money(-BigInt(n)) : money(BigInt(n))
   const decimal = n => dollars(n).replace(/[,$]/g,'').replace('−','-')
   const ref = key => root.querySelector('#'+key)
@@ -147,9 +154,9 @@ function createBankPanel({escapeText:esc,money,table,record}) {
       ${earlier.length?`<details ${s.opening!==d.base?'open':''}><summary>Opening items · ${earlier.length} earlier postings</summary>
       <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
       ${d.base!==s.opening?'<p role="alert">Prior cleared postings must equal the opening balance. Check earlier entries in the journal.</p>':''}
-      <h3>Statement transactions</h3>
+      <div class="bankBar"><h3>Statement transactions</h3>${!s.finished && pending.length?`<button type="button" class="primary" data-do="sort">Sort ${pending.length} transaction${pending.length>1?'s':''}</button>`:''}</div>
       ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows):'<p>No bank activity.</p>'}
-      ${pending.length?'<p>Match only verified postings. Use New entry for missing transactions, then return to match them.</p>':''}
+      ${pending.length?'<p>Choose <b>Sort</b> to record transactions missing from Ledger, all at once. Match the ones that are. Use <b>Create entry</b> to split one between accounts.</p>':''}
       <h3>Outstanding ledger items · ${available.length}</h3>
       ${available.length?ledgerRows(available):'<p>No outstanding items.</p>'}
       <div class="metrics">${metric('Deposits in transit',d.deposits)}${metric('Outstanding payments',d.payments)}${metric('Adjusted bank balance',adjusted)}</div>
@@ -193,10 +200,67 @@ function createBankPanel({escapeText:esc,money,table,record}) {
     dialog.scrollTop=0
   }
 
+  // Records many bank transactions at once. Each goes to an account, or pays an invoice or bill.
+  async function sort() {
+    const current=root, rows=await api('waiting'), token=crypto.randomUUID()
+    if (current!==root || !current.isConnected) return
+    const dialog=document.querySelector('#billingDialog')
+    dialog.onclick=null
+    const choices=r=>{
+      const pays=r.documents.length?`<optgroup label="${BigInt(r.cents)>0n?'Unpaid invoices':'Unpaid bills'}">${r.documents.map(d=>
+        option('d'+d.id,`${d.number} · ${d.party} · ${dollars(d.balance)}`,d.id===r.document)).join('')}</optgroup>`:''
+      return option('','Skip for now',false)+pays+sortGroups(everyAccount,code,BigInt(r.cents)>0n).map(([kind,list])=>
+        `<optgroup label="${kind}">${list.map(a=>option(a.code,a.code+' · '+a.name,a.code===r.code)).join('')}</optgroup>`).join('')
+    }
+    dialog.innerHTML=`<div class="bar"><h2>Sort bank transactions</h2><button type="button" id="shut" aria-label="Close">×</button></div>
+      <form><p>Choose what each one was for. If a deposit pays an invoice, choose the invoice, so the income isn't counted twice. For money moved between your own accounts, choose the other account.</p>
+      <div>${rows.map(r=>`<div class="sortRow"><span>${esc(r.memo)}<small>${r.day}<span class="hint">${r.posted?' · An entry for this amount is already in the journal. Match it instead if it\'s the same one.':
+        r.code||r.document?' · Suggested':''}</span></small></span><b>${dollars(r.cents)}</b>
+        <select aria-label="What ${esc(r.memo)} was for">${choices(r)}</select></div>`).join('')}</div>
+      <p class="billTotal" aria-live="polite"></p><p role="alert"></p><footer><button class="primary"></button></footer></form>`
+    const form=dialog.querySelector('form'), save=form.querySelector('.primary'), selects=[...form.querySelectorAll('select')]
+    const touched=new Set()
+    const update=()=>{
+      const count=selects.filter(s=>s.value).length
+      form.querySelector('.billTotal').textContent=`${count} of ${rows.length} chosen. The rest stay unmatched.`
+      save.textContent=count===1?'Record 1 transaction':`Record ${count} transactions`
+      save.disabled=!count
+    }
+    form.onchange=event=>{
+      const n=selects.indexOf(event.target), {who,cents}=rows[n], value=event.target.value
+      touched.add(n)
+      form.querySelectorAll('.hint')[n].textContent=''
+      // The same choice fits others from the same place, unless the person has already chosen for them.
+      if (who && value && value[0]!=='d') rows.forEach((r,i)=>{
+        if (touched.has(i) || r.posted || r.who!==who || BigInt(r.cents)>0n!==BigInt(cents)>0n) return
+        selects[i].value=value
+        form.querySelectorAll('.hint')[i].textContent=' · Same as another you chose'
+      })
+      update()
+    }
+    dialog.querySelector('#shut').onclick=()=>dialog.close()
+    form.onsubmit=async event=>{
+      event.preventDefault()
+      const items=selects.flatMap((s,i)=>!s.value?[]:[{row:rows[i].id,...(s.value[0]==='d'?{document:Number(s.value.slice(1))}:{code:s.value})}])
+      dialog.inert=true
+      try {
+        await api('sort',{items,request_id:token})
+        dialog.close()
+        await load()
+      } catch(e) {
+        form.querySelector('[role=alert]').textContent=e instanceof TypeError?'Save unconfirmed. Refresh before retrying.':e.message
+      } finally {dialog.inert=false}
+    }
+    update()
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop=0
+  }
+
   async function handle(button) {
     const {do:task,key} = button.dataset
     if (task==='record') return record(code,state.detail.rows.find(r=>r.id===Number(key)))
     if (task==='several') return several(state.detail.rows.find(r=>r.id===Number(key)))
+    if (task==='sort') return sort()
     if (task==='new') return begin()
     if (task==='cancel') return refresh()
     const args={}
@@ -229,6 +293,7 @@ function createBankPanel({escapeText:esc,money,table,record}) {
   }
 
   return {show(view,all) {
+    everyAccount=all
     accounts=all.filter(a=>a.kind==='Asset')
     if (!code) code=accounts.find(a=>a.role==='Cash')?.code || accounts[0]?.code
     root=document.createElement('div')

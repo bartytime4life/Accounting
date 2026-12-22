@@ -4,6 +4,11 @@ import re
 from datetime import date, datetime, timedelta
 from io import StringIO
 
+if __package__:
+    from . import sorting
+else:
+    import sorting
+
 
 def initialize(db):
     db.executescript("""
@@ -172,7 +177,7 @@ def detail(db, s):
                 deposits=str(deposits), payments=str(payments), gap=str(gap), cleared=str(base+cleared))
 
 
-def request(db, data):
+def request(db, data, field=None, amount=None, post=None):
     if not isinstance(data, dict):
         raise ValueError("Invalid statement request.")
     code, action = data.get('code'), data.get('action')
@@ -216,6 +221,10 @@ def request(db, data):
             db.execute("UPDATE statements SET finished=CURRENT_TIMESTAMP WHERE id=?", (sid,))
         elif action == 'discard':
             db.execute("DELETE FROM statements WHERE id=?", (sid,))
+        elif action == 'waiting':
+            return sorting.waiting(db,code,state)
+        elif action == 'sort':
+            sorting.save(db,code,state,data,field,amount,post)
         elif action == 'match':
             keys = data.get('entries', [data.get('entry')])
             if not isinstance(keys,list) or not 1 <= len(keys) <= 200 or len({k for k in keys if type(k) is int}) != len(keys):
