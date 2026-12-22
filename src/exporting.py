@@ -1,0 +1,103 @@
+"""Everything in a set of books as spreadsheets in one ZIP file, for an accountant or to move elsewhere."""
+import csv
+import re
+from datetime import date
+from io import BytesIO, StringIO
+from zipfile import ZIP_DEFLATED, ZipFile
+
+if __package__:
+    from . import billing
+else:
+    import billing
+
+DOCUMENTS = f"""SELECT d.id "Entry", d.number "Number", d.party "{{party}}", j.day "Issued", d.due "Due", d.total-d.tax "$Before tax",
+    coalesce(d.tax_name,'') "Sales tax rate", d.tax "$Sales tax", d.total "$Total", {billing.PAID} "$Paid less refunds", {billing.CREDITED} "$Credited",
+    CASE WHEN v.id IS NULL THEN d.total-{billing.PAID}-{billing.CREDITED} ELSE 0 END "$Balance", coalesce(v.day,'') "Voided",
+    CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance"
+    FROM documents d JOIN journal j ON j.id=d.id LEFT JOIN journal v ON v.id=d.void_entry
+    LEFT JOIN opening_entries o ON o.entry=d.id WHERE d.kind='{{kind}}' ORDER BY j.day,d.id"""
+
+# File name, what it holds, and its rows. A heading that starts with $ is an amount in cents.
+SHEETS = (
+    ("journal", "Every entry, with one row for each account it touches", """SELECT j.id "Entry", j.day "Date", j.memo "Description",
+        l.code "Account code", a.name "Account", max(l.cents,0) "$Debit", max(-l.cents,0) "$Credit",
+        CASE WHEN o.entry IS NULL THEN '' ELSE 'Yes' END "Opening balance", j.created "Recorded (UTC)"
+        FROM journal j JOIN lines l ON l.entry=j.id JOIN accounts a ON a.code=l.code
+        LEFT JOIN opening_entries o ON o.entry=j.id ORDER BY j.day,j.id,l.rowid"""),
+    ("accounts", "The chart of accounts. Balances are debits less credits, for all dates", """SELECT a.code "Code", a.name "Account", a.kind "Type",
+        coalesce(f.role,'') "Cash flow classification", (SELECT coalesce(sum(cents),0) FROM lines WHERE code=a.code) "$Balance"
+        FROM accounts a LEFT JOIN flow_roles f ON f.code=a.code ORDER BY CAST(a.code AS INTEGER),a.code"""),
+    ("invoices", "Customer invoices and what is still owed", DOCUMENTS.format(party="Customer", kind="invoice")),
+    ("bills", "Vendor bills and what is still owed", DOCUMENTS.format(party="Vendor", kind="bill")),
+    ("items", "What each invoice and bill was for", """SELECT i.document "Invoice or bill entry", d.kind "Kind", d.number "Number",
+        i.description "Description", i.code "Account code", i.quantity "Quantity", i.price "$Unit price", i.quantity*i.price "$Amount",
+        CASE WHEN i.taxable THEN 'Yes' ELSE '' END "Taxable" FROM document_items i JOIN documents d ON d.id=i.document ORDER BY i.document,i.rowid"""),
+    ("payments", "Payments of invoices and bills. A payment that covers several has a row for each", """SELECT p.id "Entry", j.day "Date",
+        p.document "Invoice or bill entry", d.kind "Kind", d.number "Number", p.code "Cash account", p.cents "$Amount", coalesce(p.reference,'') "Reference"
+        FROM payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
+    ("credits", "Credits and refunds", """SELECT c.id "Entry", j.day "Date", c.document "Invoice or bill entry", d.kind "Kind", d.number "Number",
+        c.reason "Reason", c.cents "$Credit", c.tax "$Sales tax in credit", c.refund "$Refund", coalesce(c.refund_entry,'') "Refund entry",
+        coalesce(c.code,'') "Refund account" FROM credits c JOIN journal j ON j.id=c.id JOIN documents d ON d.id=c.document ORDER BY j.day,c.id"""),
+    ("credit-items", "Which items each credit was for. Item 1 is the first on the invoice or bill", """SELECT credit "Credit entry", item+1 "Item",
+        cents "$Amount" FROM credit_items ORDER BY credit,item"""),
+    ("contacts", "Customers and vendors", """SELECT name "Name", kind "Kind", email "Email", phone "Phone", address "Address",
+        coalesce(terms,'') "Payment terms (days)", CASE WHEN exempt THEN 'Yes' ELSE '' END "Tax exempt", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
+        FROM contacts ORDER BY kind,name,id"""),
+    ("tax-rates", "Sales tax rates", """SELECT name "Name", rate/10000.0 "Percent", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
+        FROM tax_rates ORDER BY id"""),
+    ("bank-statements", "Imported bank statements", """SELECT id "Statement", code "Account code", start "From", end "Through",
+        opening "$Opening balance", ending "$Ending balance", coalesce(finished,'') "Reconciled (UTC)" FROM statements ORDER BY code,start"""),
+    ("bank-transactions", "Bank transactions and the entry each one matched", """SELECT id "Bank transaction", statement "Statement", day "Date",
+        memo "Description", ref "Transaction ID", cents "$Amount", coalesce(entry,'') "Matched entry" FROM bank_rows ORDER BY day,id"""),
+    ("opening-items", "Entries that cleared the bank before the first statement", 'SELECT statement "Statement", entry "Entry" FROM opening_items ORDER BY 1,2'),
+    ("business", "Details printed on invoices", 'SELECT name "Name", address "Address", email "Email", phone "Phone", payment "How to pay" FROM letterhead'),
+    ("closed-books", "The date the books are closed through", 'SELECT through "Closed through" FROM closed_books'),
+)
+# The change history names people and is in the backups, which only owners can download.
+LEFT_OUT = {"audit"}
+SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
+         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books"}
+
+
+def cell(value):
+    """Text that a spreadsheet could run as a formula gets an apostrophe in front, as in the report downloads."""
+    return "'" + value if isinstance(value, str) and re.match(r"\s*[=+@-]", value) else value
+
+
+def dollars(cents):
+    return f"{'-' if cents < 0 else ''}{abs(cents) // 100}.{abs(cents) % 100:02}"
+
+
+def sheet(db, query):
+    output, rows = StringIO(newline=""), db.execute(query)
+    names = [column[0] for column in rows.description]
+    writer = csv.writer(output)
+    writer.writerow([name.lstrip("$") for name in names])
+    count = 0
+    for count, row in enumerate(rows, 1):
+        writer.writerow([dollars(v) if name[0] == "$" else cell(v) for name, v in zip(names, row)])
+    return "\ufeff" + output.getvalue(), count
+
+
+def books(db):
+    """The ZIP file's bytes."""
+    output, contents = BytesIO(), []
+    with db, ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        db.execute("BEGIN")  # Every file comes from the same moment.
+        for name, about, query in SHEETS:
+            text, count = sheet(db, query)
+            archive.writestr(name + ".csv", text)
+            contents.append(f"{name}.csv ({count:,}): {about}.")
+        # Anything a newer feature stores is still included, as it is kept.
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'")}
+        for table in sorted(tables - SHOWN - LEFT_OUT):
+            text, count = sheet(db, f'SELECT * FROM "{table}"')
+            archive.writestr(f"other/{table}.csv", text)
+            contents.append(f"other/{table}.csv ({count:,}): As Ledger stores it, with amounts in cents.")
+        total = db.execute("SELECT coalesce(sum(cents),0) FROM lines WHERE cents>0").fetchone()[0]
+        archive.writestr("README.txt", "\r\n".join([
+            f"Books exported from Ledger on {date.today().isoformat()}. Amounts are US dollars. Files open in any spreadsheet.",
+            f"Debits and credits in journal.csv each add up to {dollars(total)}.",
+            "Text that starts with =, +, - or @ has an apostrophe in front so a spreadsheet doesn't run it.",
+            "The change history isn't here. An owner can download it in a backup.", "", *contents, ""]))
+    return output.getvalue()

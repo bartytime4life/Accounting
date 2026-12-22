@@ -199,7 +199,7 @@ def snapshot(db):
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export")
 
 
 def body_limit(path):
@@ -212,6 +212,12 @@ def act(db, path, body):
     try:
         if path == "/bank":
             return bank.request(db, body), 200, kind
+        if path == "/export":
+            if __package__:
+                from . import exporting
+            else:
+                import exporting
+            return exporting.books(db), 200, "application/zip"
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
         if path in ("/pdf", "/invoice-pdf", "/statement-pdf"):
@@ -246,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, mime="application/json"):
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
         self.send_response(status)
-        self.send_header("Content-Type", mime if mime == "application/pdf" else mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime in ("application/pdf", "application/zip") else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
