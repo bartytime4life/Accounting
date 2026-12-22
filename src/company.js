@@ -22,12 +22,13 @@ if (location.hash === '#welcome') document.addEventListener('booksready',() => {
   const dialog = document.createElement('dialog')
   dialog.innerHTML = `<h2>Your books are ready</h2>
     <p>Is this business already running with records somewhere else?</p>
-    <div class="actions"><button class="primary" id="bring">Enter opening balances</button><button id="zero">Start from zero</button></div>
-    <p>You can enter opening balances later from Chart of accounts.</p>`
+    <div class="actions"><button class="primary" id="fetch">Import from other software</button><button id="bring">Enter opening balances</button><button id="zero">Start from zero</button></div>
+    <p>You can do any of these later from Chart of accounts.</p>`
   document.body.append(dialog)
   dialog.onclick = event => {
     if (!event.target.closest('button')) return
     dialog.close()
+    if (event.target.id === 'fetch') document.querySelector('#import').click()
     if (event.target.id === 'bring') document.querySelector('#opening').click()
   }
   dialog.onclose = () => dialog.remove()

@@ -169,6 +169,7 @@ async function home() {
 const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
+  '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
   '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
   '/upgrade':'Updated these books for a new version of Ledger',

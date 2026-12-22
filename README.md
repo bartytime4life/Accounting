@@ -49,7 +49,16 @@ Use **Chart of accounts → Opening balances** when a business already has recor
 3. List each unpaid invoice and bill instead of a receivables or payables balance. Later payments can then be recorded against them.
 4. If debits and credits differ, correct them or choose an equity account for the difference.
 
-Account 3900 holds the other side of the unpaid items and returns to zero. **Opening balances** also offers an undo until a payment or bank reconciliation uses them. Balances are typed in. Importing a file from another system is not included yet.
+Account 3900 holds the other side of the unpaid items and returns to zero. **Opening balances** also offers an undo until a payment or bank reconciliation uses them.
+
+## Import from other accounting software
+
+**Chart of accounts → Import** brings in accounts, balances, customers, vendors, and unpaid invoices and bills. It fills in the opening balances screen for you to check and post. It doesn't bring in past transactions, and it never changes the other software.
+
+- **From files** works with any software that exports CSV. Add a trial balance, and optionally unpaid invoices, unpaid bills, customers and vendors, all for the same day.
+- **By connecting** (online edition) reads the other system once, as of today, then disconnects. Ledger keeps the access key in memory for up to ten minutes and never saves it. Odoo Online needs only an API key. QuickBooks Online, Xero, FreshBooks, Wave, Zoho Books, Sage Accounting, NetSuite and Business Central first need a free or paid developer registration. See [connections](docs/connections.md). QuickBooks Desktop uses files.
+
+Importing again later adds new accounts and contacts. Balances come in once. US dollars only.
 
 ## Invoices and bills
 
@@ -106,6 +115,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 | `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups` inside `LEDGER_DATA` |
 | `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
 | `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
+| `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](docs/connections.md) | none |
 | `LEDGER_PROXY` | Address of the HTTPS proxy, whose `X-Forwarded-For` is trusted for sign-in limits | none |
 
 To run it on your own server with HTTPS, follow [the server guide](docs/server.md).

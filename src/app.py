@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, contacts, opening, tax
+    from . import bank, billing, contacts, importing, opening, tax
 else:
-    import bank, billing, contacts, opening, tax
+    import bank, billing, contacts, importing, opening, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -89,6 +89,9 @@ def amount(raw):
 
 def save(db, route, obj):
     with db:
+        if route == "/import":
+            db.execute("BEGIN IMMEDIATE")
+            return importing.apply(db, obj, field)
         if route in ("/contacts", "/tax-rates"):
             db.execute("BEGIN IMMEDIATE")
             return (contacts if route == "/contacts" else tax).save(db, obj, field)
@@ -181,11 +184,11 @@ def snapshot(db):
 
 
 ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
-           "/contacts", "/tax-rates", "/void")
+           "/contacts", "/tax-rates", "/void", "/import", "/import/files")
 
 
 def body_limit(path):
-    return 4194304 if path in ("/pdf", "/bank") else 262144 if path == "/opening" else 65536
+    return 4194304 if path in ("/pdf", "/bank", "/import", "/import/files") else 1048576 if path == "/opening" else 65536
 
 
 def act(db, path, body):
@@ -194,6 +197,8 @@ def act(db, path, body):
     try:
         if path == "/bank":
             return bank.request(db, body), 200, kind
+        if path == "/import/files":
+            return importing.prepare(db, importing.from_files(body, field)), 200, kind
         if path == "/pdf":
             try:
                 if __package__:
@@ -234,7 +239,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/contacts.js": ("contacts.js", "text/javascript"),
+        files = {"/importing.js": ("importing.js", "text/javascript"),
+                 "/contacts.js": ("contacts.js", "text/javascript"),
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),

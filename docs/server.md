@@ -55,6 +55,8 @@ docker compose exec ledger python src/online.py turn-off-two-step person@example
 
 Turn on two-step sign-in for yourself under **All companies**, and ask each owner to require it under **Settings** before entering real records.
 
+To let businesses connect their old accounting software, follow [connections](connections.md). Importing from files works without it.
+
 ## Set up off-site backups
 
 Ledger backs up changed books daily, but those copies are on the same server. Do this before anyone enters real records.

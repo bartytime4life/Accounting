@@ -1,4 +1,4 @@
-function createOpeningPanel({escapeText:esc,money,load,getBooks}) {
+function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
   const dialog = document.querySelector('#openingDialog')
   const find = selector => dialog.querySelector(selector)
   const valid = raw => /^\d{1,10}(\.\d{1,2})?$/.test(raw)
@@ -41,13 +41,15 @@ function createOpeningPanel({escapeText:esc,money,load,getBooks}) {
     }
   }
 
-  function enter() {
+  // filled: {source, date, lines: {code: cents}, documents} from an import, still to be checked.
+  function enter(filled) {
     const books = getBooks(), token = crypto.randomUUID(), now = new Date()
     const lastYearEnd = now.getFullYear()-1+'-12-31'
     const accounts = books.accounts.filter(a => !['1100','2000','3900'].includes(a.code))
     const equity = accounts.filter(a => a.kind === 'Equity')
-    frame('Opening balances',`<p>Copy the balances from your old system's trial balance. Leave blank anything that is zero.</p>
-      <label>Balances as of the end of<input type="date" name="date" required value="${lastYearEnd}"></label>
+    frame('Opening balances',`<p>${filled ? `Filled in from ${esc(filled.source)}. Compare it with that system's own trial balance before posting.`
+        : "Copy the balances from your old system's trial balance. Leave blank anything that is zero."}</p>
+      <label>Balances as of the end of<input type="date" name="date" required value="${filled?.date || lastYearEnd}"></label>
       <p>Use the day before your first entry in Ledger. The end of a month or year is easiest.</p>
       <div class="openRow openHead"><b>Account</b><b>Debit</b><b>Credit</b></div>
       ${Object.entries(groups).map(([kind,label]) => `<h3>${label}</h3>${accounts.filter(a => a.kind === kind).map(a =>
@@ -93,8 +95,8 @@ function createOpeningPanel({escapeText:esc,money,load,getBooks}) {
       find('#openOffset').hidden = !gap
       if (!gap) find('[name=offset]').value = ''
     }
-    dialog.querySelectorAll('[data-new]').forEach(button => button.onclick = () => {
-      const kind = button.dataset.new, row = document.createElement('div')
+    function addDocument(kind,given) {
+      const row = document.createElement('div')
       const box = (label,field,type='text',more='') => `<label>${label}<input data-field="${field}" type="${type}" required ${more}></label>`
       row.className = 'openDoc'
       row.dataset.kind = kind
@@ -104,8 +106,17 @@ function createOpeningPanel({escapeText:esc,money,load,getBooks}) {
         <button type="button" aria-label="Remove ${kind}">×</button>`
       row.lastElementChild.onclick = () => { row.remove(); update() }
       find('#openDocs').append(row)
-      row.querySelector('input').focus()
-    })
+      if (given) row.querySelectorAll('input').forEach(i => { i.value = given[i.dataset.field] })
+      else row.querySelector('input').focus()
+    }
+    dialog.querySelectorAll('[data-new]').forEach(button => button.onclick = () => addDocument(button.dataset.new))
+    if (filled) {
+      for (const [code,n] of Object.entries(filled.lines)) {
+        const row = find(`[data-code="${code}"]`)
+        if (n) row.querySelectorAll('input')[n > 0n ? 0 : 1].value = decimal(n < 0n ? -n : n)
+      }
+      filled.documents.forEach(d => addDocument(d.kind,d))
+    }
     find('form').oninput = update
     find('form').onsubmit = event => {
       event.preventDefault()
@@ -115,10 +126,10 @@ function createOpeningPanel({escapeText:esc,money,load,getBooks}) {
     update()
   }
 
-  return () => {
+  return filled => {
     const {opening} = getBooks() || {}
     if (!getBooks()) return
     if (opening) entered(opening)
-    else enter()
+    else enter(filled)
   }
 }
