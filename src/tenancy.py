@@ -16,10 +16,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import app, starters
+    from . import app, starters, twostep
 else:
     import app
     import starters
+    import twostep
 
 ROLES = ("owner", "bookkeeper", "accountant")
 SESSION_SECONDS = 14 * 86400
@@ -136,9 +137,14 @@ class Store:
                 CREATE TABLE IF NOT EXISTS attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key,at);
             """)
-            if "kind" not in {r["name"] for r in db.execute("PRAGMA table_info(companies)")}:
-                with db:
-                    db.execute("ALTER TABLE companies ADD COLUMN kind TEXT")
+            db.execute("""CREATE TABLE IF NOT EXISTS recovery_codes(
+                user INTEGER NOT NULL REFERENCES users(id), code TEXT NOT NULL, PRIMARY KEY(user,code))""")
+            for table, column in (("companies", "kind TEXT"), ("companies", "two_step INTEGER NOT NULL DEFAULT 0"),
+                                  ("users", "secret TEXT"), ("users", "pending TEXT"),
+                                  ("users", "used_step INTEGER NOT NULL DEFAULT 0")):
+                if column.split()[0] not in {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}:
+                    with db:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
 
     def directory(self):
         return app.connect(self.root / "directory.sqlite3")
@@ -161,7 +167,7 @@ class Store:
             blocked = any(db.execute("SELECT count(*) FROM attempts WHERE key=? AND at>?",
                                      (key, now - seconds)).fetchone()[0] >= most for key, most, seconds in rules)
             if not blocked:
-                db.executemany("INSERT INTO attempts VALUES(?,?)", [(key, now) for key, _, _ in rules])
+                db.executemany("INSERT INTO attempts VALUES(?,?)", [(key, now) for key in {rule[0] for rule in rules}])
         if blocked:
             raise Throttled("Too many attempts. Wait 15 minutes and try again.")
 
@@ -176,7 +182,8 @@ class Store:
             return db.execute("INSERT INTO users(email,name,password) VALUES(?,?,?)",
                               (email, name, password)).lastrowid
 
-    def login(self, email, password, address=None):
+    def login(self, email, password, address=None, code=None):
+        """Return the user, or None when the password is right but a two-step code is still needed."""
         email = clean_email(email)
         if not isinstance(password, str) or len(password) > 200:
             raise ValueError("Email or password is incorrect.")
@@ -185,13 +192,90 @@ class Store:
             rules.append((f"login-from:{address}", 100, 900))
         self.limit(*rules)
         with closing(self.directory()) as db:
-            user = db.execute("SELECT id,password FROM users WHERE email=?", (email,)).fetchone()
+            user = db.execute("SELECT id,password,secret FROM users WHERE email=?", (email,)).fetchone()
         # Hash either way so response time does not reveal which emails have accounts.
         if not check_password(password, user["password"] if user else self.dummy) or not user:
             raise ValueError("Email or password is incorrect.")
+        if user["secret"]:
+            if not code:
+                return None
+            self.use_code(user["id"], code)
         with self.change() as db:
             db.execute("DELETE FROM attempts WHERE key=?", (rules[0][0],))
         return user["id"]
+
+    def confirm_password(self, user, password):
+        self.limit((f"password:{user}", 10, 900))
+        with closing(self.directory()) as db:
+            stored = db.execute("SELECT password FROM users WHERE id=?", (user,)).fetchone()[0]
+        if not isinstance(password, str) or len(password) > 200 or not check_password(password, stored):
+            raise ValueError("Current password is incorrect.")
+
+    # Two-step sign-in
+
+    def use_code(self, user, code):
+        """Accept an authenticator or recovery code once, or raise."""
+        key = f"code:{user}"
+        self.limit((key, 10, 900), (key, 30, 86400))
+        code = twostep.clean(code)
+        with self.change() as db:
+            row = db.execute("SELECT secret,used_step FROM users WHERE id=?", (user,)).fetchone()
+            step = row["secret"] and twostep.matching_step(row["secret"], code, time.time(), row["used_step"])
+            if step:
+                db.execute("UPDATE users SET used_step=? WHERE id=?", (step, user))
+            elif not db.execute("DELETE FROM recovery_codes WHERE user=? AND code=?", (user, digest(code))).rowcount:
+                raise ValueError("That code is incorrect or was already used.")
+            db.execute("DELETE FROM attempts WHERE key=?", (key,))
+
+    def start_two_step(self, user, password):
+        self.confirm_password(user, password)
+        secret = twostep.new_secret()
+        with self.change() as db:
+            if db.execute("UPDATE users SET pending=? WHERE id=? AND secret IS NULL", (secret, user)).rowcount != 1:
+                raise ValueError("Two-step sign-in is already on.")
+        return secret
+
+    def finish_two_step(self, user, code):
+        """Turn it on once a code proves the app is set up. Returns recovery codes, shown only now."""
+        self.limit((f"setup:{user}", 20, 900))
+        codes = twostep.recovery_codes()
+        with self.change() as db:
+            pending = db.execute("SELECT pending FROM users WHERE id=?", (user,)).fetchone()["pending"]
+            step = pending and twostep.matching_step(pending, twostep.clean(code), time.time(), 0)
+            if not step:
+                raise ValueError("That code is incorrect. Check that your phone's time is set automatically.")
+            db.execute("UPDATE users SET secret=pending, pending=NULL, used_step=? WHERE id=?", (step, user))
+            db.execute("DELETE FROM recovery_codes WHERE user=?", (user,))
+            db.executemany("INSERT INTO recovery_codes VALUES(?,?)", [(user, digest(twostep.clean(c))) for c in codes])
+            db.execute("DELETE FROM sessions WHERE user=?", (user,))
+        return codes
+
+    def stop_two_step(self, user, password, code):
+        self.confirm_password(user, password)
+        self.use_code(user, code)
+        with self.change() as db:
+            self.clear_two_step(db, user)
+
+    def clear_two_step(self, db, user):
+        db.execute("UPDATE users SET secret=NULL, pending=NULL, used_step=0 WHERE id=?", (user,))
+        db.execute("DELETE FROM recovery_codes WHERE user=?", (user,))
+
+    def turn_off_two_step(self, email):
+        """For the server operator, after checking who is asking."""
+        with self.change() as db:
+            user = db.execute("SELECT id FROM users WHERE email=?", (clean_email(email),)).fetchone()
+            if not user:
+                raise ValueError("No account uses that email.")
+            self.clear_two_step(db, user["id"])
+            db.execute("DELETE FROM sessions WHERE user=?", (user["id"],))
+
+    def require_two_step(self, company, user, required):
+        if required and not user["two_step"]:
+            raise ValueError("Turn on two-step sign-in for yourself first.")
+        with self.change() as db:
+            self.require_owner(db, company, user)
+            db.execute("UPDATE companies SET two_step=? WHERE id=?", (required, company))
+        self.note(company, user, "/team/two-step", new="Required" if required else "Optional")
 
     def start_session(self, user):
         token, now = secrets.token_urlsafe(32), int(time.time())
@@ -202,7 +286,7 @@ class Store:
 
     def session_user(self, token):
         with closing(self.directory()) as db:
-            return db.execute("""SELECT u.id,u.email,u.name FROM sessions s JOIN users u ON u.id=s.user
+            return db.execute("""SELECT u.id,u.email,u.name,u.secret IS NOT NULL two_step FROM sessions s JOIN users u ON u.id=s.user
                                  WHERE s.token=? AND s.expires>?""", (digest(token or ""), int(time.time()))).fetchone()
 
     def end_session(self, token):
@@ -215,11 +299,7 @@ class Store:
         db.execute("DELETE FROM resets WHERE user=?", (user,))
 
     def change_password(self, user, current, new):
-        self.limit((f"password:{user}", 10, 900))
-        with closing(self.directory()) as db:
-            stored = db.execute("SELECT password FROM users WHERE id=?", (user,)).fetchone()[0]
-        if not isinstance(current, str) or len(current) > 200 or not check_password(current, stored):
-            raise ValueError("Current password is incorrect.")
+        self.confirm_password(user, current)
         hashed = hash_password(clean_password(new))
         with self.change() as db:
             self.set_password(db, user, hashed)
@@ -256,7 +336,7 @@ class Store:
 
     def membership(self, user, company):
         with closing(self.directory()) as db:
-            row = db.execute("""SELECT c.id,c.name,c.kind,m.role FROM members m JOIN companies c ON c.id=m.company
+            row = db.execute("""SELECT c.id,c.name,c.kind,c.two_step,m.role FROM members m JOIN companies c ON c.id=m.company
                                 WHERE m.user=? AND m.company=?""", (user, company)).fetchone()
         if not row:
             raise Denied()
@@ -322,7 +402,7 @@ class Store:
     def team(self, company):
         with closing(self.directory()) as db:
             return dict(
-                members=[dict(r) for r in db.execute("""SELECT u.id,u.name,u.email,m.role FROM members m
+                members=[dict(r) for r in db.execute("""SELECT u.id,u.name,u.email,m.role,u.secret IS NOT NULL two_step FROM members m
                     JOIN users u ON u.id=m.user WHERE m.company=? ORDER BY u.name COLLATE NOCASE""", (company,))],
                 invites=[dict(r) for r in db.execute("""SELECT id,label,role,expires FROM invites
                     WHERE company=? AND expires>? ORDER BY id""", (company, int(time.time())))])
