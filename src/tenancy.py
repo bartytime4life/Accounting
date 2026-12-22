@@ -365,17 +365,17 @@ class Store:
         """Open a company's books. Callers check membership first."""
         path = self.books_dir / f"{company}.sqlite3"
         with self.lock(company):
-            db = self.open_file(path, user, action)
             if company not in self.ready:
-                try:
-                    app.initialize(db, *starter)
-                    install_audit(db)
-                except BaseException:
-                    db.close()
-                    raise
-                os.chmod(path, 0o600)
+                self.prepare(path, starter)
                 self.ready.add(company)
-            return db
+            return self.open_file(path, user, action)
+
+    def prepare(self, path, starter=()):
+        """Create or upgrade a set of books. The history credits upgrades to Ledger, not to a person."""
+        with closing(self.open_file(path, dict(id=0, name="Ledger", email="automatic upgrade"), "/upgrade")) as db:
+            app.initialize(db, *starter)
+            install_audit(db)
+        os.chmod(path, 0o600)
 
     def note(self, company, user, action, old=None, new=None):
         # Hold the lock until the event is saved. A restore replaces the file, so an event
@@ -467,14 +467,14 @@ class Store:
             safety = self.back_up(company, "safety", protect=name)
             try:
                 self.copy_verified(source, staged, verify)
-                with closing(self.open_file(staged, user, "/backups/restore")) as db:
-                    app.initialize(db)
-                    install_audit(db)
+                # Bring the history forward before upgrading, because an upgrade adds to it.
+                with closing(sqlite3.connect(staged)) as db:
                     db.execute("ATTACH ? AS live", (str(live),))
                     with db:
                         db.execute("""INSERT INTO audit SELECT * FROM live.audit
                                       WHERE id>(SELECT coalesce(max(id),0) FROM main.audit)""")
-                    db.execute("DETACH live")
+                self.prepare(staged)
+                with closing(self.open_file(staged, user, "/backups/restore")) as db:
                     self.write_note(db, old=safety, new=name)
                     verify(db)
                 with closing(sqlite3.connect(staged)) as new, closing(sqlite3.connect(live)) as current:

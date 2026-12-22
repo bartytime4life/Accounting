@@ -6,8 +6,10 @@ Those entries offset account 3900, and the main entry brings 3900 back to zero.
 from datetime import date
 
 if __package__:
+    from . import contacts
     from .billing import iso
 else:
+    import contacts
     from billing import iso
 
 CLEARING = "3900"
@@ -91,8 +93,9 @@ def save(db, obj, field, amount, post):
         signed = value if kind == "invoice" else -value
         key = post(db, day, f"Opening balance · {kind.title()} {number} · {party}", f"{token}-{i}",
                    {"1100" if kind == "invoice" else "2000": signed, CLEARING: -signed})
-        db.execute("INSERT INTO documents VALUES(?,?,?,?,?,?)", (key, kind, number, party, due, value))
-        db.execute("INSERT INTO document_items VALUES(?,?,?,1,?)",
+        db.execute("INSERT INTO documents(id,kind,number,party,due,total,contact) VALUES(?,?,?,?,?,?,?)",
+                   (key, kind, number, party, due, value, contacts.find(db, kind, party)))
+        db.execute("INSERT INTO document_items(document,description,code,quantity,price) VALUES(?,?,?,1,?)",
                    (key, f"Unpaid balance brought forward. Originally issued {issued}.", CLEARING, value))
         entries.append(key)
     db.executemany("INSERT INTO opening_entries VALUES(?)", ((e,) for e in entries))

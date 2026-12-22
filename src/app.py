@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, opening
+    from . import bank, billing, contacts, opening, tax
 else:
-    import bank, billing, opening
+    import bank, billing, contacts, opening, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -63,6 +63,9 @@ def initialize(db, accounts=STARTER, roles=None):
     billing.initialize(db)
     opening.initialize(db)
     with db:
+        db.execute("BEGIN IMMEDIATE")
+        contacts.initialize(db)
+        tax.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", accounts)
             db.executemany("INSERT INTO flow_roles VALUES(?,?)", (roles or {}).items())
@@ -86,7 +89,10 @@ def amount(raw):
 
 def save(db, route, obj):
     with db:
-        if route in ("/documents", "/payments"):
+        if route in ("/contacts", "/tax-rates"):
+            db.execute("BEGIN IMMEDIATE")
+            return (contacts if route == "/contacts" else tax).save(db, obj, field)
+        if route in ("/documents", "/payments", "/void"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post)
         if route == "/opening":
@@ -170,10 +176,12 @@ def snapshot(db):
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
-                    documents=billing.documents(db), opening=opening.status(db))
+                    documents=billing.documents(db), opening=opening.status(db),
+                    contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
-ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening")
+ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
+           "/contacts", "/tax-rates", "/void")
 
 
 def body_limit(path):
@@ -226,7 +234,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/opening.js": ("opening.js", "text/javascript"),
+        files = {"/contacts.js": ("contacts.js", "text/javascript"),
+                 "/tax.js": ("tax.js", "text/javascript"),
+                 "/opening.js": ("opening.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}

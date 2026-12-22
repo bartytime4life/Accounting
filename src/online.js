@@ -127,6 +127,8 @@ const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
   '/opening':'Entered opening balances','/opening/undo':'Undid opening balances',
+  '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
+  '/upgrade':'Updated these books for a new version of Ledger',
   '/bank/import':'Imported a bank statement','/bank/match':'Matched a bank transaction','/bank/undo':'Undid a bank match',
   '/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
@@ -141,8 +143,9 @@ function change(group) {
   const account = group.action === '/accounts' && parsed[0]?.data
   const label = text => text.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d).*-(daily|manual|safety)\.sqlite3$/,
     (_,y,m,d,h,min,sec) => 'copy from '+when(`${y}-${m}-${d} ${h}:${min}:${sec}`))
+  const contact = group.action === '/contacts' && parsed[0]?.data
   const text = journal ? `#${journal.id} · ${journal.memo}` : event ? (group.action === '/backups/restore' ? [event.new] : [event.old,event.new]).filter(Boolean).map(label).join(' → ') :
-    account ? account.code+' · '+account.name : ''
+    account ? account.code+' · '+account.name : contact ? contact.name : ''
   const detail = group.rows.map(r => r.item === 'company' ? '' : r.item+' '+r.change.toLowerCase()+
     (r.old ? '\n  before '+r.old : '')+(r.new ? '\n  after  '+r.new : '')).filter(Boolean).join('\n')
   const line = `<b>${esc(actions[group.action] || group.action)}</b> ${esc(text)}<br><span class="note">${esc(group.actor)} · ${when(group.at)}</span>`

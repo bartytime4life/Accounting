@@ -12,14 +12,16 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const title=invoice?'Invoice':'Bill', control=invoice?'1100':'2000'
     const today=dateString(new Date())
     const cash=books.accounts.filter(a=>a.kind==='Asset' && a.role==='Cash' && a.code!=='1100')
+    const contacts=books.contacts.filter(c=>c.kind===party.toLowerCase())
+    const rates=books.tax_rates.filter(r=>r.active)
     const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
       a.kind==='Expense'||(a.kind==='Asset' && a.role!=='Cash' && a.code!=='1100'))
     const accountName=code=>esc(books.accounts.find(a=>a.code===code).name)
     const docs=books.documents.filter(d=>d.kind===kind).map(d=>{
       const paid=d.payments.reduce((n,p)=>n+BigInt(p.cents),0n)
-      const balance=BigInt(d.total)-paid
+      const balance=d.void_entry?0n:BigInt(d.total)-paid
       const late=balance>0n && d.due<today
-      const status=!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
+      const status=d.void_entry?'Void':!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
       return {...d,paid,balance,status,late}
     })
     const sum=items=>items.reduce((n,d)=>n+d.balance,0n)
@@ -37,7 +39,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
       <div class="billFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
-      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid'].map(s=>option(s,s)).join('')}</select>
+      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Void'].map(s=>option(s,s)).join('')}</select>
       <span>All dates · USD</span></div><div id="docList"></div>`
     function list() {
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
@@ -82,22 +84,27 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     function newDoc() {
-      const parties=[...new Set(docs.map(d=>d.party))]
+      const parties=contacts.filter(c=>c.active).map(c=>c.name)
       panel('New '+kind,`<div class="docFields">
         <label>${party}<input name="party" maxlength="100" required list="parties"></label>
         <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
         <label>${title} number<input name="number" maxlength="40" required></label>
         <label>Issue date<input type="date" name="date" value="${today}" required></label>
         <label>Due date<input type="date" name="due" required></label></div>
+        ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
+          option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.</small>`,
-      'Post '+kind,fields=>['documents',{kind,...fields,items:[...el('items').children].map(row=>({
+      'Post '+kind,fields=>['documents',{kind,...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
-        quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim()
+        quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
+        taxable:!!el('taxRate')?.value && row.querySelector('.taxable').checked
       }))}])
       function update() {
-        let total=0n
+        let total=0n, base=0n
+        const rate=rates.find(r=>r.id===Number(el('taxRate')?.value))
+        for (const row of el('items').children) row.querySelector('.taxBox').hidden=!rate
         for (const row of el('items').children) {
           const q=row.querySelector('.qty').value,raw=row.querySelector('.price').value.trim()
           if (!/^[1-9][0-9]{0,5}$/.test(q) || !/^\d{1,10}(\.\d{1,2})?$/.test(raw)) {
@@ -105,9 +112,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
             return
           }
           const [a,b='']=raw.split('.')
-          total+=BigInt(q)*BigInt(a+b.padEnd(2,'0'))
+          const value=BigInt(q)*BigInt(a+b.padEnd(2,'0'))
+          total+=value
+          if (row.querySelector('.taxable').checked) base+=value
         }
-        el('billTotal').textContent='Total '+money(total)
+        const tax=rate?taxAmount(base,rate.rate):0n
+        el('billTotal').textContent=rate?`Subtotal ${money(total)} · Tax ${money(tax)} · Total ${money(total+tax)}`:'Total '+money(total)
       }
       function add() {
         const row=document.createElement('div')
@@ -116,8 +126,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
           <label>Account<select required><option value="">Select account</option>${accountOptions(categories)}</select></label>
           <label>Quantity<input class="qty" required value="1" inputmode="numeric" maxlength="6"></label>
           <label>Unit price<input class="price" required placeholder="0.00" inputmode="decimal" maxlength="13"></label>
-          <button type="button" aria-label="Remove item">×</button>`
-        row.lastElementChild.onclick=()=>{
+          <button type="button" aria-label="Remove item">×</button>
+          <label class="taxBox" hidden><input class="taxable" type="checkbox" checked>Taxable</label>`
+        row.querySelector('button').onclick=()=>{
           if (el('items').childElementCount>1) row.remove()
           update()
         }
@@ -125,21 +136,49 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         update()
       }
       el('items').oninput=update
+      if (invoice) el('taxRate').onchange=update
+      // A saved contact fills in its payment terms and tax status until the person changes them.
+      const fields=el('billForm').elements
+      let dueSet=false
+      fields.due.oninput=()=>{dueSet=true}
+      function applyContact() {
+        const c=contacts.find(c=>c.name.toLowerCase()===fields.party.value.trim().toLowerCase())
+        if (c && c.terms!==null && !dueSet && fields.date.value) {
+          const due=new Date(fields.date.value+'T00:00:00Z')
+          due.setUTCDate(due.getUTCDate()+c.terms)
+          fields.due.value=due.toISOString().slice(0,10)
+        }
+        if (invoice) {
+          el('taxRate').disabled=!!c?.exempt
+          if (c?.exempt) el('taxRate').value=''
+          el('taxHint').textContent=c?.exempt?c.name+' is exempt from sales tax.':rates.length?'':'Add a rate on the Sales tax page to charge tax.'
+        }
+        update()
+      }
+      fields.party.onchange=fields.date.onchange=applyContact
       el('addItem').onclick=add
       add()
     }
 
     function details(d) {
-      const rows=d.items.map(i=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}</small></td>
+      const rows=d.items.map(i=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}</small></td>
         <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small></td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
+        ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
         <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}</p>
         ${table(['Description','Qty','Unit price','Amount'],rows)}
-        <p class="billTotal">Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
+        <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
-        ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}`)
+        ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
+        ${!d.void_entry && !d.payments.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
+    }
+
+    function voidDoc(d) {
+      panel('Void '+kind+' '+d.number,`<p>Use this for a mistake or a cancelled ${kind}. Ledger adds an entry that reverses it, and both stay in the journal. The number can't be used again${invoice?'':' for this vendor'}.</p>
+        <label>Void date<input type="date" name="date" required min="${d.day}" max="${today}" value="${today}"></label>`,
+      'Void '+kind,fields=>['void',{document:d.id,...fields}])
     }
 
     function payment(d) {
@@ -172,12 +211,13 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry}=b.dataset
+      const {detail,pay,entry,void:cancel}=b.dataset
       if (entry && dialog.contains(b)) {
         dialog.close()
         showEntry(entry)
       }
       if (detail) details(docs.find(d=>d.id===Number(detail)))
+      if (cancel) voidDoc(docs.find(d=>d.id===Number(cancel)))
       if (pay) payment(docs.find(d=>d.id===Number(pay)))
     }
   }

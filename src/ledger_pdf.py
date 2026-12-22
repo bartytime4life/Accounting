@@ -41,7 +41,7 @@ def number(value):
 
 
 def render_pdf(data):
-    if not isinstance(data, dict) or data.get('title') not in (
+    if not isinstance(data, dict) or data.get('title') not in ('Sales tax report', 
             'Trial balance', 'Income statement', 'Balance sheet', 'Cash flow statement'):
         raise ValueError('Invalid report.')
     trial = data['title'] == 'Trial balance'

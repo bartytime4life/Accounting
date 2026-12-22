@@ -16,6 +16,11 @@ URL = "http://127.0.0.1:8766"
 PASSWORD = "correct horse battery"
 
 
+def db_row(db):
+    db.row_factory = sqlite3.Row
+    return db
+
+
 class Browser:
     def __init__(self, site):
         self.site, self.cookie = site, ""
@@ -166,7 +171,8 @@ class Companies(OnlineTest):
         report = dict(title="Balance sheet", period="All dates", note="", headers=["Code", "Description", "Amount"],
                       rows=[dict(style="item", values=["1000", "Cash", "1.00"])])
         self.assertTrue(viewer.post(self.base + "/pdf", **report)[1].startswith(b"%PDF"))
-        for path in ("/entries", "/accounts", "/flows", "/documents", "/payments", "/bank", "/opening"):
+        for path in ("/entries", "/accounts", "/flows", "/documents", "/payments", "/bank", "/opening",
+                     "/contacts", "/tax-rates", "/void"):
             self.assertEqual(viewer.post(self.base + path, action="import")[0], 403, path)
         for browser in (clerk, viewer):
             for path in ("/team/invite", "/team/role", "/team/remove", "/team/cancel", "/backups/create", "/backups/restore"):
@@ -202,7 +208,7 @@ class Companies(OnlineTest):
         self.assertIn('data-company="Acme &quot;&amp;&quot; &lt;Co>" data-role="owner"', page)
         self.assertIn(f'src="{self.base}/company.js"', page)
         self.assertIn("</span></div></header>", page)
-        for name in ("app", "bank", "billing", "opening", "company"):
+        for name in ("app", "bank", "billing", "opening", "contacts", "tax", "company"):
             self.assertEqual(self.owner.get(f"{self.base}/{name}.js")[0], 200)
             self.assertIn(f'src="{self.base}/{name}.js"', page)
 
@@ -300,6 +306,25 @@ class Backups(OnlineTest):
         self.assertGreaterEqual(self.owner.post(self.base + "/backups/restore", name=name)[0], 400)
         self.assertEqual(self.entries(), ["Sale one"])
         self.assertFalse(list(self.root.glob("restore-*")))
+
+    def test_backup_from_before_an_upgrade_keeps_all_history(self):
+        self.entry(self.owner, "one")
+        name = self.store.back_up(self.company)
+        path = self.root / "backups" / self.company / name
+        with closing(sqlite3.connect(path)) as db:  # Take the backup back to before contacts.
+            for (trigger,) in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'audit_*'").fetchall():
+                db.execute(f'DROP TRIGGER "{trigger}"')
+            db.execute("DROP INDEX vendor_no")
+            db.execute("ALTER TABLE documents DROP COLUMN contact")
+            db.execute("INSERT INTO documents(id,kind,number,party,due,total) VALUES(1,'invoice','1','Cafe','2026-02-01',5)")
+            db.commit()
+            tenancy.install_audit(db_row(db))
+        self.entry(self.owner, "two")
+        self.assertEqual(self.owner.post(self.base + "/backups/restore", name=name)[0], 200)
+        self.assertEqual(self.owner.get(self.base + "/books")[1]["contacts"][0]["name"], "Cafe")
+        history = self.history()
+        self.assertEqual([g["action"] for g in history], ["/backups/restore", "/upgrade", "/entries", "/entries", "/companies"])
+        self.assertEqual(history[1]["actor"], "Ledger <automatic upgrade>")
 
     def test_restoring_the_oldest_safety_copy_keeps_it(self):
         self.entry(self.owner, "one")

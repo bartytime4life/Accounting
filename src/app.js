@@ -162,6 +162,7 @@ function startLedger() {
   const ranges = ['Year to date','Month to date','Last month','Last year','All dates','Custom']
   const cutoffs = ['Today','Last month end','Last year end','All dates','Custom']
   const periods = [null, presetDates('All dates'), presetDates('Today'), presetDates('Today'), presetDates('Year to date'), presetDates('Year to date')]
+  periods[10] = presetDates('Year to date')
 
   function describe(period) {
     if (!period || (!period.start && !period.end)) return 'All dates'
@@ -256,6 +257,16 @@ function startLedger() {
   }})
   const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
     showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
+  const contactsPanel = createContactsPanel({escapeText,money,table,load})
+  const taxPanel = createTaxPanel({escapeText,money,load,pay(amount) {
+    $('#post').click()
+    form.elements.description.value = 'Sales tax payment'
+    const [owed,cash] = $('#lines').children
+    owed.children[0].value = '2200'
+    owed.children[1].value = cash.children[2].value = decimal(amount)
+    cash.children[0].focus()
+    update()
+  }})
   const openOpening = createOpeningPanel({escapeText,money,load,getBooks:()=>books})
   $('#opening').onclick = openOpening
   function render() {
@@ -271,7 +282,11 @@ function startLedger() {
     const period = periods[page]
     $('#dates').hidden = !period
     $('#post').hidden = page >= 7
-    if (page >= 7) {
+    if (page === 9) {
+      contactsPanel($('#view'), books)
+      return
+    }
+    if (page === 7 || page === 8) {
       report = buildReport(books)
       billingPanel($('#view'), books, page === 7 ? 'invoice' : 'bill')
       return
@@ -298,6 +313,13 @@ function startLedger() {
     report = buildReport(books, period?.start, period?.end)
     if (period) {
       $('#scope').textContent = describe(period) + ' · ' + report.entries.length + (report.entries.length === 1 ? ' entry' : ' entries')
+    }
+    if (page === 10) {
+      const rows = taxRows(taxReport(books,period.start,period.end))
+      download = exportData('Sales tax report',describe(period),rows,taxNote)
+      $('#exports').hidden = false
+      taxPanel($('#view'), books, period, statement(rows))
+      return
     }
     if (page >= 2) {
       const flow = page === 5 ? cashFlow(books,period.start,period.end) : null

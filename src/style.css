@@ -166,3 +166,22 @@ nav button{font-size:14px;padding:8px 2px}
 .openTotals{background:#e6f6ef;color:#126245;padding:14px;border-radius:6px;font-weight:600}
 textarea{width:100%}
 @media(max-width:720px){.openRow{grid-template-columns:minmax(0,1fr) 84px 84px}.openRow input{padding:8px 5px}}
+
+.contacts{padding:22px}
+.contacts [aria-pressed=true]{background:#e6f6ef;border-color:#087455;color:#126245}
+.contacts #contactSearch{margin:18px 0;width:min(360px,100%)}
+.contacts table{white-space:normal}
+.contacts td{overflow-wrap:anywhere}
+.contacts td:first-child,.contacts td:nth-child(2){width:auto;color:inherit}
+.contacts td:nth-child(4),.contacts th:nth-child(4){text-align:right}
+.tick{display:flex;align-items:center;gap:8px}
+#billingDialog .tick input,#billingDialog .taxBox input{width:auto;height:auto}
+.docItem .taxBox{display:flex;align-items:center;gap:8px;grid-column:1/-1;margin:-6px 0 14px}
+.docItem .taxBox[hidden]{display:none}
+.billing .Void{background:#eceff0;color:#526664}
+.taxOwed{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:4px 22px;background:#edf6f2}
+.taxRates{padding:22px}
+.taxRates .role{display:flex;justify-content:space-between;gap:12px}
+#addRate{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-top:18px}
+#addRate label{margin:0;flex:1 1 160px}
+.statement .group th{text-align:left}
