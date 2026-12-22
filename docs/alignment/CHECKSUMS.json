@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "files": {
+    "README.md": "b7f9e59c164d30b27b10dd799763a5e257d2acb2cd33baedc3703b06950eac54",
+    "conventions.json": "59181449d1e1a8adf24ec1fe4727bf8882c942d2fb83a4bf03106ea8774045de",
+    "glossary.md": "543fd9b856c24a143c2d39056716ca16587f1945675b7788136257457967e77c",
+    "ids.json": "4098f35ca626117b88e94ed364f1a925acb03c87552d9417fbce213daf8f4755",
+    "outbox.md": "2d51e7ee19ecc9354afbc3a6d8ed4223dfc705fa9ba1b5822f7cff834c95c6bf",
+    "ownership.json": "ba11ee5cd1104642be5e69aca5182c16d4f38a02338ef8968adf9d7f7c485326",
+    "reconciliation.json": "096170e5242e46067be3cd10b997809f4df46f46b07c97a9e88e66990b4f53b8",
+    "records.json": "ccd329327fd5ead98a440930523c96ef4987b176b9b78e40be3a070535ecf0be",
+    "roles.json": "006f582906442946a4d57942668b8ebb599af4f0158633f7c3d1ec059225f1bd",
+    "statuses.json": "a8b077e9055daa07269c61715692993e4ab7de068e26f3219f1486dfad8e636a"
+  },
+  "set": "186da2a356e4fbd89b23b6abbbff63eb86b74005dd68b5a7cb28f4a32648bf4e"
+}
