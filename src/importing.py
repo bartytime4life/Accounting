@@ -96,17 +96,22 @@ def prepare(db, snapshot):
         accounts.append(dict(name=name, code=code, kind=kind, role=role, cents=source["cents"], target=target))
 
     documents, seen = [], set()
-    for source in snapshot["documents"]:
-        kind, party = source["kind"], clean(source["party"], 100) or "Name not given"
-        if source["cents"] <= 0 or source["issued"] > day:
-            continue
-        number, group = clean(source["number"], 36) or "No number", None if kind == "invoice" else party.casefold()
-        label, n = number, 1
+
+    def unused(kind, party, number):
+        # Ledger needs invoice numbers to be unique overall, and bill numbers for each vendor.
+        group, label, n = None if kind == "invoice" else party.casefold(), number, 1
         while (kind, group, label.casefold()) in seen:
             n += 1
             label = f"{number[:33]} ({n})"
         seen.add((kind, group, label.casefold()))
-        documents.append(dict(kind=kind, number=label, party=party, issued=source["issued"],
+        return label
+
+    for source in snapshot["documents"]:
+        kind, party = source["kind"], clean(source["party"], 100) or "Name not given"
+        if source["cents"] <= 0 or source["issued"] > day:
+            continue
+        number = unused(kind, party, clean(source["number"], 36) or "No number")
+        documents.append(dict(kind=kind, number=number, party=party, issued=source["issued"],
                               due=max(source["due"] or source["issued"], source["issued"]), cents=source["cents"]))
     listed = {k: sum(d["cents"] for d in documents if d["kind"] == k) for k in ("invoice", "bill")}
     # Whatever the unpaid documents don't explain still has to be carried forward.
@@ -116,7 +121,8 @@ def prepare(db, snapshot):
             rest = totals[role] * sign - listed[kind]
             word = "receivable" if kind == "invoice" else "payable"
             if rest > 0:
-                documents.append(dict(kind=kind, number="OPENING", party=f"{who} not listed separately", issued=day, due=day, cents=rest))
+                party = f"{who} not listed separately"
+                documents.append(dict(kind=kind, number=unused(kind, party, "OPENING"), party=party, issued=day, due=day, cents=rest))
                 notes.append(f"{opening.dollars(rest)} of accounts {word} isn't on the unpaid {kind}s found, so it's added as one extra {kind}.")
             elif rest < 0:
                 name, group = credit
