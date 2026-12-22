@@ -14,10 +14,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 if __package__:
-    from . import app, tenancy
+    from . import app, tenancy, twostep
 else:
     import app
     import tenancy
+    import twostep
 
 ROOT = Path(__file__).resolve().parent
 STATUS = {200: "200 OK", 201: "201 Created", 303: "303 See Other", 400: "400 Bad Request", 401: "401 Unauthorized",
@@ -132,7 +133,7 @@ class Online:
         if path == "/" and method == "GET":
             return self.file("online.html")
         if path == "/me" and method == "GET":
-            return dict(name=user["name"], email=user["email"], companies=self.store.companies(user["id"])), 200, JSON
+            return dict(name=user["name"], email=user["email"], two_step=bool(user["two_step"]), companies=self.store.companies(user["id"])), 200, JSON
         if path == "/companies" and method == "POST":
             data = self.fields(env, "name", "kind", "sells", "partners")
             return self.store.create_company(user, **data), 201, JSON
@@ -153,9 +154,11 @@ class Online:
         # Without a trusted proxy setting, a local proxy makes everyone look like this computer.
         address = None if address in ("127.0.0.1", "::1") else address
         if path == "/login":
-            data = self.fields(env, "email", "password")
-            return True, 200, JSON, self.set_cookie(
-                store.start_session(store.login(data["email"], data["password"], address)))
+            data = self.fields(env, "email", "password", "code")
+            key = store.login(data["email"], data["password"], address, data["code"])
+            if key is None:
+                return dict(code=True), 200, JSON
+            return True, 200, JSON, self.set_cookie(store.start_session(key))
         if path == "/signup":
             data = self.fields(env, "email", "name", "password", "invite")
             if address:
@@ -175,6 +178,16 @@ class Online:
             return True, 200, JSON, self.set_cookie("")
         if path == "/accept":
             return store.accept(user, self.fields(env, "token")["token"]), 201, JSON
+        if path == "/two-step/start":
+            secret = store.start_two_step(user["id"], self.fields(env, "password")["password"])
+            return dict(secret=secret, squares=twostep.squares(twostep.setup_link(secret, user["email"]))), 200, JSON
+        if path == "/two-step/finish":
+            codes = store.finish_two_step(user["id"], self.fields(env, "code")["code"])
+            return codes, 200, JSON, self.set_cookie(store.start_session(user["id"]))
+        if path == "/two-step/stop":
+            data = self.fields(env, "password", "code")
+            store.stop_two_step(user["id"], data["password"], data["code"])
+            return True, 200, JSON
         if path == "/password":
             data = self.fields(env, "current", "password")
             store.change_password(user["id"], data["current"], data["password"])
@@ -185,6 +198,10 @@ class Online:
         store = self.store
         member = store.membership(user["id"], key)
         role = member["role"]
+        if member["two_step"] and not user["two_step"]:
+            if method == "GET" and path in (None, "/", "/settings"):
+                return b"", 303, "text/html", [("Location", "/#two-step")]
+            raise Stop(403, "This company requires two-step sign-in. Turn it on from All companies.")
         if method == "GET":
             if path is None:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
@@ -211,11 +228,12 @@ class Online:
             return self.action(env, key, path, user, role)
         if path == "/history":
             return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
-        if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/backups/create", "/backups/restore"):
+        if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",
+                        "/backups/create", "/backups/restore"):
             raise Stop(404, "Not found.")
         if role != "owner":
             raise Stop(403, "Only an owner can do that.")
-        data = self.fields(env, "id", "role", "label", "name")
+        data = self.fields(env, "id", "role", "label", "name", "required")
         if path in ("/team/cancel", "/team/role", "/team/remove") and (
                 type(data["id"]) is not int or not 0 < data["id"] < 2**63):
             raise Stop(400, "Invalid request.")
@@ -229,6 +247,8 @@ class Online:
             store.set_role(key, user, data["id"], data["role"])
         elif path == "/team/remove":
             store.set_role(key, user, data["id"], None)
+        elif path == "/team/two-step":
+            store.require_two_step(key, user, data["required"] is True)
         elif path == "/backups/create":
             name = store.back_up(key, "manual")
             store.note(key, user, path, new=name)
@@ -289,6 +309,10 @@ def main():
         print(f"Account created. One-time link to choose a password, valid for one hour:\n"
               f"{url}/reset#{store.add_user(sys.argv[2], sys.argv[3])}")
         return
+    if len(sys.argv) == 3 and sys.argv[1] == "turn-off-two-step":
+        store.turn_off_two_step(sys.argv[2])
+        print("Two-step sign-in is off for that account, and it was signed out everywhere.")
+        return
     if len(sys.argv) == 2 and sys.argv[1] == "back-up":
         failures = store.back_up_due(age=0)
         for company, error in failures:
@@ -300,7 +324,7 @@ def main():
         print("Recovered from the newest backups. Start Ledger and check each company.")
         return
     if len(sys.argv) > 1:
-        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | back-up | recover]")
+        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | back-up | recover]")
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite")
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()

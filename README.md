@@ -92,6 +92,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 - **Companies** each have their own database file. A person sees only the companies they created or were invited to.
 - **Setup** asks for the type of business and whether it provides services, products or both, then creates matching starter accounts. Partnerships get capital and draws accounts for each partner. Reports use the same titles for every type, including nonprofits.
 - **Owners** manage people and backups. **Bookkeepers** post, import and reconcile. **Accountants** view and export without changing anything. The server enforces roles on every request.
+- **Two-step sign-in** uses codes from an authenticator app, with ten one-time recovery codes. People turn it on under **All companies**. An owner can require it for a company under **Settings**, which blocks that company's books until the person sets it up.
 - **Invitations** are links created under **Settings**. Ledger does not send email. A link works once, for whoever opens it, and expires after 7 days.
 - **Change history** records the person, time and before and after values of every change to the books, in the same transaction as the change. It cannot be edited in Ledger and survives a restore.
 - **Backups** run daily for books that changed. Each copy must open, pass an integrity check and balance. Ledger keeps 35 daily copies and the first of each of 12 months. An owner can download or restore one. Restoring first saves the current books.
@@ -109,9 +110,9 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 
 To run it on your own server with HTTPS, follow [the server guide](docs/server.md).
 
-Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
+Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
 
-Not included yet: email delivery, email address verification and two-step sign-in. Ledger does not encrypt its files, so use an encrypted disk. `online.py recover` rebuilds an empty data folder from the newest backups.
+Not included yet: email delivery and email address verification. Ledger does not encrypt its files, so use an encrypted disk. `online.py recover` rebuilds an empty data folder from the newest backups.
 
 ## Storage and limitations
 

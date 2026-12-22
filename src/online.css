@@ -25,3 +25,10 @@
 [data-role=accountant] #bankBody:has(#importForm)::before{content:"No statements to view. A bookkeeper or owner can import one."}
 @media(max-width:720px){.card{padding:16px}.card table{min-width:560px}}
 #partners{margin-top:14px}
+.setup{display:flex;gap:26px;flex-wrap:wrap;align-items:start}
+.setup svg{width:220px;max-width:100%;border:1px solid #dce4e2;border-radius:8px}
+.setup>div{flex:1 1 260px}
+.setup code{overflow-wrap:anywhere;font-weight:600}
+.codes{background:#f1f6f4;padding:16px;border-radius:8px;font-size:16px;columns:2;max-width:480px}
+.card .tick{margin:16px 0 0}
+.card summary{cursor:pointer;font-weight:600;margin-bottom:12px}

@@ -47,6 +47,14 @@ If someone forgets their password:
 docker compose exec ledger python src/online.py reset-password person@example.com
 ```
 
+If someone lost their phone and their recovery codes, first confirm who they are by phone or in person. Then run:
+
+```sh
+docker compose exec ledger python src/online.py turn-off-two-step person@example.com
+```
+
+Turn on two-step sign-in for yourself under **All companies**, and ask each owner to require it under **Settings** before entering real records.
+
 ## Set up off-site backups
 
 Ledger backs up changed books daily, but those copies are on the same server. Do this before anyone enters real records.

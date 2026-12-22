@@ -41,11 +41,20 @@ function submit(form,send) {
 function signIn() {
   page.innerHTML = card(`<h1>Sign in</h1><form>${input('Email','email','email','autocomplete="username"')}
     ${input('Password','password','password','autocomplete="current-password"')}
+    <label id="codeLabel" hidden>Code from your authenticator app, or a recovery code
+      <input name="code" autocomplete="one-time-code" maxlength="40"></label>
     <button class="primary">Sign in</button></form>
     <p>New to Ledger? <a href="/signup${secret ? '#'+esc(secret) : ''}">Create an account</a></p>
     <p class="note">Forgot your password? Ask whoever runs this Ledger site for a reset link.</p>`,'narrow')
   submit(page.querySelector('form'), async data => {
-    await call('/auth/login',data)
+    const result = await call('/auth/login',data)
+    if (result.code) {
+      const label = page.querySelector('#codeLabel')
+      label.hidden = false
+      label.firstElementChild.required = true
+      label.firstElementChild.focus()
+      return
+    }
     location.href = secret ? '/invite#'+secret : '/'
   })
 }
@@ -91,6 +100,38 @@ function signOut() {
   }
 }
 
+function twoStep(me) {
+  const box = page.querySelector('#twoStep'), alert = '<p role="alert"></p>'
+  const code = '<label>6-digit code<input name="code" required autocomplete="one-time-code" maxlength="40"></label>'
+  const password = input('Current password','password','password','autocomplete="current-password"')
+  if (me.two_step) {
+    box.innerHTML = `<h2>Two-step sign-in is on</h2><p>Ledger asks for a code from your authenticator app when you sign in.</p>
+      <details><summary>Turn it off</summary><form><div class="fields">${password}${code.replace('6-digit code','Code or recovery code')}
+      <button class="primary">Turn off</button></div></form></details>${alert}`
+    submit(box.querySelector('form'), async data => { await call('/auth/two-step/stop',data); await home() })
+    return
+  }
+  const needed = me.companies.some(c => c.two_step)
+  box.innerHTML = `<h2>Turn on two-step sign-in</h2><p>${needed ? '<b>One of your companies requires this before you can open its books.</b> ' : ''}
+    Protect your books with a code from your phone as well as your password. You need an authenticator app, such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+    <form><div class="fields">${password}<button class="primary">Set up</button></div></form>${alert}`
+  if (location.hash === '#two-step') box.scrollIntoView()
+  submit(box.querySelector('form'), async data => {
+    const {secret,squares} = await call('/auth/two-step/start',data), size = squares.length+8
+    const path = squares.flatMap((row,y) => [...row].map((dark,x) => dark === '1' ? `M${x+4} ${y+4}h1v1h-1z` : '')).join('')
+    box.innerHTML = `<h2>Scan this with your authenticator app</h2><div class="setup">
+      <svg viewBox="0 0 ${size} ${size}" role="img" aria-label="QR code for your authenticator app"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}"/></svg>
+      <div><p>Can't scan it? Enter this key in the app: <code>${secret.match(/.{4}/g).join(' ')}</code></p>
+      <form>${code}<button class="primary">Turn on</button></form>${alert}</div></div>`
+    submit(box.querySelector('form'), async data => {
+      const codes = await call('/auth/two-step/finish',data)
+      box.innerHTML = `<h2>Save your recovery codes</h2><p>Two-step sign-in is on. If you lose your phone, each of these codes signs you in once. Keep them somewhere safe, because they won't be shown again.</p>
+        <pre class="codes">${codes.join('\n')}</pre><button class="primary">I saved them</button>`
+      box.querySelector('button').onclick = () => home().catch(fail)
+    })
+  })
+}
+
 async function home() {
   const me = await call('/me')
   who.innerHTML = `<span>${esc(me.name)}</span>`
@@ -104,9 +145,11 @@ async function home() {
       <label id="partners" hidden>Partners, one on each line<textarea name="partners" rows="3"></textarea></label>
       <p class="note">This chooses your starter accounts. You can add accounts later. The type here doesn't affect how you're taxed.</p>
       <button class="primary">Create books</button></form>`) +
+    `<section class="card" id="twoStep"></section>`+
     card(`<h2>Change your password</h2><form id="password"><div class="fields">
       ${input('Current password','current','password','autocomplete="current-password"')}${newPassword('New password')}
       <button class="primary">Change password</button></div></form><p class="good" role="status"></p>`)
+  twoStep(me)
   submit(page.querySelector('#add'), async data => {
     const partners = data.partners.split('\n').map(p => p.trim()).filter(Boolean)
     location.href = '/c/'+await call('/companies',{...data,partners})+'/#welcome'
@@ -133,7 +176,7 @@ const actions = {
   '/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
   '/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
-  '/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
+  '/team/two-step':'Changed the two-step sign-in rule','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
 }
 
 function change(group) {
@@ -159,21 +202,22 @@ async function settings() {
   document.title = data.name+' settings · Ledger'
   who.innerHTML = `<span>${esc(data.name)}</span><a href="${base}">Back to books</a><a href="/">All companies</a>`
   signOut()
-  const people = data.members.map(m => `<tr><td>${esc(m.name)}${m.id === data.me ? ' (you)' : ''}</td><td>${esc(m.email)}</td>
+  const people = data.members.map(m => `<tr><td>${esc(m.name)}${m.id === data.me ? ' (you)' : ''}</td><td>${esc(m.email)}${m.two_step ? '' : '<br><span class="note">Two-step sign-in is off</span>'}</td>
     <td>${owner ? `<select data-role-for="${m.id}" aria-label="Role for ${esc(m.name)}">${roleOptions(m.role)}</select>` : roles[m.role]}</td>
     <td>${owner ? `<button data-remove="${m.id}" data-name="${esc(m.name)}">Remove</button>` : ''}</td></tr>`).join('')
   const open = data.invites.map(i => `<tr><td>${esc(i.label)}</td><td>Invitation open until
     ${new Date(i.expires*1000).toLocaleDateString('en-US',{dateStyle:'medium'})}</td><td>${roles[i.role]}</td>
     <td>${owner ? `<button data-cancel="${i.id}">Cancel</button>` : ''}</td></tr>`).join('')
-  const kinds = {daily:'Automatic',manual:'Manual',safety:'Before a restore'}
+  const copies = {daily:'Automatic',manual:'Manual',safety:'Before a restore'}
   page.innerHTML = card(`${data.kind ? `<p class="note">${esc(data.name)} · ${kinds[data.kind]}</p>` : ''}<h1>People</h1><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
       <tbody>${people}${open}</tbody></table></div>
       ${owner ? `<form id="invite"><div class="fields">${input('Invite someone (name or email)','label','text','maxlength="100"')}
       <label>Role<select name="role">${roleOptions('bookkeeper')}</select></label><button class="primary">Create link</button></div></form>
-      <div id="link"></div>` : ''}
+      <div id="link"></div>
+      <label class="tick"><input type="checkbox" id="requireTwoStep" ${data.two_step ? 'checked' : ''}>Require two-step sign-in for everyone in this company</label>` : ''}
       <p class="note">Owners manage people and backups. Bookkeepers record and reconcile. Accountants can view and export everything but change nothing.</p>`) +
     (owner ? card(`<h2>Backups</h2><p class="note">Ledger backs up automatically each day that the books change and checks that every copy opens and balances.</p>
-      <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${kinds[b.kind]}</td>
+      <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +
     card('<h2>Change history</h2><div id="history"></div><button id="older" hidden>Show older changes</button>')
@@ -193,11 +237,13 @@ async function settings() {
     } catch (error) {
       fail(error,element.closest('section'))
       element.disabled = false
+      if (element.type === 'checkbox') element.checked = !element.checked
     }
   }
   page.querySelector('#older').onclick = event => more().catch(error => fail(error,event.target.closest('section')))
   page.onchange = event => {
     const id = event.target.dataset.roleFor
+    if (event.target.id === 'requireTwoStep') act(event.target,'team/two-step',{required:event.target.checked})
     if (id) act(event.target,'team/role',{id:Number(id),role:event.target.value})
   }
   page.onclick = event => {
