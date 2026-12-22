@@ -267,8 +267,10 @@ function startLedger() {
     cash.children[0].focus()
     update()
   }})
-  const openOpening = createOpeningPanel({escapeText,money,load,getBooks:()=>books})
-  $('#opening').onclick = openOpening
+  const openOpening = createOpeningPanel({escapeText,money,decimal,load,getBooks:()=>books})
+  $('#opening').onclick = () => openOpening()
+  const openImport = createImportPanel({escapeText,money,decimal,load,getBooks:()=>books,openOpening})
+  $('#import').onclick = () => openImport()
   function render() {
     $('#exports').hidden = true
     download = null
@@ -278,7 +280,7 @@ function startLedger() {
       if (i === page) $('h1').textContent = button.textContent
     })
     $('#filters').hidden = page !== 0
-    $('#create').hidden = $('#opening').hidden = page !== 0
+    $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
     $('#post').hidden = page >= 7

@@ -11,12 +11,14 @@ import traceback
 from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 if __package__:
-    from . import app, tenancy, twostep
+    from . import app, connections, importing, tenancy, twostep
 else:
     import app
+    import connections
+    import importing
     import tenancy
     import twostep
 
@@ -37,7 +39,7 @@ class Stop(Exception):
 class Online:
     """WSGI application."""
 
-    def __init__(self, store, url="http://127.0.0.1:8766", open_signup=True):
+    def __init__(self, store, url="http://127.0.0.1:8766", open_signup=True, settings=lambda name: None):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.netloc or parts.path.strip("/"):
             raise ValueError("LEDGER_URL must look like https://ledger.example.com")
@@ -46,6 +48,7 @@ class Online:
         self.store, self.open_signup = store, open_signup
         self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
         self.secure = parts.scheme == "https"
+        self.connections = connections.Connections(self.origin, settings)
         self.cookie = "__Host-ledger" if self.secure else "ledger"
 
     def __call__(self, env, start):
@@ -127,13 +130,17 @@ class Online:
             return self.auth(env, path[5:], user)
         if not user:
             page = COMPANY.fullmatch(path)
-            if method == "GET" and (path == "/" or page and page[2] in (None, "/", "/settings")):
+            if method == "GET" and (path == "/" or page and page[2] in (None, "/", "/settings") or path == "/connect/callback"):
                 return b"", 303, "text/html", [("Location", "/login")]
             raise Stop(401, "Your session has ended. Sign in again.")
         if path == "/" and method == "GET":
             return self.file("online.html")
         if path == "/me" and method == "GET":
             return dict(name=user["name"], email=user["email"], two_step=bool(user["two_step"]), companies=self.store.companies(user["id"])), 200, JSON
+        if path == "/connect/callback" and method == "GET":
+            query = dict(parse_qsl(env.get("QUERY_STRING", "")[:8192]))
+            company, key = self.connections.finish(user["id"], query)
+            return b"", 303, "text/html", [("Location", f"/c/{company}/#import={key}")]
         if path == "/companies" and method == "POST":
             data = self.fields(env, "name", "kind", "sells", "partners")
             return self.store.create_company(user, **data), 201, JSON
@@ -207,7 +214,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/contacts.js", "/tax.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
@@ -226,6 +233,8 @@ class Online:
             raise Stop(404, "Not found.")
         if path in app.ACTIONS:
             return self.action(env, key, path, user, role)
+        if path.startswith("/connect/"):
+            return self.connect(env, key, path[9:], user, role)
         if path == "/history":
             return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
         if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",
@@ -255,6 +264,28 @@ class Online:
         else:
             return store.restore(key, user, data["name"]), 200, JSON
         return True, 200, JSON
+
+    def connect(self, env, key, step, user, role):
+        if role == "accountant":
+            raise Stop(403, "Your access to this company is read-only.")
+        if step == "options":
+            return self.connections.options(), 200, JSON
+        if step == "start":
+            data = self.fields(env, "provider", "date", "home", "key")
+            self.store.limit((f"connect:{user['id']}", 30, 3600))
+            return self.connections.start(user["id"], key, data["provider"], data["date"], data["home"], data["key"]), 200, JSON
+        if step == "read":
+            data = self.fields(env, "id", "org")
+            found = self.connections.read(user["id"], key, data["id"], data["org"])
+            if "choose" in found:
+                return found, 200, JSON
+            # Reading can take a while, and access may have changed meanwhile.
+            if self.store.membership(user["id"], key)["role"] == "accountant":
+                raise Stop(403, "Your access to this company is read-only.")
+            self.store.note(key, user, "/connect/read", new=found["source"])
+            with closing(self.store.books(key, user, "/connect/read")) as db:
+                return importing.prepare(db, found), 200, JSON
+        raise Stop(404, "Not found.")
 
     def action(self, env, key, path, user, role):
         data = self.body(env, app.body_limit(path))
@@ -326,7 +357,7 @@ def main():
     if len(sys.argv) > 1:
         sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | back-up | recover]")
     from waitress import serve
-    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite")
+    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
     proxy = setting("LEDGER_PROXY")
     options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}

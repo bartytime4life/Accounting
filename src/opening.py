@@ -13,7 +13,7 @@ else:
     from billing import iso
 
 CLEARING = "3900"
-LIMIT = 300
+LIMIT = 1000
 
 
 def initialize(db):
