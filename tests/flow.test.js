@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {buildReport,cashFlow,financialRows,exportData,csvText} = require('../src/app.js')
+const {buildReport,cashFlow,financialRows,exportData,csvText,entryText,searchWords} = require('../src/app.js')
 const accounts = [
   ['1000','Checking','Asset','Cash'],['1010','Till','Asset','Cash'],
   ['1500','Equipment','Asset','Investing'],['2000','Loan','Liability','Financing'],
@@ -66,3 +66,15 @@ if (process.argv.includes('--sample')) {
     fs.writeFileSync('exports/'+i+'.csv',csvText(data))
   }
 }
+
+test('journal search finds descriptions, accounts and amounts', () => {
+  const names = new Map(accounts.map(a => [a.code,a.name]))
+  const found = query => entries.filter(e => searchWords(query).every(w => entryText(e,names).includes(w))).map(e => e.memo)
+  assert.deepEqual(found('JANUARY'),['Sales, "January"'])
+  assert.deepEqual(found('$1,000.00'),['Borrowing'])
+  assert.deepEqual(found('90.00 rent'),['Split'])
+  assert.deepEqual(found('2026-01 till'),['Transfer'])
+  assert.deepEqual(found('#6'),['Future'])
+  assert.deepEqual(found('rent borrowing'),[])
+  assert.equal(found('  ').length,entries.length)
+})

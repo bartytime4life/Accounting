@@ -47,6 +47,7 @@ footer{text-align:right;margin-top:20px}
 p:empty{display:none}
 article{padding:20px;border-bottom:1px solid #dce4e2}
 article b{margin-right:12px}
+.more{display:block;margin:20px auto}
 article table{margin-top:14px}
 .total{font-weight:bold}
 .amounts td:nth-last-child(2),.amounts th:nth-last-child(2){text-align:right}
