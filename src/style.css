@@ -144,6 +144,10 @@ nav button{white-space:nowrap;padding:13px 7px}
 .ages .actions{flex-wrap:nowrap}
 .ages .late{color:#a03d4d}
 .ages .sum td{border-top:2px solid #b9cbc6;font-weight:600}
+.readyNote{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff0dc;color:#7a4212;padding:10px 16px;border-radius:7px}
+.readyRow{display:grid;grid-template-columns:1fr 150px 170px;gap:0 12px;align-items:center;border-top:1px solid #dce4e2;padding-top:10px}
+@media(max-width:720px){.readyRow{grid-template-columns:1fr 1fr}.readyRow .tick{grid-column:1/-1}}
+.repeats table{min-width:620px}
 #docViews{margin-bottom:16px}
 #docViews [aria-pressed=true]{background:#e6f6ef;border-color:#087455;color:#126245}
 #docFilters[hidden]{display:none}

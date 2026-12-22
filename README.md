@@ -77,6 +77,12 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 - To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. Ledger doesn't send email.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
 
+### Repeating invoices
+
+1. Open an invoice and choose **Repeat**. Pick how often, the next date, when payment is due and an optional last date. The copy keeps the items, prices and sales tax rate. A schedule for the 31st uses the last day of shorter months.
+2. When one is due, **Invoices** shows that it's ready. Choose **Review**, check the suggested numbers and dates, and post them together. If one can't be posted, none are. Nothing posts on its own.
+3. Choose **Repeating** to see every schedule, skip the next invoice or stop. After a long gap, each review shows one invoice per schedule until it catches up. To change what an invoice bills, stop it, post a new one and repeat that.
+
 ## Customers, vendors and mistakes
 
 - **Contacts** lists customers and vendors with what each one owes or is owed. Posting an invoice or bill for a new name also saves it. Payment terms fill in the due date. Renaming a contact does not change documents already posted.
