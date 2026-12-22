@@ -181,7 +181,7 @@ const actions = {
   '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
   '/upgrade':'Updated these books for a new version of Ledger',
   '/bank/import':'Imported a bank statement','/bank/match':'Matched a bank transaction','/bank/undo':'Undid a bank match',
-  '/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
+  '/bank/sort':'Sorted bank transactions into accounts','/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
   '/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
   '/team/two-step':'Changed the two-step sign-in rule','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'

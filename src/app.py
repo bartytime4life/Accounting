@@ -222,7 +222,7 @@ def act(db, path, body):
     kind = "application/json"
     try:
         if path == "/bank":
-            return bank.request(db, body), 200, kind
+            return bank.request(db, body, field, amount, post), 200, kind
         if path == "/export":
             if __package__:
                 from . import exporting
