@@ -141,6 +141,16 @@ class SignIn(OnlineTest):
         link = self.owner.post(self.base + "/team/invite", label="New", role="accountant")[1]
         self.assertEqual(guest.post("/auth/signup", invite=link.partition("#")[2], **form)[0], 201)
 
+    def test_added_user_chooses_a_password(self):
+        self.site.open_signup = False
+        token = self.store.add_user("pilot@example.com", "Pilot")
+        guest = Browser(self.site)
+        self.assertEqual(guest.post("/auth/reset", token=token, password=PASSWORD)[0], 200)
+        self.assertEqual(guest.post("/auth/login", email="pilot@example.com", password=PASSWORD)[0], 200)
+        self.assertEqual(guest.get("/me")[1]["companies"], [])
+        with self.assertRaises(ValueError):
+            self.store.add_user("pilot@example.com", "Again")
+
     def test_public_address_needs_https(self):
         with self.assertRaises(ValueError):
             online.Online(self.store, "http://ledger.example.com")
@@ -375,6 +385,17 @@ class Backups(OnlineTest):
         self.store.back_up_due()
         self.assertEqual(len(daily()), 2)
         self.assertTrue(list((self.root / "backups" / "directory").glob("*.sqlite3")))
+
+    def test_recover_onto_a_new_server(self):
+        self.entry(self.owner, "one")
+        self.store.back_up_due(age=0)
+        with self.assertRaises(ValueError):
+            self.store.recover()
+        fresh = tenancy.Store(self.root / "new", self.root / "backups")
+        self.assertEqual(fresh.recover(), [])
+        browser = Browser(online.Online(fresh))
+        self.assertEqual(browser.post("/auth/login", email="owner@example.com", password=PASSWORD)[0], 200)
+        self.assertEqual([e["memo"] for e in browser.get(self.base + "/books")[1]["entries"]], ["Sale one"])
 
     def test_retention(self):
         folder = self.root / "backups" / self.company

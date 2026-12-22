@@ -285,8 +285,22 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "reset-password":
         print(f"One-time link, valid for one hour:\n{url}/reset#{store.reset_token(sys.argv[2])}")
         return
+    if len(sys.argv) == 4 and sys.argv[1] == "add-user":
+        print(f"Account created. One-time link to choose a password, valid for one hour:\n"
+              f"{url}/reset#{store.add_user(sys.argv[2], sys.argv[3])}")
+        return
+    if len(sys.argv) == 2 and sys.argv[1] == "back-up":
+        failures = store.back_up_due(age=0)
+        for company, error in failures:
+            print(f"Backup failed for {company}: {error}", file=sys.stderr)
+        sys.exit("Some backups failed." if failures else print("Everything that changed is backed up."))
+    if len(sys.argv) == 2 and sys.argv[1] == "recover":
+        for name in store.recover():
+            print(f"No backup found for {name}. Its books will start empty.")
+        print("Recovered from the newest backups. Start Ledger and check each company.")
+        return
     if len(sys.argv) > 1:
-        sys.exit("Usage: online.py [reset-password EMAIL]")
+        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | back-up | recover]")
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite")
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()

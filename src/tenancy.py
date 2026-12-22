@@ -224,6 +224,11 @@ class Store:
         with self.change() as db:
             self.set_password(db, user, hashed)
 
+    def add_user(self, email, name):
+        """Create an account that nobody can use until its one-time link sets a password."""
+        self.register(email, name, secrets.token_urlsafe(32))
+        return self.reset_token(email)
+
     def reset_token(self, email):
         with self.change() as db:
             user = db.execute("SELECT id FROM users WHERE email=?", (clean_email(email),)).fetchone()
@@ -504,6 +509,27 @@ class Store:
         except (OSError, ValueError, sqlite3.Error) as error:
             failures.append(("directory", error))
         return failures
+
+    def recover(self):
+        """Rebuild an empty data folder from the newest backups. Returns companies that have none."""
+        with closing(self.directory()) as db:
+            if db.execute("SELECT 1 FROM users UNION ALL SELECT 1 FROM companies").fetchone():
+                raise ValueError("The data folder already has accounts. Recovery only fills an empty one.")
+        copies = sorted((self.backup_dir / "directory").glob("*.sqlite3"))
+        if not copies:
+            raise ValueError("The backup folder has no sign-in directory backup.")
+        with closing(sqlite3.connect(copies[-1])) as db:
+            companies = db.execute("SELECT id,name FROM companies").fetchall()
+        missing = []
+        for company, name in companies:
+            newest = next(iter(self.backups(company)), None)
+            if newest:
+                self.copy_verified(self.backup_dir / company / newest["name"], self.books_dir / f"{company}.sqlite3", verify)
+            else:
+                missing.append(name)
+        # Last, so an interrupted recovery can simply be run again.
+        self.copy_verified(copies[-1], self.root / "directory.sqlite3", lambda db: None)
+        return missing
 
     def back_up_directory(self, age):
         folder = private_dir(self.backup_dir / "directory")
