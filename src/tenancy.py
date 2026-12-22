@@ -224,6 +224,11 @@ class Store:
         with self.change() as db:
             self.set_password(db, user, hashed)
 
+    def add_user(self, email, name):
+        """Create an account that nobody can use until its one-time link sets a password."""
+        self.register(email, name, secrets.token_urlsafe(32))
+        return self.reset_token(email)
+
     def reset_token(self, email):
         with self.change() as db:
             user = db.execute("SELECT id FROM users WHERE email=?", (clean_email(email),)).fetchone()

@@ -141,6 +141,16 @@ class SignIn(OnlineTest):
         link = self.owner.post(self.base + "/team/invite", label="New", role="accountant")[1]
         self.assertEqual(guest.post("/auth/signup", invite=link.partition("#")[2], **form)[0], 201)
 
+    def test_added_user_chooses_a_password(self):
+        self.site.open_signup = False
+        token = self.store.add_user("pilot@example.com", "Pilot")
+        guest = Browser(self.site)
+        self.assertEqual(guest.post("/auth/reset", token=token, password=PASSWORD)[0], 200)
+        self.assertEqual(guest.post("/auth/login", email="pilot@example.com", password=PASSWORD)[0], 200)
+        self.assertEqual(guest.get("/me")[1]["companies"], [])
+        with self.assertRaises(ValueError):
+            self.store.add_user("pilot@example.com", "Again")
+
     def test_public_address_needs_https(self):
         with self.assertRaises(ValueError):
             online.Online(self.store, "http://ledger.example.com")
