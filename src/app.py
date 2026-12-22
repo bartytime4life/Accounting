@@ -188,7 +188,7 @@ def snapshot(db):
 
 ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/letterhead", "/invoice-pdf")
+           "/letterhead", "/invoice-pdf", "/statement-pdf")
 
 
 def body_limit(path):
@@ -203,23 +203,24 @@ def act(db, path, body):
             return bank.request(db, body), 200, kind
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
-        if path in ("/pdf", "/invoice-pdf"):
+        if path in ("/pdf", "/invoice-pdf", "/statement-pdf"):
             try:
                 if __package__:
-                    from .invoice_pdf import render
+                    from .invoice_pdf import render, render_statement
                     from .ledger_pdf import render_pdf
                 else:
-                    from invoice_pdf import render
+                    from invoice_pdf import render, render_statement
                     from ledger_pdf import render_pdf
             except ImportError:
                 return "Install requirements.txt and run Ledger in its virtual environment.", 503, kind
-            if path == "/invoice-pdf":
-                invoice = billing.invoice(db, body.get("document") if isinstance(body, dict) else None)
-                business = billing.letterhead(db)
-                if not business:
-                    raise ValueError("Add your business details first.")
-                return render(business, invoice), 200, "application/pdf"
-            return render_pdf(body), 200, "application/pdf"
+            if path == "/pdf":
+                return render_pdf(body), 200, "application/pdf"
+            business = billing.letterhead(db)
+            if not business:
+                raise ValueError("Add your business details first.")
+            if path == "/statement-pdf":
+                return render_statement(business, billing.statement(db, body, field)), 200, "application/pdf"
+            return render(business, billing.invoice(db, body.get("document") if isinstance(body, dict) else None)), 200, "application/pdf"
         save(db, path, body)
     except (ValueError, csv.Error) as error:
         return str(error), 400, kind

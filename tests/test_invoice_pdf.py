@@ -1,5 +1,6 @@
 import re
 import unittest
+from datetime import date, timedelta
 
 from src import app, invoice_pdf, starters
 from tests.test_online import OnlineTest
@@ -26,7 +27,7 @@ class InvoicePdf(unittest.TestCase):
     def key(self, number="1"):
         return next(d["id"] for d in app.snapshot(self.db)["documents"] if d["number"] == number)
 
-    def drawn(self, key):
+    def drawn(self, key, path="/invoice-pdf", **body):
         """The words on the page, as well as the PDF itself."""
         words, original = [], invoice_pdf.Canvas
 
@@ -40,7 +41,7 @@ class InvoicePdf(unittest.TestCase):
                 return super().drawRightString(x, y, text, *more)
         invoice_pdf.Canvas = Spy
         try:
-            content = self.send("/invoice-pdf", dict(document=key), 200)
+            content = self.send(path, body or dict(document=key), 200)
         finally:
             invoice_pdf.Canvas = original
         self.assertTrue(content.startswith(b"%PDF-"))
@@ -84,6 +85,53 @@ class InvoicePdf(unittest.TestCase):
         self.assertTrue({"December 1, 2025", "Unpaid balance brought forward", "$50.00"} <= set(words), words)
         self.assertNotIn("December 31, 2025", words)
 
+    def test_statement_lists_only_what_is_still_owed(self):
+        today = date.today()
+
+        def ago(days):
+            return (today - timedelta(days=days)).isoformat()
+        self.send("/letterhead", DETAILS)
+        self.send("/opening", dict(date=ago(100), offset="3000", lines=[], request_id="o", documents=[
+            dict(kind="invoice", number="OLD", party="Birch", issued=ago(150), due=ago(100), amount="50")]))
+        self.send("/contacts", dict(kind="customer", name="Birch Ltd", address="9 Oak Ave", id=1))
+        for number, days in (("DUE", 0), ("LATE1", 1), ("PART", 60), ("PAID", 60), ("VOID", 60)):
+            self.send("/documents", bill(number, party="Birch Ltd", date=ago(90), due=ago(days)))
+        self.send("/documents", bill("OTHER", party="Elm", date=ago(90), due=ago(0)))
+        self.send("/payments", dict(document=self.key("PART"), code="1000", date=ago(0), amount="0.50", request_id="p"))
+        self.send("/payments", dict(document=self.key("PAID"), code="1000", date=ago(0), amount="100.50", request_id="q"))
+        self.send("/void", dict(document=self.key("VOID"), date=ago(0), request_id="v"))
+        words = self.drawn(None, "/statement-pdf", contact=1, date=ago(0))[0]
+        for text in ("Birch Ltd", "9 Oak Ave", "OLD", "DUE", "LATE1", "PART", "1 day late", "60 days late", "100 days late",
+                     invoice_pdf.short_date(ago(150)), "$351.00", "Checks to Acme Studio."):
+            self.assertIn(text, words)
+        self.assertFalse({"VOID", "OTHER"} & set(words))
+        self.assertEqual(words.count("PAID"), 1)  # The column heading.
+        start = words.index("NOT DUE YET")
+        self.assertEqual(words[start + 1:start + 10:2], ["$100.50", "$100.50", "$100.00", "$0.00", "$50.00"])
+
+    def test_statement_refuses_what_it_cannot_show(self):
+        today = date.today().isoformat()
+        self.assertIn("business details", self.send("/statement-pdf", dict(contact=1, date=today), 400))
+        self.send("/letterhead", DETAILS)
+        self.send("/contacts", dict(kind="customer", name="Birch"))
+        self.send("/contacts", dict(kind="vendor", name="Paper Co"))
+        self.assertIn("doesn't owe", self.send("/statement-pdf", dict(contact=1, date=today), 400))
+        self.send("/documents", bill())
+        for contact, day in ((2, today), (99, today), ("1", today), (None, today), (True, today), (2**70, today),
+                             (1, "2020-01-01"), (1, "soon"), (1, None)):
+            with self.subTest((contact, day)):
+                self.send("/statement-pdf", dict(contact=contact, date=day), 400)
+        self.send("/statement-pdf", [], 400)
+
+    def test_long_statement(self):
+        self.send("/letterhead", dict(DETAILS, name="W" * 100))
+        for i in range(60):
+            self.send("/documents", bill(f"{i:02}" + "W" * 38, party="W" * 100))
+        words, pages = self.drawn(None, "/statement-pdf", contact=1, date=date.today().isoformat())
+        self.assertGreater(pages, 3)
+        self.assertEqual(words.count("$100.50"), 120)
+        self.assertEqual(words.count("$6,030.00"), 2)
+
     def test_only_real_invoices_and_valid_details(self):
         self.send("/letterhead", DETAILS)
         self.send("/documents", bill("B", kind="bill", items=[dict(description="x", code="6000", quantity="1", price="1")]))
@@ -106,6 +154,9 @@ class Access(OnlineTest):
         self.assertEqual(reader.post(self.base + "/letterhead", **DETAILS)[0], 403)
         status, content = reader.post(self.base + "/invoice-pdf", document=key)
         self.assertEqual((status, content[:5], reader.headers["Content-Type"]), (200, b"%PDF-", "application/pdf"))
+        contact, today = self.owner.get(self.base + "/books")[1]["contacts"][0]["id"], date.today().isoformat()
+        self.assertEqual(reader.post(self.base + "/statement-pdf", contact=contact, date=today)[0], 200)
+        self.assertEqual(self.join("y@example.com").post(self.base + "/statement-pdf", contact=contact, date=today)[0], 404)
         self.assertEqual(self.join("x@example.com").post(self.base + "/invoice-pdf", document=key)[0], 404)
         self.assertTrue(any(h["action"] == "/letterhead" for h in self.history()))
 

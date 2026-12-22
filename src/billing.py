@@ -69,6 +69,45 @@ def save_letterhead(db, obj, field):
                   address=excluded.address,email=excluded.email,phone=excluded.phone,payment=excluded.payment""",(name,*rest))
 
 
+def carried_date(db, key, description):
+    """When an invoice from before Ledger was issued. None for one posted here."""
+    if description.startswith(CARRIED) and db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone():
+        return description[len(CARRIED):].rstrip('.')
+    return None
+
+
+# How late money is, in the order shown. Each group ends at this many days late. The browser has the same list.
+AGES = (("Not due yet",0),("1-30 days late",30),("31-60 days late",60),("61-90 days late",90),("Over 90 days late",None))
+
+
+def statement(db, obj, field):
+    """Every invoice a customer still owes on, and how late each one is on the date given."""
+    key, day = obj.get('contact') if isinstance(obj,dict) else None, date.fromisoformat(iso(field(obj,'date',10)))
+    # Balances are today's, so only allow for the browser being in another time zone.
+    if abs((day-date.today()).days) > 1:
+        raise ValueError("A statement shows what is owed today. Check this computer's date.")
+    contact = db.execute("SELECT name,address,email FROM contacts WHERE id=? AND kind='customer'",
+                         (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
+    if not contact:
+        raise ValueError("Unknown customer.")
+    invoices, aging = [], [0]*len(AGES)
+    for r in list(db.execute("""SELECT d.id,d.number,d.due,d.total,j.day,
+            (SELECT coalesce(sum(cents),0) FROM payments WHERE document=d.id) paid,
+            (SELECT description FROM document_items WHERE document=d.id ORDER BY rowid LIMIT 1) description
+            FROM documents d JOIN journal j ON j.id=d.id
+            WHERE d.contact=? AND d.kind='invoice' AND d.void_entry IS NULL ORDER BY d.due,d.id""",(key,))):
+        if r['paid'] >= r['total']:
+            continue
+        late = max(0,(day-date.fromisoformat(r['due'])).days)
+        aging[next(i for i,(_,end) in enumerate(AGES) if end is None or late<=end)] += r['total']-r['paid']
+        invoices.append(dict(number=r['number'],issued=carried_date(db,r['id'],r['description']) or r['day'],
+                             due=r['due'],late=late,total=r['total'],paid=r['paid']))
+    if not invoices:
+        raise ValueError(f"{contact['name']} doesn't owe anything.")
+    return dict(party=contact['name'],address=contact['address'],email=contact['email'],date=day.isoformat(),
+                invoices=invoices,aging=[(label,cents) for (label,_),cents in zip(AGES,aging)],balance=sum(aging))
+
+
 def invoice(db, key):
     """One invoice with everything its PDF shows."""
     doc = db.execute("""SELECT d.*, j.day, c.address, c.email FROM documents d JOIN journal j ON j.id=d.id
@@ -77,12 +116,12 @@ def invoice(db, key):
     if not doc:
         raise ValueError("Unknown invoice.")
     paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?",(key,)).fetchone()[0]
-    issued, items = doc['day'], [dict(r) for r in db.execute(
+    items = [dict(r) for r in db.execute(
         "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))]
-    if db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone() and items[0]['description'].startswith(CARRIED):
-        issued = items[0]['description'][len(CARRIED):].rstrip('.')
+    carried = carried_date(db,key,items[0]['description'])
+    if carried:
         items[0]['description'] = "Unpaid balance brought forward"
-    return dict(number=doc['number'],party=doc['party'],issued=issued,due=doc['due'],address=doc['address'] or '',
+    return dict(number=doc['number'],party=doc['party'],issued=carried or doc['day'],due=doc['due'],address=doc['address'] or '',
                 email=doc['email'] or '',total=doc['total'],tax=doc['tax'],tax_name=doc['tax_name'],tax_rate=doc['tax_rate'],
                 paid=paid,void=bool(doc['void_entry']),balance=0 if doc['void_entry'] else doc['total']-paid,
                 items=items)
