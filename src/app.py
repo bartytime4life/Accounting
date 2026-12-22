@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, opening, receipts, repeating, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, opening, receipts, repeating, tax
+    import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -72,6 +72,7 @@ def initialize(db, accounts=STARTER, roles=None):
         contacts.initialize(db)
         billing.initialize_payments(db)
         tax.initialize(db)
+        purchasing.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", accounts)
             db.executemany("INSERT INTO flow_roles VALUES(?,?)", (roles or {}).items())
@@ -93,7 +94,7 @@ def amount(raw):
     return int(dollars) * 100 + int(fraction.ljust(2, "0"))
 
 
-def save(db, route, obj):
+def save(db, route, obj, shared=None):
     with db:
         if route == "/close":
             db.execute("BEGIN IMMEDIATE")
@@ -109,7 +110,7 @@ def save(db, route, obj):
             return (contacts if route == "/contacts" else tax).save(db, obj, field)
         if route in ("/documents", "/payments", "/credits", "/void"):
             db.execute("BEGIN IMMEDIATE")
-            return billing.save(db, route, obj, field, amount, post)
+            return billing.save(db, route, obj, field, amount, post, shared)
         if route == "/estimates":
             db.execute("BEGIN IMMEDIATE")
             return estimating.save(db, obj, field, amount)
@@ -203,7 +204,7 @@ def snapshot(db):
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
-                    contacts=contacts.rows(db), tax_rates=tax.rows(db))
+                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
@@ -217,8 +218,10 @@ def body_limit(path):
     return 4194304 if path in ("/pdf", "/bank", "/import", "/import/files") else 1048576 if path == "/opening" else 65536
 
 
-def act(db, path, body):
-    """Run one action. Returns the response data, status and content type."""
+def act(db, path, body, shared=None):
+    """Run one action. Returns the response data, status and content type.
+
+    shared is what Purchasing Manager has published, for a bill entered from one of its orders."""
     kind = "application/json"
     try:
         if path == "/bank":
@@ -251,7 +254,7 @@ def act(db, path, body):
             if path == "/estimate-pdf":
                 return render(business, estimating.sheet(db, body.get("estimate") if isinstance(body, dict) else None)), 200, "application/pdf"
             return render(business, billing.invoice(db, body.get("document") if isinstance(body, dict) else None)), 200, "application/pdf"
-        save(db, path, body)
+        save(db, path, body, shared)
     except (ValueError, csv.Error) as error:
         return str(error), 400, kind
     except sqlite3.IntegrityError:
@@ -304,6 +307,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/home.js": ("home.js", "text/javascript"),
                  "/receipts.js": ("receipts.js", "text/javascript"),
                  "/estimating.js": ("estimating.js", "text/javascript"),
+                 "/purchasing.js": ("purchasing.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}

@@ -81,6 +81,19 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 - To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. Ledger doesn't send email.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
 
+### Bills for orders in Purchasing Manager
+
+With the online edition and Purchasing Manager on one computer, Ledger can read its orders and enter bills from them.
+
+1. Give both apps the same shared folder: set `LEDGER_DATA_ROOT` here and `PURCHASING_DATA_ROOT` there, with a `site.json` in the folder. Restart both.
+2. An owner opens **Settings → Purchasing Manager** and chooses **Read orders**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-purchasing COMPANY`. One company reads the orders, and everyone with access to it can see them.
+3. **Bills → Orders** lists orders sent to vendors, with what was ordered, received and billed. **To bill** means something arrived that isn't on a bill yet.
+4. Choose **Enter bill**. The form starts with what arrived. Check it against the vendor's bill, add shipping or other charges, choose the accounts and post. Each line notes when the quantity is more than has arrived or the price differs from the order. Those are warnings, so check before you pay.
+
+Ledger refuses to bill more than was ordered. Voiding a bill frees its lines, but a credit doesn't. The first bill links the vendor here to the vendor there by number, so either name can change later. If the vendor is already in Ledger under another name, choose that name on the first bill.
+
+Ledger only reads the files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
+
 ### Receipts
 
 Open a bill or invoice and choose a file under **Attach receipts**. PDF, JPEG and PNG files up to 3 MB work, with up to 20 on each bill or invoice and 2 GB for each company. Large photos are made smaller first. Click a file to view it. Everyone with access to the company can view files, and accountants can't change them.
@@ -161,7 +174,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 
 To run it on your own server with HTTPS, follow the guide for [Windows](docs/server-windows.md) or [Linux](docs/server.md).
 
-Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
+Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, `online.py connect-purchasing COMPANY` chooses the company that reads Purchasing Manager's orders, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
 
 Not included yet: email delivery and email address verification. Ledger does not encrypt its files, so use an encrypted disk. `online.py recover` rebuilds an empty data folder from the newest backups.
 
