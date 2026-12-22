@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closing, contacts, importing, opening, tax
+    from . import bank, billing, closed_books, contacts, importing, opening, tax
 else:
-    import bank, billing, closing, contacts, importing, opening, tax
+    import bank, billing, closed_books, contacts, importing, opening, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -62,7 +62,7 @@ def initialize(db, accounts=STARTER, roles=None):
     bank.initialize(db)
     billing.initialize(db)
     opening.initialize(db)
-    closing.initialize(db)
+    closed_books.initialize(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
@@ -92,7 +92,7 @@ def save(db, route, obj):
     with db:
         if route == "/close":
             db.execute("BEGIN IMMEDIATE")
-            return closing.save(db, obj, field)
+            return closed_books.save(db, obj, field)
         if route == "/import":
             db.execute("BEGIN IMMEDIATE")
             return importing.apply(db, obj, field)
@@ -153,7 +153,7 @@ def post(db, day, memo, token, lines):
     """Insert within the caller's transaction, including any linked documents."""
     if len(lines) < 2 or sum(lines.values()) or not all(lines.values()):
         raise ValueError("A posting needs balanced nonzero lines.")
-    closing.check(db, day)
+    closed_books.check(db, day)
     for code in lines:
         if db.execute("SELECT 1 FROM statements WHERE code=? AND finished IS NOT NULL AND end>=?",
                       (code, day)).fetchone():
@@ -188,7 +188,7 @@ def snapshot(db):
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
-                    closed=closing.through(db),
+                    closed=closed_books.through(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
