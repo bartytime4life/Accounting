@@ -50,15 +50,17 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const overdue=open.filter(d=>d.late)
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
+    const repeating=createRepeating({escapeText:esc,money,table,panel,books,today})
     const root=document.createElement('div')
     root.className='billing'
     view.replaceChildren(root)
     root.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
-      <div class="actions">${invoice && !readOnly?'<button id="letterhead">Business details</button>':''}<button class="primary" id="newDoc">+ New ${kind}</button></div></div>
+      <div class="actions">${invoice && !readOnly?`<button id="repeating">Repeating${books.repeats.length?' · '+books.repeats.length:''}</button><button id="letterhead">Business details</button>`:''}<button class="primary" id="newDoc">+ New ${kind}</button></div></div>
       <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
+      ${invoice && !readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?'1 repeating invoice is':repeating.ready.length+' repeating invoices are'} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
       <div class="actions" id="docViews">${[`All ${kind}s`,invoice?'Who owes you':'Who you owe'].map((label,i)=>
         `<button data-view="${i}" aria-pressed="${!!i===grouped}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
@@ -92,6 +94,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     el('docSearch').oninput=()=>{only=null;list()}
     el('docFilter').onchange=list
     list()
+    for (const id of ['repeating','reviewReady']) if (el(id)) el(id).onclick=repeating.list
 
     function panel(heading,body,submit,send) {
       dialog.innerHTML=`<div class="bar"><h2>${esc(heading)}</h2><button type="button" id="dismissBill" aria-label="Close">×</button></div>
@@ -209,6 +212,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
+        ${invoice && !readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!d.void_entry && !d.payments.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
     }
@@ -297,6 +301,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         list()
       }
       if (statement) download(b,'statement','statement-pdf',{contact:Number(statement),date:today},`Statement ${names.get(Number(statement))} ${today}`)
+      const {repeat,skip,stop}=b.dataset
+      if (repeat) repeating.start(docs.find(d=>d.id===Number(repeat)))
+      if (skip) repeating.confirm('skip',Number(skip))
+      if (stop) repeating.confirm('stop',Number(stop))
       if (pdf) download(b,'invoice','invoice-pdf',{document:Number(pdf)},'Invoice '+docs.find(d=>d.id===Number(pdf)).number)
       if (entry && dialog.contains(b)) {
         dialog.close()

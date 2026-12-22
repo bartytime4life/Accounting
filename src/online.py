@@ -215,7 +215,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/repeating.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
@@ -298,6 +298,9 @@ class Online:
         if path == "/bank":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/bank/{step}" if isinstance(step, str) else path
+        if path == "/repeats":
+            step = data.get("action") if isinstance(data, dict) else None
+            label = f"/repeats/{step}" if isinstance(step, str) else path
         if path == "/opening" and isinstance(data, dict) and data.get("undo"):
             label = "/opening/undo"
         if label in ("/bank/state", "/invoice-pdf", "/statement-pdf"):
