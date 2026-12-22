@@ -76,6 +76,14 @@ class InvoicePdf(unittest.TestCase):
         self.send("/void", dict(document=self.key("2"), date="2026-01-05", request_id="v"))
         self.assertTrue({"Void", "$0.00"} <= set(self.drawn(self.key("2"))[0]))
 
+    def test_carried_over_invoices_keep_their_own_date(self):
+        self.send("/letterhead", DETAILS)
+        self.send("/opening", dict(date="2025-12-31", offset="3000", lines=[], request_id="o", documents=[
+            dict(kind="invoice", number="7", party="Birch", issued="2025-12-01", due="2026-01-15", amount="50")]))
+        words = self.drawn(self.key("7"))[0]
+        self.assertTrue({"December 1, 2025", "Unpaid balance brought forward", "$50.00"} <= set(words), words)
+        self.assertNotIn("December 31, 2025", words)
+
     def test_only_real_invoices_and_valid_details(self):
         self.send("/letterhead", DETAILS)
         self.send("/documents", bill("B", kind="bill", items=[dict(description="x", code="6000", quantity="1", price="1")]))
