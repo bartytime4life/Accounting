@@ -86,7 +86,8 @@ class Estimates(unittest.TestCase):
         for part in ("INVOICE", "Balance due", "Pay by check"):
             self.assertNotIn(part, text)
         self.assertIn("Unknown estimate", self.send("/estimate-pdf", dict(estimate=5), 400))
-        out = files(self.send("/export", {}, 200))
+        with self.send("/export", {}, 200) as file:
+            out = files(file.read())
         self.assertEqual([table(out["estimates.csv"])[0][k] for k in ("Status", "Total")], ["Open", "128.24"])
         self.assertEqual(len(table(out["estimate-items.csv"])), 2)
 

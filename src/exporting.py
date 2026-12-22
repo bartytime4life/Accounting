@@ -2,13 +2,15 @@
 import csv
 import re
 from datetime import date
-from io import BytesIO, StringIO
+from io import StringIO
+from tempfile import TemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 if __package__:
-    from . import billing
+    from . import billing, receipts
 else:
     import billing
+    import receipts
 
 DOCUMENTS = f"""SELECT d.id "Entry", d.number "Number", d.party "{{party}}", j.day "Issued", d.due "Due", d.total-d.tax "$Before tax",
     coalesce(d.tax_name,'') "Sales tax rate", d.tax "$Sales tax", d.total "$Total", {billing.PAID} "$Paid less refunds", {billing.CREDITED} "$Credited",
@@ -40,6 +42,8 @@ SHEETS = (
         coalesce(c.code,'') "Refund account" FROM credits c JOIN journal j ON j.id=c.id JOIN documents d ON d.id=c.document ORDER BY j.day,c.id"""),
     ("credit-items", "Which items each credit was for. Item 1 is the first on the invoice or bill", """SELECT credit "Credit entry", item+1 "Item",
         cents "$Amount" FROM credit_items ORDER BY credit,item"""),
+    ("receipts", "Files attached to invoices and bills. They are in the receipts folder", """SELECT r.document "Invoice or bill entry", d.kind "Kind",
+        d.number "Number", r.name "Name", 'receipts/'||r.id||'-'||r.name "File", r.size "Bytes" FROM receipts r JOIN documents d ON d.id=r.document ORDER BY r.id"""),
     ("estimates", "Estimates and the invoice each one became", """SELECT e.id "Estimate", e.number "Number", e.party "Customer", e.day "Date",
         coalesce(e.expires,'') "Valid until", e.total-e.tax "$Before tax", coalesce(e.tax_name,'') "Sales tax rate", e.tax "$Sales tax", e.total "$Total",
         CASE WHEN e.document IS NOT NULL THEN 'Invoiced' WHEN e.declined THEN 'Declined' ELSE 'Open' END "Status", coalesce(e.document,'') "Invoice entry"
@@ -62,7 +66,8 @@ SHEETS = (
 # The change history names people and is in the backups, which only owners can download.
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
-         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items"}
+         "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
+         "receipts"}
 
 
 def cell(value):
@@ -86,8 +91,8 @@ def sheet(db, query):
 
 
 def books(db):
-    """The ZIP file's bytes."""
-    output, contents = BytesIO(), []
+    """The ZIP file, open for reading. It is on disk because receipts can be larger than memory."""
+    output, contents = TemporaryFile(), []
     with db, ZipFile(output, "w", ZIP_DEFLATED) as archive:
         db.execute("BEGIN")  # Every file comes from the same moment.
         for name, about, query in SHEETS:
@@ -100,10 +105,14 @@ def books(db):
             text, count = sheet(db, f'SELECT * FROM "{table}"')
             archive.writestr(f"other/{table}.csv", text)
             contents.append(f"other/{table}.csv ({count:,}): As Ledger stores it, with amounts in cents.")
+        _, lost = receipts.pack(db, archive)
+        if lost:
+            contents.append(f"Files that could not be found: {lost}. Restoring a backup can bring them back.")
         total = db.execute("SELECT coalesce(sum(cents),0) FROM lines WHERE cents>0").fetchone()[0]
         archive.writestr("README.txt", "\r\n".join([
             f"Books exported from Ledger on {date.today().isoformat()}. Amounts are US dollars. Files open in any spreadsheet.",
             f"Debits and credits in journal.csv each add up to {dollars(total)}.",
             "Text that starts with =, +, - or @ has an apostrophe in front so a spreadsheet doesn't run it.",
             "The change history isn't here. An owner can download it in a backup.", "", *contents, ""]))
-    return output.getvalue()
+    output.seek(0)
+    return output

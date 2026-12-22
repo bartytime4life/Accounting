@@ -26,7 +26,10 @@ class Export(unittest.TestCase):
     def send(self, path, body, status=201):
         reply = app.act(self.db, path, body)
         self.assertEqual(reply[1], status, reply[0])
-        return reply[0]
+        if path != "/export":
+            return reply[0]
+        with reply[0] as file:
+            return file.read()
 
     def test_everything_is_there_and_adds_up(self):
         self.send("/tax-rates", dict(name="City", percent="8.25"))

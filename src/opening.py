@@ -117,6 +117,8 @@ def undo(db):
         raise ValueError("A bank reconciliation uses these balances. Reopen it and undo its matches first.")
     if db.execute(f"SELECT 1 FROM credits WHERE document IN {ours}").fetchone():
         raise ValueError("A credit is recorded against an opening invoice or bill, so these balances must stay.")
+    if db.execute(f"SELECT 1 FROM receipts WHERE document IN {ours}").fetchone():
+        raise ValueError("A file is attached to an opening invoice or bill. Remove it first.")
     entries = [r[0] for r in db.execute("SELECT entry FROM opening_entries")]
     db.execute("DELETE FROM opening_entries")
     for table, column in (("document_items", "document"), ("documents", "id"), ("lines", "entry"), ("journal", "id")):

@@ -1,6 +1,7 @@
 import csv
 import json
 import re
+import shutil
 import sqlite3
 from contextlib import closing
 from datetime import date
@@ -8,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, opening, repeating, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, opening, receipts, repeating, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, opening, repeating, tax
+    import bank, billing, closed_books, contacts, estimating, importing, opening, receipts, repeating, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -65,6 +66,7 @@ def initialize(db, accounts=STARTER, roles=None):
     closed_books.initialize(db)
     repeating.initialize(db)
     estimating.initialize(db)
+    receipts.initialize(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
@@ -111,6 +113,9 @@ def save(db, route, obj):
         if route == "/estimates":
             db.execute("BEGIN IMMEDIATE")
             return estimating.save(db, obj, field, amount)
+        if route == "/receipts":
+            db.execute("BEGIN IMMEDIATE")
+            return receipts.save(db, obj, field)
         if route == "/repeats":
             db.execute("BEGIN IMMEDIATE")
             return repeating.save(db, obj, field, amount, post)
@@ -197,16 +202,18 @@ def snapshot(db):
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
-                    closed=closed_books.through(db), repeats=repeating.rows(db), estimates=estimating.rows(db),
+                    closed=closed_books.through(db), repeats=repeating.rows(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts")
 
 
 def body_limit(path):
+    if path == "/receipts":
+        return 4400000  # A 3 MB file as text, and its name.
     return 4194304 if path in ("/pdf", "/bank", "/import", "/import/files") else 1048576 if path == "/opening" else 65536
 
 
@@ -255,15 +262,25 @@ def act(db, path, body):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, data, status=200, mime="application/json"):
-        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+    def reply(self, data, status=200, mime="application/json", shown=None):
+        stream = hasattr(data, "read")  # An export is a file, because it can be larger than memory.
+        body = data if stream or isinstance(data, bytes) else json.dumps(data).encode()
+        size = data.seek(0, 2) if stream else len(body)
         self.send_response(status)
-        self.send_header("Content-Type", mime if mime in ("application/pdf", "application/zip") else mime + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Type", mime if mime in ("application/pdf", "application/zip", "image/jpeg", "image/png") else mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(size))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if shown:
+            self.send_header("Content-Disposition", shown)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
         self.end_headers()
-        self.wfile.write(body)
+        if stream:
+            with data:
+                data.seek(0)
+                shutil.copyfileobj(data, self.wfile)
+        else:
+            self.wfile.write(body)
 
     def allowed(self):
         host = f"127.0.0.1:{self.server.server_port}"
@@ -272,6 +289,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
             return self.reply("Use the local app address.", 403)
+        if self.path.startswith("/receipts/"):
+            with closing(connect()) as db:
+                found = receipts.read(db, self.path[10:])
+            return self.reply(found[0], mime=found[1], shown=found[2]) if found else self.reply("That file is not here.", 404)
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
@@ -280,6 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
                  "/repeating.js": ("repeating.js", "text/javascript"),
+                 "/receipts.js": ("receipts.js", "text/javascript"),
                  "/estimating.js": ("estimating.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),

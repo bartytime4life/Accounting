@@ -16,9 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import app, starters, twostep
+    from . import app, receipts, starters, twostep
 else:
     import app
+    import receipts
     import starters
     import twostep
 
@@ -527,6 +528,7 @@ class Store:
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
         with self.lock(company):
             self.copy_verified(self.books_dir / f"{company}.sqlite3", folder / name, verify)
+            receipts.copy_missing(receipts.folder(self.books_dir / f"{company}.sqlite3"), folder / "files")
         self.prune(company, protect)
         return name
 
@@ -552,6 +554,7 @@ class Store:
             safety = self.back_up(company, "safety", protect=name)
             try:
                 self.copy_verified(source, staged, verify)
+                receipts.copy_missing(source.parent / "files", receipts.folder(live))
                 # Bring the history forward before upgrading, because an upgrade adds to it.
                 with closing(sqlite3.connect(staged)) as db:
                     db.execute("ATTACH ? AS live", (str(live),))
@@ -605,6 +608,7 @@ class Store:
             newest = next(iter(self.backups(company)), None)
             if newest:
                 self.copy_verified(self.backup_dir / company / newest["name"], self.books_dir / f"{company}.sqlite3", verify)
+                receipts.copy_missing(self.backup_dir / company / "files", receipts.folder(self.books_dir / f"{company}.sqlite3"))
             else:
                 missing.append(name)
         # Last, so an interrupted recovery can simply be run again.

@@ -12,14 +12,16 @@ from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
+from wsgiref.util import FileWrapper
 
 if __package__:
-    from . import app, connections, dataroot, importing, tenancy, twostep
+    from . import app, connections, dataroot, importing, receipts, tenancy, twostep
 else:
     import app
     import connections
     import dataroot
     import importing
+    import receipts
     import tenancy
     import twostep
 
@@ -66,16 +68,21 @@ class Online:
         except Exception:
             traceback.print_exc(file=env["wsgi.errors"])
             data, status, kind, extra = "Something went wrong. Reload and check before retrying.", 500, JSON, []
-        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        stream = hasattr(data, "read")  # An export is a file, because it can be larger than memory.
+        body = data if stream or isinstance(data, bytes) else json.dumps(data).encode()
+        size = data.seek(0, 2) if stream else len(body)
         headers = [("Content-Type", kind if "/" in kind and not kind.startswith("text/") and kind != JSON
                     else kind + "; charset=utf-8"),
-                   ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
+                   ("Content-Length", str(size)), ("Cache-Control", "no-store"),
                    ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
                    ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "same-origin"),
                    *(extra[0] if extra else ())]
         if self.secure:
             headers.append(("Strict-Transport-Security", "max-age=31536000"))
         start(STATUS[status], headers)
+        if stream:
+            data.seek(0)
+            return env.get("wsgi.file_wrapper", FileWrapper)(data, 65536)
         return [body]
 
     # Helpers
@@ -215,10 +222,16 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/repeating.js", "/estimating.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/repeating.js", "/estimating.js", "/receipts.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
+            if path.startswith("/receipts/"):
+                with closing(store.books(key, user, path[:40])) as db:
+                    found = receipts.read(db, path[10:])
+                if not found:
+                    raise Stop(404, "That file is not here.")
+                return found[0], 200, found[1], [("Content-Disposition", found[2])]
             if path == "/books":
                 with closing(store.books(key, user, path)) as db:
                     return app.snapshot(db), 200, JSON
@@ -301,6 +314,8 @@ class Online:
         if path == "/repeats":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/repeats/{step}" if isinstance(step, str) else path
+        if path == "/receipts" and isinstance(data, dict) and "remove" in data:
+            label = "/receipts/remove"
         if path == "/opening" and isinstance(data, dict) and data.get("undo"):
             label = "/opening/undo"
         if label == "/export":
