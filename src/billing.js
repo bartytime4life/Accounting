@@ -14,7 +14,22 @@ function ageBalances(docs,today) {
   }
   return [...groups.values()].sort((a,b)=>a.total<b.total?1:a.total>b.total?-1:0)
 }
-if (typeof module!=='undefined') module.exports={ageBalances}
+
+// Cents from a typed amount, or null when it isn't one.
+function parseCents(raw) {
+  const [,whole,part='']=/^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(raw.trim())||[]
+  return whole===undefined?null:BigInt(whole+part.padEnd(2,'0'))
+}
+
+// Splits a payment over unpaid items in the order given. Returns the amount for each.
+function spreadPayment(docs,value) {
+  return docs.map(d=>{
+    const part=d.balance<value?d.balance:value
+    value-=part
+    return part
+  })
+}
+if (typeof module!=='undefined') module.exports={ageBalances,parseCents,spreadPayment}
 
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -45,6 +60,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       const status=d.void_entry?'Void':!balance?'Paid':late?'Overdue':paid?'Partial':'Open'
       return {...d,paid,balance,status,late}
     })
+    const wholes=new Map() // One payment can cover several items, so add up its parts.
+    for (const p of docs.flatMap(d=>d.payments)) wholes.set(p.id,(wholes.get(p.id)||0n)+BigInt(p.cents))
     const sum=items=>items.reduce((n,d)=>n+d.balance,0n)
     const open=docs.filter(d=>d.balance>0n)
     const overdue=open.filter(d=>d.late)
@@ -68,10 +85,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       const groups=ageBalances(docs,today)
       const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
       const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button></td>${cells(g.amounts,g.total)}
-        ${invoice?`<td><button data-statement="${g.contact}">↓ Statement</button></td>`:''}</tr>`).join('')
+        <td><div class="actions"><button data-settle="${g.contact}">${invoice?'Receive':'Record payment'}</button>${invoice?`<button data-statement="${g.contact}">↓ Statement</button>`:''}</div></td></tr>`).join('')
       const total=ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
-      el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',...(invoice?['']:[])],
-        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}${invoice?'<td></td>':''}</tr>`)}</div><p id="listError" role="alert"></p>`:
+      el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',''],
+        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`)}</div><p id="listError" role="alert"></p>`:
         `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`
     }
     let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
@@ -143,13 +160,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         const rate=rates.find(r=>r.id===Number(el('taxRate')?.value))
         for (const row of el('items').children) row.querySelector('.taxBox').hidden=!rate
         for (const row of el('items').children) {
-          const q=row.querySelector('.qty').value,raw=row.querySelector('.price').value.trim()
-          if (!/^[1-9][0-9]{0,5}$/.test(q) || !/^\d{1,10}(\.\d{1,2})?$/.test(raw)) {
+          const q=row.querySelector('.qty').value,price=parseCents(row.querySelector('.price').value)
+          if (!/^[1-9][0-9]{0,5}$/.test(q) || price===null) {
             el('billTotal').textContent='Enter a whole quantity and a unit price for each item.'
             return
           }
-          const [a,b='']=raw.split('.')
-          const value=BigInt(q)*BigInt(a+b.padEnd(2,'0'))
+          const value=BigInt(q)*price
           total+=value
           if (row.querySelector('.taxable').checked) base+=value
         }
@@ -200,7 +216,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     function details(d) {
       const rows=d.items.map(i=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}</small></td>
         <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
-      const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small></td>
+      const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
         ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
@@ -252,38 +268,66 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       'Void '+kind,fields=>['void',{document:d.id,...fields}])
     }
 
-    function payment(d) {
+    // Starts from one item, or from everything a customer or vendor has unpaid.
+    function payment(contact,chosen) {
+      const unpaid=open.filter(d=>d.contact===contact).sort((a,b)=>(b===chosen)-(a===chosen))
+      const first=unpaid.reduce((day,d)=>d.day<day?d.day:day,today), from=chosen?.day||first
       const used=new Set(books.documents.flatMap(x=>[x.id,...x.payments.map(p=>p.id)]))
+      const applied=e=>BigInt(e.lines.find(l=>l.code===control).cents)*(invoice?-1n:1n)
+      const covered=e=>unpaid.filter(d=>d.day<=e.day)
       const eligible=books.entries.filter(e=>{
-        if (used.has(e.id) || e.day<d.day || e.day>today || e.lines.length!==2) return false
-        const line=e.lines.find(l=>l.code===control)
-        if (!line || !e.lines.some(l=>cash.some(a=>a.code===l.code))) return false
-        const value=BigInt(line.cents)*(invoice?-1n:1n)
-        return value>0n && value<=d.balance
+        if (used.has(e.id) || e.day<from || e.day>today || e.lines.length!==2) return false
+        if (!e.lines.some(l=>l.code===control) || !e.lines.some(l=>cash.some(a=>a.code===l.code))) return false
+        return applied(e)>0n && applied(e)<=sum(covered(e))
       })
-      panel(invoice?'Record receipt':'Record bill payment',`<p>${title} ${esc(d.number)} · ${esc(d.party)}</p>
-        <p class="billTotal">Balance due ${money(d.balance)}</p>
+      panel(invoice?'Record receipt':'Record bill payment',`<p><b>${esc(names.get(contact))}</b> · ${money(sum(unpaid))} unpaid</p>
         <label>Payment source<select name="existing" id="existing">
         <option value="">Post a new payment</option>${eligible.map(e=>option(e.id,
-          '#'+e.id+' · '+e.day+' · '+money(BigInt(e.lines.find(l=>l.code===control).cents)*(invoice?-1n:1n))+' · '+e.memo)).join('')}</select></label>
-        <fieldset id="paymentFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose cash account</option>${accountOptions(cash)}</select></label>
-        <div class="docFields"><label>Payment date<input type="date" name="date" min="${d.day}" max="${today}" required value="${today}"></label>
-        <label>Payment amount<input name="amount" required inputmode="decimal" value="${decimal(d.balance)}"></label></div></fieldset>
-        <label>Reference (optional)<input name="reference" maxlength="80"></label>
+          '#'+e.id+' · '+e.day+' · '+money(applied(e))+' · '+e.memo)).join('')}</select></label>
+        <fieldset id="paymentFields"><div class="docFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose cash account</option>${accountOptions(cash)}</select></label>
+        <label>Payment date<input type="date" name="date" min="${from}" max="${today}" required value="${today}"></label></div></fieldset>
+        <fieldset id="applies"><legend>${unpaid.length>1?`${title}s this payment covers`:title}</legend>${unpaid.map(d=>`<div class="applyRow">
+          <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${d.due}<small>${money(d.balance)} unpaid</small></span></label>
+          <input aria-label="Amount for ${kind} ${esc(d.number)}" inputmode="decimal" maxlength="13" placeholder="0.00" value="${d===chosen?decimal(d.balance):''}"></div>`).join('')}</fieldset>
+        <p class="billTotal" id="payTotal" aria-live="polite"></p>
+        <label>Reference (optional)<input name="reference" maxlength="80" placeholder="Check number"></label>
         <p>${eligible.length} eligible existing postings. Select one above if already entered. This records a payment in Ledger only. No money moves.</p>`,
-      'Record payment',({existing,...fields})=>['payments',{document:d.id,...fields,...(existing?{existing:Number(existing)}:{})}])
-      el('existing').onchange=e=>{
-        const link=!!e.target.value
-        el('paymentFields').disabled=el('paymentFields').hidden=link
-        el('saveBill').textContent=link?'Link payment':'Record payment'
+      'Record payment',({existing,...fields})=>{
+        const applies=rows.flatMap(({tick,box},i)=>tick.checked?[{document:unpaid[i].id,amount:box.value.trim()}]:[])
+        if (!applies.length) throw Error(`Choose at least one ${kind}.`)
+        return ['payments',{...fields,applies,...(existing?{existing:Number(existing)}:{})}]
+      })
+      const rows=[...el('applies').querySelectorAll('.applyRow')].map(row=>({tick:row.querySelector('[type=checkbox]'),box:row.querySelector('[inputmode]')}))
+      const linked=()=>eligible.find(e=>e.id===Number(el('existing').value))
+      function update() {
+        const amounts=rows.filter(r=>r.tick.checked).map(r=>parseCents(r.box.value))
+        const total=amounts.reduce((n,v)=>n+(v||0n),0n), entry=linked()
+        el('billError').textContent=''
+        el('payTotal').textContent=amounts.includes(null)?`Enter an amount for each ${kind} you chose.`:
+          entry?`${money(total)} of the ${money(applied(entry))} payment applied`:`Total ${invoice?'received':'paid'} ${money(total)}`
       }
+      rows.forEach(({tick,box},i)=>{
+        tick.onchange=()=>{box.value=tick.checked?decimal(unpaid[i].balance):'';update()}
+        box.oninput=()=>{tick.checked=!!box.value.trim();update()}
+      })
+      el('existing').onchange=()=>{
+        const entry=linked()
+        el('paymentFields').disabled=el('paymentFields').hidden=!!entry
+        el('saveBill').textContent=entry?'Link payment':'Record payment'
+        if (entry) {
+          const parts=spreadPayment(unpaid.map(d=>d.day<=entry.day?d:{balance:0n}),applied(entry))
+          rows.forEach(({tick,box},i)=>{tick.checked=!!parts[i];box.value=parts[i]?decimal(parts[i]):''})
+        }
+        update()
+      }
+      update()
     }
     el('newDoc').onclick=newDoc
     if (el('letterhead')) el('letterhead').onclick=()=>letterhead()
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry,void:cancel,pdf,statement,party:who,view:tab}=b.dataset
+      const {detail,pay,entry,void:cancel,pdf,statement,settle,party:who,view:tab}=b.dataset
       if (tab) {
         grouped=tab==='1'
         for (const button of el('docViews').children) button.setAttribute('aria-pressed',button===b)
@@ -304,7 +348,11 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
       if (detail) details(docs.find(d=>d.id===Number(detail)))
       if (cancel) voidDoc(docs.find(d=>d.id===Number(cancel)))
-      if (pay) payment(docs.find(d=>d.id===Number(pay)))
+      if (pay) {
+        const d=docs.find(d=>d.id===Number(pay))
+        payment(d.contact,d)
+      }
+      if (settle) payment(Number(settle))
     }
   }
 }
