@@ -50,7 +50,8 @@ function cashFlow(books, start='', end='') {
       else other.push(l)
     }
     closing += net
-    if (e.day < start) { opening += net; continue }
+    // Balances brought from another system are where cash began, not money received.
+    if (e.day < start || e.opening) { opening += net; continue }
     if (!net) continue
     // Opposing noncash legs can include gains, trade-ins or unrelated offsets.
     // Do not manufacture gross receipts and payments from those legs.

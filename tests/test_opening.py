@@ -33,6 +33,7 @@ class Opening(unittest.TestCase):
                                            "2000": -5000, "2500": -40000, "3200": -85050})
         books = app.snapshot(self.db)
         self.assertEqual(books["opening"], dict(day="2025-12-31", entries=3))
+        self.assertTrue(all(e["opening"] for e in books["entries"]))
         self.assertEqual({d["number"]: d["total"] for d in books["documents"]}, {"7": "10050", "B1": "5000"})
         document = next(d["id"] for d in books["documents"] if d["number"] == "7")
         app.save(self.db, "/payments", dict(document=document, code="1000", date="2026-01-10", amount="100.50", request_id="p"))
