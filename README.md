@@ -34,7 +34,7 @@ Dates use the journal entry date. Each tab remembers its own selection until rel
 
 ## Cash flow and exports
 
-**Cash flow** uses the direct method. Beginning cash includes entries before the start date. Each in-period cash receipt or payment is grouped by the offsetting account. Select a line to inspect the full entry. Internal transfers and entries without a net change in cash are omitted. Record separate transactions separately to preserve gross receipts and payments.
+**Cash flow** uses the direct method. Beginning cash includes entries before the start date and any opening balances. Each in-period cash receipt or payment is grouped by the offsetting account. Select a line to inspect the full entry. Internal transfers and entries without a net change in cash are omitted. Record separate transactions separately to preserve gross receipts and payments.
 
 Use **Classify accounts** to check the mapping before relying on a statement. Changes apply to all dates. Checking and cash on hand default to Cash, equipment to Investing, and equity to Financing. Revenue, expenses, receivables, payables and the starter credit card default to Operating. Check credit card treatment against actual use. New assets and liabilities default to Review. Mark additional bank accounts as Cash and loans as Financing. Mixed entries with opposing noncash lines appear at their net cash amount under Needs review. Totals include those entries and remain provisional until reviewed.
 

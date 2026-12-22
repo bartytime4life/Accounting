@@ -167,8 +167,9 @@ def snapshot(db):
             fallback = {"Equity": "Financing", "Revenue": "Operating", "Expense": "Operating"}
             account["role"] = roles.get(code, defaults.get(code, fallback.get(kind, "Review")))
         index = {a["code"]: a for a in accounts}
-        entries = {r["id"]: dict(r, lines=[]) for r in db.execute(
-            "SELECT id,day,memo FROM journal ORDER BY day DESC,id DESC")}
+        entries = {r["id"]: dict(r, opening=bool(r["opening"]), lines=[]) for r in db.execute(
+            """SELECT id,day,memo,o.entry IS NOT NULL opening FROM journal
+               LEFT JOIN opening_entries o ON o.entry=id ORDER BY day DESC,id DESC""")}
         for row in db.execute("SELECT * FROM lines ORDER BY rowid"):
             index[row["code"]]["balance"] += row["cents"]
             entries[row["entry"]]["lines"].append(dict(code=row["code"], cents=str(row["cents"])))
