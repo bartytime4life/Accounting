@@ -118,7 +118,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 | `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](docs/connections.md) | none |
 | `LEDGER_PROXY` | Address of the HTTPS proxy, whose `X-Forwarded-For` is trusted for sign-in limits | none |
 
-To run it on your own server with HTTPS, follow [the server guide](docs/server.md).
+To run it on your own server with HTTPS, follow the guide for [Windows](docs/server-windows.md) or [Linux](docs/server.md).
 
 Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
 

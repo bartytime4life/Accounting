@@ -1,6 +1,6 @@
 # Run Ledger on your own server
 
-These steps put Ledger online for a pilot. They assume a Linux server that you control and that is always on.
+These steps put Ledger online for a pilot. They assume a Linux server that you control and that is always on. For Windows, use [the Windows guide](server-windows.md).
 
 ## Before you start
 
