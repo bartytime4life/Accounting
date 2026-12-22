@@ -49,6 +49,11 @@ def documents(db):
     return list(docs.values())
 
 
+# How an opening balance describes an invoice from before Ledger. Its journal date is the opening
+# date, so this is the only record of when the customer was actually billed.
+CARRIED = "Unpaid balance brought forward. Originally issued "
+
+
 def letterhead(db):
     """What the business prints on its invoices, or None until it's filled in."""
     row = db.execute("SELECT name,address,email,phone,payment FROM letterhead").fetchone()
@@ -72,11 +77,15 @@ def invoice(db, key):
     if not doc:
         raise ValueError("Unknown invoice.")
     paid = db.execute("SELECT coalesce(sum(cents),0) FROM payments WHERE document=?",(key,)).fetchone()[0]
-    return dict(number=doc['number'],party=doc['party'],issued=doc['day'],due=doc['due'],address=doc['address'] or '',
+    issued, items = doc['day'], [dict(r) for r in db.execute(
+        "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))]
+    if db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone() and items[0]['description'].startswith(CARRIED):
+        issued = items[0]['description'][len(CARRIED):].rstrip('.')
+        items[0]['description'] = "Unpaid balance brought forward"
+    return dict(number=doc['number'],party=doc['party'],issued=issued,due=doc['due'],address=doc['address'] or '',
                 email=doc['email'] or '',total=doc['total'],tax=doc['tax'],tax_name=doc['tax_name'],tax_rate=doc['tax_rate'],
                 paid=paid,void=bool(doc['void_entry']),balance=0 if doc['void_entry'] else doc['total']-paid,
-                items=[dict(r) for r in db.execute(
-                    "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))])
+                items=items)
 
 
 def iso(value):

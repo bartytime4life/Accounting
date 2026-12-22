@@ -7,10 +7,10 @@ from datetime import date
 
 if __package__:
     from . import contacts
-    from .billing import iso
+    from .billing import CARRIED, iso
 else:
     import contacts
-    from billing import iso
+    from billing import CARRIED, iso
 
 CLEARING = "3900"
 LIMIT = 1000
@@ -96,7 +96,7 @@ def save(db, obj, field, amount, post):
         db.execute("INSERT INTO documents(id,kind,number,party,due,total,contact) VALUES(?,?,?,?,?,?,?)",
                    (key, kind, number, party, due, value, contacts.find(db, kind, party)))
         db.execute("INSERT INTO document_items(document,description,code,quantity,price) VALUES(?,?,?,1,?)",
-                   (key, f"Unpaid balance brought forward. Originally issued {issued}.", CLEARING, value))
+                   (key, CARRIED + f"{issued}.", CLEARING, value))
         entries.append(key)
     db.executemany("INSERT INTO opening_entries VALUES(?)", ((e,) for e in entries))
 
