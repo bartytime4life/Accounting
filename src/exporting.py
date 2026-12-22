@@ -34,6 +34,8 @@ SHEETS = (
     ("items", "What each invoice and bill was for", """SELECT i.document "Invoice or bill entry", d.kind "Kind", d.number "Number",
         i.description "Description", i.code "Account code", i.quantity "Quantity", i.price "$Unit price", i.quantity*i.price "$Amount",
         CASE WHEN i.taxable THEN 'Yes' ELSE '' END "Taxable" FROM document_items i JOIN documents d ON d.id=i.document ORDER BY i.document,i.rowid"""),
+    ("bill-orders", "The Purchasing Manager order line each bill item was for", """SELECT o.document "Bill entry", d.number "Number",
+        o.item+1 "Item", o.purchase_order "Order", o.line "Order line" FROM bill_orders o JOIN documents d ON d.id=o.document ORDER BY o.document,o.item"""),
     ("payments", "Payments of invoices and bills. A payment that covers several has a row for each", """SELECT p.id "Entry", j.day "Date",
         p.document "Invoice or bill entry", d.kind "Kind", d.number "Number", p.code "Cash account", p.cents "$Amount", coalesce(p.reference,'') "Reference"
         FROM payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
@@ -52,8 +54,8 @@ SHEETS = (
         price "$Unit price", quantity*price "$Amount", CASE WHEN taxable THEN 'Yes' ELSE '' END "Taxable" FROM estimate_items ORDER BY estimate,rowid"""),
     ("contacts", "Customers and vendors", """SELECT name "Name", kind "Kind", email "Email", phone "Phone", address "Address",
         coalesce(terms,'') "Payment terms (days)", CASE WHEN exempt THEN 'Yes' ELSE '' END "Tax exempt",
-        CASE WHEN contractor THEN 'Yes' ELSE '' END "1099 contractor", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
-        FROM contacts ORDER BY kind,name,id"""),
+        CASE WHEN contractor THEN 'Yes' ELSE '' END "1099 contractor", CASE WHEN active THEN 'Yes' ELSE '' END "Active",
+        coalesce(vendor,'') "Purchasing Manager number" FROM contacts ORDER BY kind,name,id"""),
     ("tax-rates", "Sales tax rates", """SELECT name "Name", rate/10000.0 "Percent", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
         FROM tax_rates ORDER BY id"""),
     ("bank-statements", "Imported bank statements", """SELECT id "Statement", code "Account code", start "From", end "Through",
@@ -68,7 +70,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts"}
+         "receipts", "bill_orders"}
 
 
 def cell(value):
