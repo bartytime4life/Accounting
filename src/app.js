@@ -226,6 +226,7 @@ function startLedger() {
       $('#kind').innerHTML = '<option value="">All types</option>' + options(books.types)
       $('#status').textContent = ''
       render()
+      document.dispatchEvent(new Event('booksready'))
     } catch {
       $('#status').textContent = 'Unable to refresh books. Check the server and reload before posting.'
     }
@@ -254,6 +255,8 @@ function startLedger() {
   }})
   const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
     showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
+  const openOpening = createOpeningPanel({escapeText,money,load,getBooks:()=>books})
+  $('#opening').onclick = openOpening
   function render() {
     $('#exports').hidden = true
     download = null
@@ -263,7 +266,7 @@ function startLedger() {
       if (i === page) $('h1').textContent = button.textContent
     })
     $('#filters').hidden = page !== 0
-    $('#create').hidden = page !== 0
+    $('#create').hidden = $('#opening').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
     $('#post').hidden = page >= 7

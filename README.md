@@ -40,6 +40,17 @@ Use **Classify accounts** to check the mapping before relying on a statement. Ch
 
 Select **PDF** or **CSV** on the trial balance, balance sheet, income statement or cash flow tab. The download uses the displayed period. PDF shows negative amounts in parentheses. CSV uses signed USD decimals and a row type column. Filter to item rows before summing transaction detail and exclude reconciliation rows. Exports can contain private journal descriptions. Store them outside version control.
 
+## Opening balances
+
+Use **Chart of accounts → Opening balances** when a business already has records elsewhere.
+
+1. Choose the last day covered by the old system. It must come before the first entry in Ledger.
+2. Copy each balance from that day's trial balance into Debit or Credit. Mid-year, include income and expenses so far.
+3. List each unpaid invoice and bill instead of a receivables or payables balance. Later payments can then be recorded against them.
+4. If debits and credits differ, correct them or choose an equity account for the difference.
+
+Account 3900 holds the other side of the unpaid items and returns to zero. **Opening balances** also offers an undo until a payment or bank reconciliation uses them. Balances are typed in. Importing a file from another system is not included yet.
+
 ## Invoices and bills
 
 - **Invoices** tracks customer receivables. Post an invoice to debit 1100 Accounts receivable and credit the revenue accounts selected on its items. Invoice numbers are unique across customers.
@@ -65,6 +76,7 @@ Select **PDF** or **CSV** on the trial balance, balance sheet, income statement 
 Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then open <http://127.0.0.1:8766/>. Create an account and add a company. The single-user app and its `data/ledger.sqlite3` are separate and unchanged.
 
 - **Companies** each have their own database file. A person sees only the companies they created or were invited to.
+- **Setup** asks for the type of business and whether it provides services, products or both, then creates matching starter accounts. Partnerships get capital and draws accounts for each partner. Reports use the same titles for every type, including nonprofits.
 - **Owners** manage people and backups. **Bookkeepers** post, import and reconcile. **Accountants** view and export without changing anything. The server enforces roles on every request.
 - **Invitations** are links created under **Settings**. Ledger does not send email. A link works once, for whoever opens it, and expires after 7 days.
 - **Change history** records the person, time and before and after values of every change to the books, in the same transaction as the change. It cannot be edited in Ledger and survives a restore.

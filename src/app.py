@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing
+    from . import bank, billing, opening
 else:
-    import bank, billing
+    import bank, billing, opening
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -40,7 +40,7 @@ def connect(path=DB):
     return db
 
 
-def initialize(db):
+def initialize(db, accounts=STARTER, roles=None):
     db.executescript("""
         CREATE TABLE IF NOT EXISTS accounts(
             code TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, kind TEXT NOT NULL
@@ -61,9 +61,11 @@ def initialize(db):
     """)
     bank.initialize(db)
     billing.initialize(db)
+    opening.initialize(db)
     with db:
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
-            db.executemany("INSERT INTO accounts VALUES(?,?,?)", STARTER)
+            db.executemany("INSERT INTO accounts VALUES(?,?,?)", accounts)
+            db.executemany("INSERT INTO flow_roles VALUES(?,?)", (roles or {}).items())
 
 
 def field(obj, key, limit):
@@ -87,6 +89,9 @@ def save(db, route, obj):
         if route in ("/documents", "/payments"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post)
+        if route == "/opening":
+            db.execute("BEGIN IMMEDIATE")
+            return opening.save(db, obj, field, amount, post)
         if route == "/flows":
             if not isinstance(obj, dict) or not obj:
                 raise ValueError("Choose account classifications.")
@@ -164,14 +169,14 @@ def snapshot(db):
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
-                    documents=billing.documents(db))
+                    documents=billing.documents(db), opening=opening.status(db))
 
 
-ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments")
+ACTIONS = ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/opening")
 
 
 def body_limit(path):
-    return 4194304 if path in ("/pdf", "/bank") else 65536
+    return 4194304 if path in ("/pdf", "/bank") else 262144 if path == "/opening" else 65536
 
 
 def act(db, path, body):
@@ -193,7 +198,7 @@ def act(db, path, body):
     except (ValueError, csv.Error) as error:
         return str(error), 400, kind
     except sqlite3.IntegrityError:
-        if path in ("/documents", "/payments"):
+        if path in ("/documents", "/payments", "/opening"):
             return "Duplicate document number, payment reference or posting. Refresh and verify.", 409, kind
         return "Check for a duplicate account, repeated submission or unknown account.", 409, kind
     return True, 201, kind
@@ -220,7 +225,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/billing.js": ("billing.js", "text/javascript"),
+        files = {"/opening.js": ("opening.js", "text/javascript"),
+                 "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if self.path not in files:

@@ -15,3 +15,21 @@
   document.querySelector('header .bar > span').replaceWith(who)
   document.title = company+' · Ledger'
 }
+
+// A new company starts with one question.
+if (location.hash === '#welcome') document.addEventListener('booksready',() => {
+  history.replaceState(null,'',location.pathname)
+  const dialog = document.createElement('dialog')
+  dialog.innerHTML = `<h2>Your books are ready</h2>
+    <p>Is this business already running with records somewhere else?</p>
+    <div class="actions"><button class="primary" id="bring">Enter opening balances</button><button id="zero">Start from zero</button></div>
+    <p>You can enter opening balances later from Chart of accounts.</p>`
+  document.body.append(dialog)
+  dialog.onclick = event => {
+    if (!event.target.closest('button')) return
+    dialog.close()
+    if (event.target.id === 'bring') document.querySelector('#opening').click()
+  }
+  dialog.onclose = () => dialog.remove()
+  dialog.showModal()
+},{once:true})

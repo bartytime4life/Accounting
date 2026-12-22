@@ -16,9 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import app
+    from . import app, starters
 else:
     import app
+    import starters
 
 ROLES = ("owner", "bookkeeper", "accountant")
 SESSION_SECONDS = 14 * 86400
@@ -135,6 +136,9 @@ class Store:
                 CREATE TABLE IF NOT EXISTS attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key,at);
             """)
+            if "kind" not in {r["name"] for r in db.execute("PRAGMA table_info(companies)")}:
+                with db:
+                    db.execute("ALTER TABLE companies ADD COLUMN kind TEXT")
 
     def directory(self):
         return app.connect(self.root / "directory.sqlite3")
@@ -247,21 +251,23 @@ class Store:
 
     def membership(self, user, company):
         with closing(self.directory()) as db:
-            row = db.execute("""SELECT c.id,c.name,m.role FROM members m JOIN companies c ON c.id=m.company
+            row = db.execute("""SELECT c.id,c.name,c.kind,m.role FROM members m JOIN companies c ON c.id=m.company
                                 WHERE m.user=? AND m.company=?""", (user, company)).fetchone()
         if not row:
             raise Denied()
         return dict(row)
 
-    def create_company(self, user, name):
+    def create_company(self, user, name, kind="sole", sells="both", partners=None):
+        starter = starters.build(kind, sells, partners)
         name, company = app.field(dict(name=name), "name", 100), secrets.token_hex(8)
         with self.change() as db:
             if db.execute("SELECT count(*) FROM members WHERE user=? AND role='owner'",
                           (user["id"],)).fetchone()[0] >= COMPANY_LIMIT:
                 raise ValueError(f"One person can own up to {COMPANY_LIMIT} companies.")
-            db.execute("INSERT INTO companies(id,name) VALUES(?,?)", (company, name))
+            db.execute("INSERT INTO companies(id,name,kind) VALUES(?,?,?)", (company, name, kind))
             db.execute("INSERT INTO members VALUES(?,?,'owner')", (company, user["id"]))
-        self.note(company, user, "/companies", new=name)
+        with self.lock(company), closing(self.books(company, user, "/companies", starter)) as db:
+            self.write_note(db, new=name)
         return company
 
     def find_invite(self, db, token):
@@ -355,14 +361,14 @@ class Store:
         db.create_function("ledger_context", 1, lambda i: context[i])
         return db
 
-    def books(self, company, user, action):
+    def books(self, company, user, action, starter=()):
         """Open a company's books. Callers check membership first."""
         path = self.books_dir / f"{company}.sqlite3"
         with self.lock(company):
             db = self.open_file(path, user, action)
             if company not in self.ready:
                 try:
-                    app.initialize(db)
+                    app.initialize(db, *starter)
                     install_audit(db)
                 except BaseException:
                     db.close()
@@ -372,7 +378,9 @@ class Store:
             return db
 
     def note(self, company, user, action, old=None, new=None):
-        with closing(self.books(company, user, action)) as db:
+        # Hold the lock until the event is saved. A restore replaces the file, so an event
+        # written between its copy of the history and the swap would otherwise be lost.
+        with self.lock(company), closing(self.books(company, user, action)) as db:
             self.write_note(db, old, new)
 
     def write_note(self, db, old=None, new=None):
@@ -420,7 +428,8 @@ class Store:
         partial = target.with_suffix(".partial")
         partial.unlink(missing_ok=True)
         try:
-            with closing(sqlite3.connect(source)) as live, closing(sqlite3.connect(partial)) as copy:
+            # mode=rw refuses a missing source instead of creating an empty one.
+            with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=rw", uri=True)) as live, closing(sqlite3.connect(partial)) as copy:
                 live.backup(copy)
                 check(copy)
             os.chmod(partial, 0o600)
@@ -428,22 +437,22 @@ class Store:
         finally:
             partial.unlink(missing_ok=True)
 
-    def back_up(self, company, kind="daily"):
+    def back_up(self, company, kind="daily", protect=None):
         folder = private_dir(self.backup_dir / company)
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
         with self.lock(company):
             self.copy_verified(self.books_dir / f"{company}.sqlite3", folder / name, verify)
-        self.prune(company)
+        self.prune(company, protect)
         return name
 
-    def prune(self, company):
+    def prune(self, company, protect=None):
         """Keep 35 daily backups, the first of each of the last 12 months, and 20 of each other kind."""
         files = self.backups(company)
         daily = [b["name"] for b in files if b["kind"] == "daily"]
         months = {}
         for name in daily:
             months[name[:6]] = name
-        keep = set(daily[:35]) | set(sorted(months.values(), reverse=True)[:12])
+        keep = {protect} | set(daily[:35]) | set(sorted(months.values(), reverse=True)[:12])
         for kind in ("manual", "safety"):
             keep |= set([b["name"] for b in files if b["kind"] == kind][:20])
         for b in files:
@@ -455,7 +464,7 @@ class Store:
         source, live = self.backup_path(company, name), self.books_dir / f"{company}.sqlite3"
         staged = self.root / f"restore-{company}.sqlite3"
         with self.lock(company):
-            safety = self.back_up(company, "safety")
+            safety = self.back_up(company, "safety", protect=name)
             try:
                 self.copy_verified(source, staged, verify)
                 with closing(self.open_file(staged, user, "/backups/restore")) as db:

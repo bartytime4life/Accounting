@@ -2,6 +2,7 @@ import io
 import json
 import os
 import sqlite3
+import threading
 import time
 import unittest
 from contextlib import closing
@@ -52,7 +53,7 @@ class OnlineTest(unittest.TestCase):
         self.store = tenancy.Store(self.root)
         self.site = online.Online(self.store)
         self.owner = self.join("owner@example.com")
-        self.company = self.owner.post("/companies", name='Acme "&" <Co>')[1]
+        self.company = self.owner.post("/companies", name='Acme "&" <Co>', kind="sole", sells="both")[1]
         self.base = f"/c/{self.company}"
 
     def join(self, email):
@@ -145,7 +146,7 @@ class SignIn(OnlineTest):
 class Companies(OnlineTest):
     def test_books_are_separate(self):
         stranger = self.join("other@example.com")
-        theirs = stranger.post("/companies", name="Other")[1]
+        theirs = stranger.post("/companies", name="Other", kind="nonprofit", sells="both")[1]
         self.assertEqual(self.entry(self.owner, "one")[0], 201)
         self.assertEqual(self.entry(stranger, "two", base=f"/c/{theirs}")[0], 201)
         self.assertEqual(self.entries(), ["Sale one"])
@@ -165,7 +166,7 @@ class Companies(OnlineTest):
         report = dict(title="Balance sheet", period="All dates", note="", headers=["Code", "Description", "Amount"],
                       rows=[dict(style="item", values=["1000", "Cash", "1.00"])])
         self.assertTrue(viewer.post(self.base + "/pdf", **report)[1].startswith(b"%PDF"))
-        for path in ("/entries", "/accounts", "/flows", "/documents", "/payments", "/bank"):
+        for path in ("/entries", "/accounts", "/flows", "/documents", "/payments", "/bank", "/opening"):
             self.assertEqual(viewer.post(self.base + path, action="import")[0], 403, path)
         for browser in (clerk, viewer):
             for path in ("/team/invite", "/team/role", "/team/remove", "/team/cancel", "/backups/create", "/backups/restore"):
@@ -201,9 +202,34 @@ class Companies(OnlineTest):
         self.assertIn('data-company="Acme &quot;&amp;&quot; &lt;Co>" data-role="owner"', page)
         self.assertIn(f'src="{self.base}/company.js"', page)
         self.assertIn("</span></div></header>", page)
-        for name in ("app", "bank", "billing", "company"):
+        for name in ("app", "bank", "billing", "opening", "company"):
             self.assertEqual(self.owner.get(f"{self.base}/{name}.js")[0], 200)
             self.assertIn(f'src="{self.base}/{name}.js"', page)
+
+
+class Setup(OnlineTest):
+    def test_company_type_chooses_accounts(self):
+        self.assertEqual(self.owner.post("/companies", name="X", kind="other", sells="goods")[0], 400)
+        self.assertEqual(len(self.owner.get("/me")[1]["companies"]), 1)
+        key = self.owner.post("/companies", name="Pair", kind="partnership", sells="services", partners=["Ann", "Bo"])[1]
+        names = [a["name"] for a in self.owner.get(f"/c/{key}/books")[1]["accounts"]]
+        self.assertIn("Bo · Capital", names)
+        self.assertEqual(self.owner.get(f"/c/{key}/settings/data")[1]["kind"], "partnership")
+
+    def test_opening_balances_and_undo_are_in_history(self):
+        request = dict(date="2025-12-31", request_id="o", offset="3000", documents=[],
+                       lines=[dict(code="1000", debit="5", credit="")])
+        self.assertEqual(self.owner.post(self.base + "/opening", **request)[0], 201)
+        self.assertEqual(self.owner.post(self.base + "/opening", undo=True)[0], 201)
+        undone, entered = self.history()[:2]
+        self.assertEqual((undone["action"], entered["action"]), ("/opening/undo", "/opening"))
+        self.assertIn("journal", {r["item"] for r in undone["rows"] if r["change"] == "DELETE"})
+
+    def test_older_directory_is_upgraded(self):
+        with closing(sqlite3.connect(self.root / "directory.sqlite3")) as db:
+            db.execute("ALTER TABLE companies DROP COLUMN kind")
+        again = tenancy.Store(self.root)
+        self.assertIsNone(again.membership(1, self.company)["kind"])
 
 
 class History(OnlineTest):
@@ -274,6 +300,31 @@ class Backups(OnlineTest):
         self.assertGreaterEqual(self.owner.post(self.base + "/backups/restore", name=name)[0], 400)
         self.assertEqual(self.entries(), ["Sale one"])
         self.assertFalse(list(self.root.glob("restore-*")))
+
+    def test_restoring_the_oldest_safety_copy_keeps_it(self):
+        self.entry(self.owner, "one")
+        names = [self.store.back_up(self.company, "safety") for _ in range(20)]
+        self.entry(self.owner, "two")
+        self.assertEqual(self.owner.post(self.base + "/backups/restore", name=names[0])[0], 200)
+        self.assertEqual(self.entries(), ["Sale one"])
+        self.assertIn(names[0], {b["name"] for b in self.store.backups(self.company)})
+
+    def test_event_during_restore_is_kept(self):
+        self.entry(self.owner, "one")
+        name = self.store.back_up(self.company)
+        user = dict(id=1, name="Owner", email="owner@example.com")
+        worker = threading.Thread(target=self.store.note, args=(self.company, user, "/team/invite"), kwargs=dict(new="late"))
+        write_note = self.store.write_note
+
+        def during(db, old=None, new=None):
+            if new == name:  # The restore has copied the live history and is about to swap files.
+                worker.start()
+                worker.join(0.3)
+            write_note(db, old, new)
+        with mock.patch.object(self.store, "write_note", during):
+            self.store.restore(self.company, user, name)
+            worker.join()
+        self.assertEqual([g["action"] for g in self.history()[:2]], ["/team/invite", "/backups/restore"])
 
     def test_daily_schedule(self):
         daily = lambda: [b for b in self.store.backups(self.company) if b["kind"] == "daily"]
