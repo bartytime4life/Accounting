@@ -256,3 +256,14 @@ nav button{font-size:14px;padding-left:4px;padding-right:4px}
 .contractors td:nth-child(n+3){overflow-wrap:normal}
 .contractors .actions label{margin:0}
 @media(max-width:600px){.contractors :is(td,th){padding-left:4px;padding-right:4px;letter-spacing:0}.contractors table{font-size:13px;min-width:0}}
+.months{white-space:nowrap}
+.months td,.months thead th{text-align:right;font-variant-numeric:tabular-nums}
+.months td:nth-child(n){width:auto}
+.months :is(td,th){padding-left:12px;padding-right:12px;font-size:14px}
+.months tr>th:first-child{position:sticky;left:0;background:#fff;text-align:left;max-width:240px;white-space:normal;box-shadow:1px 0 #dce4e2}
+.months .group :is(th,td){background:#f1f6f4}
+.months :is(td,th):last-child{font-weight:700}
+@media(max-width:600px){.months tr>th:first-child{max-width:130px;min-width:110px}}
+.months .group>th:first-child{background:#f1f6f4}
+.months .total>th:first-child{background:#e6f6ef;font-size:14px}
+@media(min-width:601px){.months tr>th:first-child{min-width:170px}}
