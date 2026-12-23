@@ -1,4 +1,4 @@
-"""Guard the two Accounting servers. The browser only reports readiness, never field values."""
+"""Restart control and draft client loading for both Accounting servers."""
 import json
 import os
 from pathlib import Path
@@ -29,23 +29,25 @@ class Guard:
         self.pages = {}
         self.pending = self.restarting = False
         self.last_check = 0
-        if self.initial:
+        self.enabled = bool(self.initial or (Path.home() / 'Central Storage Backups/draft-sync.json').is_file())
+        if self.enabled:
+            names = ('disk-drafts.js', 'restart-client.js') if self.initial else ('disk-drafts.js',)
             self.client = b'\n'.join(Path(__file__).with_name(name).read_bytes()
-                                     for name in ('disk-drafts.js', 'restart-client.js'))
+                                     for name in names)
 
     def page(self, body, accept):
-        if not self.initial or 'text/html' not in accept:
+        if not self.enabled or 'text/html' not in accept:
             return body
         token = str(uuid.uuid4())
         tag = f'<script src="/_suite/{token}/client.js"></script>'.encode()
         with self.lock:
             body, count = re.subn(rb'<meta\s+charset=[^>]+>', lambda m: m[0] + tag, body, count=1, flags=re.I)
-            if count:
+            if count and self.initial:
                 self.pages[token] = 'loading'
             return body
 
     def control(self, path, method, site, page_id=None):
-        if not self.initial:
+        if not self.enabled:
             return None
         match = re.fullmatch(r'/_suite/([a-f0-9-]{36})/(client\.js|idle|editing|locked|closed|resume)', path)
         if not match:
@@ -55,6 +57,8 @@ class Guard:
             return b'Forbidden', 403, 'text/plain'
         if action == 'client.js':
             return self.client, 200, 'text/javascript'
+        if not self.initial:
+            return b'running', 200, 'text/plain'
         with self.lock:
             if action == 'resume' and page_id == token:
                 self.pages[token] = 'editing'

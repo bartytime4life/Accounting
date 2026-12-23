@@ -28,8 +28,7 @@
       if (!db) return;
       const tx = db.transaction('drafts', 'readwrite', {durability:'strict'});
       const store = tx.objectStore('drafts');
-      if (entry.deleted) store.delete(key);
-      else store.put(entry, key);
+      store.put(entry, key);
       tx.onabort = warning;
       tx.oncomplete = () => {
         try { if (localStorage.getItem(key) === raw) localStorage.removeItem(key); }
@@ -58,13 +57,89 @@
         if (!raw) continue;
         const pending = JSON.parse(raw);
         if (pending.time >= (entries.get(key)?.time || 0)) {
-          if (pending.deleted) entries.delete(key);
-          else entries.set(key, pending);
+          entries.set(key, pending);
           write(key, pending);
         }
       }
     } catch { warning(); }
-    return [...entries].sort((a,b) => b[1].time - a[1].time);
+    return entries;
+  }
+
+  async function exchange(state, body = {}, closing = false) {
+    const url = state.owner[0] === 'Ledger' ? new URL('api/suite-drafts', location.href) : '/api/suite-drafts';
+    const payload = JSON.stringify({owner:state.owner, ...body});
+    const reply = await fetch(url, {
+      method:'POST', cache:'no-store', credentials:'same-origin', redirect:'error',
+      headers:{'Content-Type':'application/json','X-Suite-Drafts':'1'}, body:payload,
+      signal:AbortSignal.timeout(6500), keepalive:closing && new Blob([payload]).size < 60000
+    });
+    if (!reply.ok) throw Error('Draft backup unavailable');
+    return reply.json();
+  }
+  function notice(state, text) {
+    if (state !== current) return;
+    if (!text) { state.message?.remove(); return; }
+    const message = state.message ||= document.createElement('p');
+    message.setAttribute('role','status');
+    message.textContent = text;
+    if (!message.isConnected) (document.querySelector('dialog[open]') || document.body).prepend(message);
+  }
+  async function flush(state, closing = false) {
+    clearTimeout(state.timer);
+    state.timer = null;
+    if ((!closing && state.sending) || !state.pending.size) return;
+    state.sending = true;
+    let delay = 400;
+    try {
+      for (const [slot,entry] of [...state.pending]) {
+        const result = await exchange(state,{slot,entry},closing);
+        if (result.status.startsWith('Google Drive unavailable')) {
+          notice(state,'Draft backed up locally. Retrying Google Drive.');
+          delay = 60000;
+          continue;
+        }
+        if (state.pending.get(slot) === entry) state.pending.delete(slot);
+        notice(state,'');
+      }
+    } catch {
+      notice(state,'Central draft backup unavailable. Keeping this browser copy and retrying.');
+      delay = 15000;
+    } finally {
+      state.sending = false;
+      if (state === current && state.pending.size && !closing)
+        state.timer = setTimeout(()=>flush(state),delay);
+    }
+  }
+  function save(state, key, entry) {
+    entry.time = state.time = Math.max(Date.now(), (state.time || 0)+1);
+    write(key, entry);
+    state.pending.set(key.slice(state.scope.length),entry);
+    if (!state.timer && !state.sending) state.timer = setTimeout(()=>flush(state),350);
+    if (entry.deleted) flush(state);
+  }
+  async function reconcile(state) {
+    const entries = await read(state.scope);
+    let remote = {};
+    try {
+      const result = await exchange(state);
+      remote = result.entries;
+      if (result.status.startsWith('Google Drive unavailable'))
+        notice(state,'Google Drive is unavailable. Using local drafts.');
+    } catch { notice(state,'Central drafts unavailable. Using browser copies.'); }
+    if (state !== current) return [];
+    for (const [slot,entry] of Object.entries(remote)) {
+      const key = state.scope + slot;
+      if (!state.pending.has(slot) && entry.time > (entries.get(key)?.time || 0)) {
+        write(key,entry);
+        entries.set(key,entry);
+      }
+    }
+    for (const [key,entry] of entries) {
+      const slot = key.slice(state.scope.length);
+      if (!state.pending.has(slot) && entry.time > (remote[slot]?.time || 0)) state.pending.set(slot,entry);
+    }
+    flush(state);
+    return [...entries].filter(([,entry])=>!entry.deleted).sort((a,b)=>b[1].time-a[1].time);
   }
 
   // Only one visible editor may own a disk slot. Separate tabs get separate drafts.
@@ -114,11 +189,11 @@
       label:node.getAttribute('aria-label') || node.name || node.labels?.[0]?.firstChild?.textContent?.slice(0,70) || node.id
     }));
     state.saved = true;
-    write(state.key, {time:Date.now(), context, items, focus:nodes.indexOf(document.activeElement)});
+    save(state,state.key, {context, items, focus:nodes.indexOf(document.activeElement)});
   }
   function discard() {
     if (current?.saved && !current.restoring) {
-      write(current.key, {time:Date.now(), deleted:true});
+      save(current,current.key, {deleted:true});
       current.saved = false;
     }
   }
@@ -136,7 +211,7 @@
     remove.type = 'button';
     remove.textContent = 'Discard recovered draft';
     const key = state.key;
-    remove.onclick = () => { write(key, {time:Date.now(), deleted:true}); box.remove(); };
+    remove.onclick = () => { save(state,key, {deleted:true}); box.remove(); };
     box.append(heading, notes, remove);
     (document.querySelector('dialog[open]') || document.body).prepend(box);
     state.box = box;
@@ -147,6 +222,8 @@
     return Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   }
   function stop() {
+    if (current) flush(current,true);
+    current?.message?.remove();
     current?.box?.remove();
     current?.release?.();
     current = null;
@@ -155,10 +232,10 @@
     const scope = prefix + JSON.stringify(owner) + ':';
     if (scope === current?.scope) return;
     stop();
-    const state = current = {scope, options, key:scope + unique(), saved:false};
+    const state = current = {scope, owner, options, key:scope + unique(), saved:false, pending:new Map()};
     try {
       await claim(state.key, state, true);
-      const entries = await read(scope);
+      const entries = await reconcile(state);
       if (state !== current || state.saved || !options.active()) return;
       let previous;
       try { previous = sessionStorage.getItem(scope); } catch { warning(); }
@@ -173,6 +250,7 @@
       if (state !== current || state.saved || !options.active()) return;
       try { sessionStorage.setItem(scope, state.key); } catch { warning(); }
       if (!entry) return;
+      state.time = entry.time;
       state.restoring = state.saved = true;
       try {
         if (!options.open(entry.context)) throw Error();
@@ -198,5 +276,7 @@
     try { capture(e.target); } catch { warning(); }
   });
   window.addEventListener('pagehide', e => { if (!e.persisted) stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && current) flush(current,true); });
+  window.addEventListener('online', () => { if (current) flush(current); });
   window.suiteDrafts = {start, stop, discard, save:() => capture()};
 })();

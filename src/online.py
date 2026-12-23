@@ -284,6 +284,15 @@ class Online:
             if method == "GET" and path in (None, "/", "/settings"):
                 return b"", 303, "text/html", [("Location", "/#two-step")]
             raise Stop(403, "This company requires two-step sign-in. Turn it on from All companies.")
+        if method == "POST" and path == "/api/suite-drafts":
+            if env.get("HTTP_X_SUITE_DRAFTS") != "1":
+                raise Stop(403, "Invalid request.")
+            if __package__:
+                from .suite_drafts import ledger
+            else:
+                from suite_drafts import ledger
+            data, status = ledger(self.body(env, 1048576), user["id"], key, role, user["email"])
+            return data, status, JSON
         if method == "GET":
             if path is None:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]

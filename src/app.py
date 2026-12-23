@@ -362,6 +362,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
+        if self.path == "/api/suite-drafts":
+            if not self.headers.get("Origin") or self.headers.get("X-Suite-Drafts") != "1":
+                return self.reply("Invalid request.", 403)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 1048576:
+                    raise ValueError()
+                if __package__:
+                    from .suite_drafts import ledger
+                else:
+                    from suite_drafts import ledger
+                return self.reply(*ledger(json.loads(self.rfile.read(size))))
+            except (ValueError, RecursionError):
+                return self.reply("Invalid draft.", 400)
         if self.path not in ACTIONS:
             return self.reply("Unknown action.", 404)
         try:
