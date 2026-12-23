@@ -224,7 +224,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       if (!response.ok) throw Error(await response.json())
       return response.json()
     }
-    const readOrders=()=>read('purchasing')
+    function readOrders() {return read('purchasing')} // Hoisted, because a bill's delivery is checked above.
     async function fromApp(what,ask,html) {
       const show=()=>{el('docList').innerHTML=html()}, chosen=tab
       if (shared) return show()

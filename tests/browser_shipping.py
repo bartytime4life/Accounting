@@ -1,4 +1,5 @@
 """Exercise the real Ledger UI with temporary books and synthetic outbox files."""
+import shutil
 import threading
 from contextlib import ExitStack
 from pathlib import Path
@@ -8,6 +9,7 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 from playwright.sync_api import expect, sync_playwright
 
 from tests.test_online import PASSWORD
+from tests.test_purchasing import FIXTURE, bill
 from tests.test_shipping import Shipping, back, invoice, publish, return_credit, sale, shipment
 
 
@@ -38,6 +40,9 @@ def example(case, parts):
     case.send_shipping(sent, arrival)
     item, = case.shipments()
     assert (item["to_invoice"], item["to_credit"]) == (3, 1), item
+    shutil.copytree(FIXTURE, case.out / "purchasing")
+    case.post("/purchasing/connect", on=True)
+    case.post("/documents", **bill((1, 60)))  # Only 50 arrived.
 
 
 def check(browser, width, height):
@@ -148,6 +153,8 @@ def check(browser, width, height):
         post("/documents")
         expect(page.locator("#docList")).to_contain_text("No matching shipments.")
         expect(page.locator(".metrics")).to_contain_text("$1,409.85")
+        page.locator('nav [data-page="8"]').click()
+        expect(page.locator("#docList")).to_contain_text("Awaiting delivery")
         assert not errors, errors
 
 
