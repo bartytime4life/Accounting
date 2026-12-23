@@ -99,7 +99,7 @@ class Repeating(unittest.TestCase):
         soon = (date.today() + timedelta(days=5)).isoformat()
         for change, message in [(dict(every="day"), "how often"), (dict(every=[]), "how often"), (dict(next="2026-01-31"), "Start after"),
                                 (dict(next="2026-02-30"), ""), (dict(last="2026-02-01"), "Start after"), (dict(terms=366), "terms"),
-                                (dict(terms=True), "terms"), (dict(document=9), "void"), (dict(action="x"), "Unknown"), (dict(next="2200-01-01"), "Start after")]:
+                                (dict(terms=True), "terms"), (dict(document=9), "void"), (dict(action="x"), "Unknown"), (dict(next="2200-01-01"), "year")]:
             with self.subTest(change=change):
                 self.refused(dict(self.begin, **change), message)
         self.send("/repeats", dict(self.begin, next=soon))

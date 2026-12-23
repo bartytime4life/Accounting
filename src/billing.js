@@ -340,6 +340,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <td>${itemQuantity(i)}</td><td>${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td>${readOnly?'':`<td><button type="button" data-undo="${p.id}">Undo</button></td>`}</tr>`).join('')
+      const emails=books.emails.filter(e=>e.document===d.id).map(e=>`Emailed to ${esc(e.recipient)} on ${new Date(e.sent.replace(' ','T')+'Z').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'})}`).join('<br>')
       const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${p.day} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
       const credits=d.credits.map(c=>`<tr><td>${c.day}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
@@ -353,7 +354,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         ${undone?`<h3>Undone payments</h3><ul>${undone}</ul>`:''}
         ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
         ${fileSection(filesOf(d.id),readOnly,esc)}
+        ${emails?`<p>${emails}</p>`:''}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
+        ${invoice && !readOnly && !d.void_entry && document.documentElement.dataset.mail?`<button type="button" data-email="${d.id}">Email</button>`:''}
         ${!readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!readOnly && !d.void_entry && d.credited<BigInt(d.total)?`<button type="button" data-credit="${d.id}">Credit or refund</button>`:''}
@@ -409,6 +412,19 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         dialog.inert=false
         el('billError').textContent=problem
       }
+    }
+
+    function emailInvoice(d) {
+      if (!books.letterhead?.email) {
+        el('billError').textContent='Add your email under Business details first. Your customers\' replies go there.'
+        return
+      }
+      const contact=contacts.find(c=>c.id===d.contact)
+      panel('Email invoice '+d.number,`<p>Sends the PDF to your customer now. Replies go to ${esc(books.letterhead.email)}.</p>
+        <label>To<input type="email" name="to" required maxlength="254" value="${esc(contact?.email||'')}"></label>
+        <label>Message (optional)<textarea name="message" rows="4" maxlength="1000" placeholder="Thanks for your business."></textarea></label>
+        <p><small>The email also gives the balance, the due date and how to pay.</small></p>`,
+      'Send email',fields=>['email-invoice',{document:d.id,...fields}])
     }
 
     function voidDoc(d) {
@@ -559,6 +575,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         const file=books.receipts.find(f=>f.id===Number(unfile))
         changeFiles(file.document,[()=>sendFile({remove:file.id})])
       }
+      if (b.dataset.email) emailInvoice(docs.find(d=>d.id===Number(b.dataset.email)))
       if (repeat) repeating.start(docs.find(d=>d.id===Number(repeat)))
       if (skip) repeating.confirm('skip',Number(skip))
       if (stop) repeating.confirm('stop',Number(stop))

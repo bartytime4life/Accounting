@@ -16,11 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import app, receipts, sharing, starters, twostep
+    from . import app, receipts, starters, twostep
 else:
     import app
     import receipts
-    import sharing
     import starters
     import twostep
 
@@ -144,7 +143,6 @@ class Store:
                 CREATE TABLE IF NOT EXISTS shipping(
                     id INTEGER PRIMARY KEY CHECK(id=1), company TEXT NOT NULL REFERENCES companies(id));
             """)
-            sharing.initialize(db)
             db.execute("""CREATE TABLE IF NOT EXISTS recovery_codes(
                 user INTEGER NOT NULL REFERENCES users(id), code TEXT NOT NULL, PRIMARY KEY(user,code))""")
             for table, column in (("companies", "kind TEXT"), ("companies", "two_step INTEGER NOT NULL DEFAULT 0"),
@@ -447,6 +445,12 @@ class Store:
         """Whether this company uses that app's files, and whether its owner may choose to."""
         with closing(self.directory()) as db:
             return self.link_state(db, app, company)
+
+    def linked_company(self, app):
+        """The company that uses that app's files, if any."""
+        with closing(self.directory()) as db:
+            row = db.execute(f"SELECT company FROM {app}").fetchone()
+            return row and row["company"]
 
     def link_state(self, db, app, company):
         row = db.execute(f"SELECT company FROM {app}").fetchone()

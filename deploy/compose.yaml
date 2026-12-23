@@ -9,7 +9,7 @@ services:
       LEDGER_SIGNUP: ${LEDGER_SIGNUP:-invite}
       # Only Caddy can reach this container, so its X-Forwarded-For can be trusted.
       LEDGER_PROXY: "*"
-    # Optional keys for connecting to other accounting software. See docs/connections.md.
+    # Optional keys for connecting to other accounting software, and for email. See docs/connections.md and docs/email.md.
     env_file:
       - path: connections.env
         required: false

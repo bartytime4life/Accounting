@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from src import app, outbox, sharing, shipping, starters
+from src import app, outbox, publishing, shipping, starters
 from tests.test_online import OnlineTest
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -112,7 +112,7 @@ class Shipping(OnlineTest):
         line = first["CUS-0001"]
         fields = json.loads((RULES / "records.json").read_text())["records"]["customer"]
         self.assertLessEqual(set(fields), set(line["record"]))
-        self.assertEqual((list(first), line["spec"], line["site"], line["by"][:2]), (["CUS-0001"], sharing.SPEC, "prairie-test", "u-"))
+        self.assertEqual((list(first), line["spec"], line["site"], line["by"][:2]), (["CUS-0001"], publishing.SPEC, "prairie-test", "u-"))
         self.assertEqual({k: line["record"][k] for k in ("name", "address", "terms_days", "status")},
                          dict(name="Bike Shop", address="1 Road", terms_days=30, status="active"))
         self.shipments()
@@ -125,7 +125,7 @@ class Shipping(OnlineTest):
                          [(2, "Bikes & Co", "inactive"), (1, "New one", "active")])
 
     def test_the_version_matches_the_shared_rules(self):
-        self.assertEqual(json.loads((RULES / "CHECKSUMS.json").read_text())["version"], sharing.SPEC)
+        self.assertEqual(json.loads((RULES / "CHECKSUMS.json").read_text())["version"], publishing.SPEC)
         records = json.loads((RULES / "records.json").read_text())
         self.assertEqual(list(outbox.SHIPPED), records["records"]["shipment_line"])
 
@@ -145,17 +145,17 @@ class Shipping(OnlineTest):
                          {"CUS-0001": ("Bike Shop", "active"), "CUS-0002": ("Later", "active"), "CUS-0003": ("Someone else", "active")})
 
     def test_a_problem_in_the_folder_never_blocks_bookkeeping(self):
-        folder = self.out / "ledger"
-        folder.mkdir()
-        (folder / "ledger.customer.000001.jsonl").write_text("someone else's\n")
         self.connect()
+        first = self.out / "ledger" / "ledger.customer.000001.jsonl"
+        original = first.read_bytes()
+        first.write_text("something else\n")
         self.post("/contacts", kind="customer", name="Second")
-        self.assertIn("Nothing was overwritten", self.owner.get(self.base + "/settings/data")[1]["shipping"]["error"])
-        self.assertIn("Nothing was overwritten", self.owner.get(self.base + "/shipping")[1]["problems"][0])
-        (folder / "ledger.customer.000001.jsonl").unlink()
+        self.assertIn("was changed after it was shared", self.owner.get(self.base + "/settings/data")[1]["shipping"]["error"])
+        self.assertIn("was changed after it was shared", self.owner.get(self.base + "/shipping")[1]["problems"][0])
+        first.write_bytes(original)
         self.shipments()
         self.assertEqual(len(self.shared()), 2)
-        with mock.patch.object(sharing.os, "replace", side_effect=OSError("disk full")):
+        with mock.patch.object(publishing.os, "replace", side_effect=OSError("disk full")):
             self.post("/contacts", kind="customer", name="Third")
         self.shipments()
         self.assertEqual(self.shared()["CUS-0003"]["rev"], 1)

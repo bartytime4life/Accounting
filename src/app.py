@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, jobs, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -74,6 +74,7 @@ def initialize(db, accounts=STARTER, roles=None):
         billing.initialize_payments(db)
         quantities.initialize(db)
         jobs.initialize(db)
+        mailing.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
         shipping.initialize(db)
@@ -151,9 +152,7 @@ def save(db, route, obj, shared=None):
             db.execute("INSERT INTO accounts VALUES(?,?,?)", (code, name, kind))
             return
 
-        day = field(obj, "date", 10)
-        if date.fromisoformat(day).isoformat() != day:
-            raise ValueError("Use YYYY-MM-DD.")
+        day = billing.iso(field(obj, "date", 10))
         memo = field(obj, "description", 200)
         token = field(obj, "request_id", 64)
         rows = obj.get("lines")
@@ -215,7 +214,8 @@ def snapshot(db):
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db),
-                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db))
+                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db),
+                    emails=mailing.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",

@@ -169,7 +169,7 @@ async function home() {
 const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
-  '/credits':'Credited an invoice or bill','/jobs':'Changed a job, or what is on it','/reverse':'Reversed a payment or entry',
+  '/credits':'Credited an invoice or bill','/jobs':'Changed a job, or what is on it','/email-invoice':'Emailed an invoice','/reverse':'Reversed a payment or entry',
   '/export':'Downloaded all the books as spreadsheets',
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',
@@ -228,10 +228,11 @@ async function settings() {
       <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +
-    (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them.'
+    (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them. Purchasing Manager shows which orders are billed and paid here.'
       : data.purchasing.available ? 'Show orders and deliveries from Purchasing Manager on the Bills page, and enter bills from them.'
       : 'Another company here reads these orders, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
-      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger reads them and never changes them.</p>
+      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger never changes Purchasing Manager's files. It shares only bills for those orders.</p>
+      ${data.purchasing.connected && data.purchasing.error ? `<p class="warning">Bills are not being shared: ${esc(data.purchasing.error)}</p>` : ''}
       ${data.purchasing.connected ? '<button id="orders" data-on="">Stop reading orders</button>' : data.purchasing.available ? '<button id="orders" data-on="1">Read orders</button>' : ''}`) : '') +
     (owner && data.shipping ? card(`<h2>Shipping &amp; Receiving</h2><p>${data.shipping.connected ? 'Shipments show under <b>Invoices → Shipments</b>. Everyone with access to this company can see them.'
       : data.shipping.available ? 'Show what was shipped to customers on the Invoices page, and create invoices from it.'
