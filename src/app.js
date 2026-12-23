@@ -370,6 +370,7 @@ function startLedger() {
   const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
     showEntry})
   const contactsPanel = createContactsPanel({escapeText,money,table,load,jobs:createJobsPanel({escapeText,money,table,load})})
+  const budgetsPanel = createBudgetsPanel({escapeText,money,decimal,table,load})
   const taxPanel = createTaxPanel({escapeText,money,load,pay(amount) {
     $('#post').click()
     form.elements.description.value = 'Sales tax payment'
@@ -412,6 +413,10 @@ function startLedger() {
     }
     if (page === 9) {
       contactsPanel($('#view'), books)
+      return
+    }
+    if (page === 12) {
+      budgetsPanel($('#view'), books)
       return
     }
     if (page === 7 || page === 8) {

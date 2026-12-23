@@ -275,7 +275,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.sign_in_page()
@@ -303,7 +303,7 @@ class Online:
                     return shipping.shipments(db, shared), 200, JSON
             if path == "/settings/data":
                 return dict(member, me=user["id"], **store.team(key),
-                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=self.publisher.errors.get("vendor_invoice") or self.publisher.errors.get("payment")),
+                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=next((e for e in map(self.publisher.errors.get, ("vendor_invoice", "payment", "budget")) if e), None)),
                             shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
                             backups=store.backups(key) if role == "owner" else []), 200, JSON
             if path.startswith("/backups/") and role == "owner":
@@ -387,14 +387,15 @@ class Online:
         return dict(records={**shipments["records"], **sales["records"]}, shipping_problems=shipments["problems"], problems=problems)
 
     def share_bills(self, key=None, user=None):
-        """Tell the other apps about bills and payments that changed. Runs after each action, and every minute for new deliveries."""
+        """Tell the other apps about bills, payments and budgets that changed. Runs after each action, and every minute for new deliveries."""
         key = key or self.store.linked_company("purchasing")
         if not key or not self.reads_orders(key):
             return
-        who = user or dict(id=0, name="Ledger", email="automatic")
+        who, by = user or dict(id=0, name="Ledger", email="automatic"), f"u-{user['id']}" if user else "ledger"
         try:
             with self.store.lock(key), closing(self.store.books(key, who, "/publish")) as db:
-                self.publisher.share(publishing.bills(db, key, self.shared.read()), publishing.payments(db, key), f"u-{user['id']}" if user else "ledger")
+                self.publisher.share(publishing.bills(db, key, self.shared.read()), publishing.payments(db, key), by)
+                self.publisher.share_budgets(publishing.budgets(db, key), by)
         except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
             self.publisher.errors["vendor_invoice"] = "The bills could not be read."
             print(f"Bills were not shared: {error}", file=sys.stderr, flush=True)
@@ -447,6 +448,8 @@ class Online:
         if path == "/repeats":
             step = data.get("action") if isinstance(data, dict) else None
             label = f"/repeats/{step}" if isinstance(step, str) else path
+        if path == "/budgets" and isinstance(data, dict) and data.get("remove") is True:
+            label = "/budgets/remove"
         if path == "/receipts" and isinstance(data, dict) and "remove" in data:
             label = "/receipts/remove"
         if path == "/opening" and isinstance(data, dict) and data.get("undo"):

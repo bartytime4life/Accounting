@@ -36,6 +36,12 @@ Posted entries cannot be edited in the app. To reverse a mistake, create a new e
 
 Dates use the journal entry date. Each tab remembers its own selection until reload. Clear a date for an open boundary. **All dates** includes future postings. Select an account to inspect matching journal entries. These are unadjusted reports. Manual closing entries affect the reported period like any other posting.
 
+## Budgets
+
+**Budgets** sets how much may go to one account in one period, and shows how much is used and left. Choose an expense account, or an asset you buy such as inventory or equipment. Used is everything posted to the account in the period, including unpaid bills, less voids, credits and reversals. An asset counts only what was bought, so using up stock doesn't lower it. Going over a budget never blocks an entry.
+
+In the online edition, when [Purchasing Manager is connected](#bills-for-orders-in-purchasing-manager), each budget has **Share with Production Demand Desk and the other apps**. It is off until you tick it. The desk can then use the budget as its purchasing budget. The account, dates and amount go to `outbox/ledger` in the shared folder, where anyone who can open the folder can read them. What was spent is not shared. Each shared budget keeps a number such as `BUD-0001`. Unticking or removing it tells the other apps to stop using it.
+
 ## Cash flow and exports
 
 **Cash flow** uses the direct method. Beginning cash includes entries before the start date and any opening balances. Each in-period cash receipt or payment is grouped by the offsetting account. Select a line to inspect the full entry. Internal transfers and entries without a net change in cash are omitted. Record separate transactions separately to preserve gross receipts and payments.

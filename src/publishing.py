@@ -1,6 +1,6 @@
 """Shares records with the other apps, as described in docs/alignment/outbox.md: the bills for Purchasing Manager's
-orders, so it can show which are billed and paid, the payments on those bills, which Operations checks against them, and
-customers, which sharing.py supplies. Bills without an order, and their payments, are not shared.
+orders, so it can show which are billed and paid, the payments on those bills, which Operations checks against them, the
+budgets someone chose to share, which Production Demand Desk plans with, and customers, which sharing.py supplies. Bills without an order, and their payments, are not shared.
 
 The files are the only record of what was shared, so a restored or replaced set of books can't disagree with them:
 whatever differs is published as a new version.
@@ -25,7 +25,8 @@ else:
 SPEC = "0.2.3"
 KIND = "vendor_invoice"
 PAYMENT = "payment"
-PREFIXES = {KIND: "VI", PAYMENT: "PAY", "customer": "CUS"}
+BUDGET = "budget"
+PREFIXES = {KIND: "VI", PAYMENT: "PAY", BUDGET: "BUD", "customer": "CUS"}
 CURRENCY = "USD"
 
 
@@ -77,7 +78,14 @@ def payments(db, company):
     return found
 
 
-def numbered(found, last, prefix):
+def budgets(db, company):
+    """Every budget someone chose to share. The shared rules list no statuses for budgets, so these use an item's: active or inactive."""
+    return {stable(company, b["key"]): dict(status="active", account=b["code"], name=b["name"], period_start=b["start"], period_end=b["end"],
+                                            amount=b["cents"], currency=CURRENCY, key=stable(company, b["key"]))
+            for b in db.execute("SELECT b.*, a.name FROM budgets b JOIN accounts a ON a.code=b.code WHERE b.shared ORDER BY b.id")}
+
+
+def numbered(found, last, prefix, gone="void"):
     """The records to share by number. One these books no longer have, for example after a restore, is withdrawn."""
     ids, number = {record["key"]: key for key, (_, record) in last.items()}, max((int(key.split("-")[1]) for key in last), default=0)
     changed = {}
@@ -85,7 +93,7 @@ def numbered(found, last, prefix):
         if key not in ids:
             number += 1
         changed[ids.get(key) or f"{prefix}-{number:04d}"] = record
-    return changed | {name: dict(record, status="void") for name, (_, record) in last.items() if record["key"] not in found}
+    return changed | {name: dict(record, status=gone) for name, (_, record) in last.items() if record["key"] not in found}
 
 
 class Publisher:
@@ -109,6 +117,9 @@ class Publisher:
             return numbered(paid, last, PREFIXES[PAYMENT])
 
         self._publish({KIND: named, PAYMENT: linked}, by)
+
+    def share_budgets(self, budgets, by):
+        self.publish(BUDGET, lambda last: numbered(budgets, last, PREFIXES[BUDGET], "inactive"), by)
 
     def publish(self, kind, records, by):
         """records takes the newest version of each shared before and returns all of them by number."""
