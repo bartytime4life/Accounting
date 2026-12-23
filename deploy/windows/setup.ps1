@@ -1,6 +1,6 @@
 # Installs or updates Ledger on Windows. See docs/server-windows.md.
 # Keep this file plain ASCII: Windows PowerShell 5.1 misreads anything else.
-param([string]$Domain)
+param([string]$Domain, [string]$SiteData)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2
@@ -48,6 +48,14 @@ if ($Domain -notmatch '^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z][a-zA
 }
 $Domain = $Domain.ToLower()
 
+# The folder Ledger shares with the other apps. The books stay in $data.
+if ($SiteData) {
+    if (-not [IO.Path]::IsPathRooted($SiteData) -or -not (Test-Path -LiteralPath "$SiteData\site.json" -PathType Leaf)) {
+        throw 'Give -SiteData the full path of the folder the other apps share. It must already hold site.json.'
+    }
+    $SiteData = (Resolve-Path -LiteralPath $SiteData).ProviderPath.TrimEnd('\')
+}
+
 foreach ($listener in @(Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue)) {
     $owner = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
     if ($owner -and $owner.Path -ne "$program\caddy.exe") {
@@ -78,6 +86,7 @@ try {
     Write-Host 'Installing what Ledger needs...'
     Invoke-Checked "$new\python\python.exe" @('-I', '-m', 'pip', 'install', '--quiet', '--no-cache-dir', '--disable-pip-version-check',
         '--no-warn-script-location', '--only-binary', ':all:', '-r', "$source\requirements.txt")
+    if ($SiteData) { Invoke-Checked "$new\python\python.exe" @('-I', "$new\run.py", 'check-site', $SiteData) }
 } finally {
     Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -114,6 +123,17 @@ if (Test-Path $settings) {
     $text = [IO.File]::ReadAllText($settings) -replace '(?m)^LEDGER_URL=[^\r\n]*', "LEDGER_URL=https://$Domain"
 } else {
     $text = [IO.File]::ReadAllText("$PSScriptRoot\settings.env.example") -replace '(?m)^LEDGER_URL=[^\r\n]*', "LEDGER_URL=https://$Domain"
+}
+if ($SiteData) {
+    # Ledger reads what the other apps share and writes only to its own folder there. It gets no access to their databases.
+    New-Item -ItemType Directory -Force "$SiteData\outbox\ledger" | Out-Null
+    Invoke-Checked icacls @($SiteData, '/grant', "${ledgerUser}:RX", '/Q')
+    Invoke-Checked icacls @("$SiteData\site.json", '/grant', "${ledgerUser}:R", '/Q')
+    Invoke-Checked icacls @("$SiteData\outbox", '/grant', "${ledgerUser}:(OI)(CI)RX", '/Q')
+    Invoke-Checked icacls @("$SiteData\outbox\ledger", '/grant', "${ledgerUser}:(OI)(CI)M", '/Q')
+    $line = "LEDGER_DATA_ROOT=$SiteData"
+    if ($text -match '(?m)^LEDGER_DATA_ROOT=') { $text = $text -replace '(?m)^LEDGER_DATA_ROOT=[^\r\n]*', $line.Replace('$', '$$') }
+    else { $text = $text.TrimEnd() + "`r`n`r`n# The folder shared with the other apps. See docs/server-windows.md.`r`n$line`r`n" }
 }
 [IO.File]::WriteAllText($settings, $text)
 Invoke-Checked icacls @($settings, '/grant', "${ledgerUser}:R", '/Q')

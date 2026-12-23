@@ -70,4 +70,30 @@ Wait-For { Test-Site } 'the site answers after an update'
 Assert ([IO.File]::ReadAllText("$data\settings.env") -eq $settings) 'the update keeps the settings'
 $link = & $ledger reset-password 'owner@example.com'
 Assert ("$link" -match 'https://ledger\.localhost/reset#') 'the account survived recovery and the update'
+
+# Join the folder the other apps share, using files Purchasing Manager wrote. The path has a space, as people's folders do.
+$site = 'C:\Site Data'
+New-Item -ItemType Directory "$site\outbox" | Out-Null
+$refused = $false
+try { & $setup -SiteData $site } catch { $refused = "$_" -match 'site\.json' }
+Assert $refused 'setup asks for site.json'
+Copy-Item "$PSScriptRoot\..\docs\alignment\site.example.json" "$site\site.json"
+Copy-Item "$PSScriptRoot\fixtures\purchasing" "$site\outbox\purchasing" -Recurse
+# Take away what Windows lets everyone do in a new folder, so only what setup grants counts.
+& icacls $site /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q
+& $setup -SiteData $site
+Wait-For { Test-Site } 'the site answers after joining the shared folder'
+$joined = [IO.File]::ReadAllText("$data\settings.env")
+Assert ($joined -match '(?m)^LEDGER_DATA_ROOT=C:\\Site Data\r?$') 'the shared folder is in the settings'
+$make = "import sys; sys.path.insert(0, sys.argv[1]); import tenancy; s = tenancy.Store(sys.argv[2], sys.argv[3]); s.create_company(dict(id=1, name='Pat Owner', email='owner@example.com'), 'Prairie Test')"
+& "$env:ProgramFiles\Ledger\python\python.exe" -I -c $make "$env:ProgramFiles\Ledger\src" "$data\data" "$data\backups"
+Assert ($LASTEXITCODE -eq 0) 'a company is added'
+& $ledger connect-purchasing 'Prairie Test'
+& $ledger connect-shipping 'Prairie Test'
+Assert ($LASTEXITCODE -eq 0) 'the company is connected to the other apps'
+Wait-For { Test-Path "$site\outbox\ledger\manifest.json" } 'Ledger reads the shared files and writes its own' 150
+& $setup
+Wait-For { Test-Site } 'the site answers after another update'
+Assert ([IO.File]::ReadAllText("$data\settings.env") -eq $joined) 'the update keeps the shared folder'
+Assert ((Get-Content "$data\logs\ledger.log" -Raw) -notmatch 'not shared|Shared files are off') 'sharing has no errors'
 Assert ((Get-Content "$data\logs\ledger.log" -Raw) -notmatch 'Traceback') 'the log has no errors'
