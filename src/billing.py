@@ -218,6 +218,8 @@ def price(db, obj, field, amount, kind, party):
         base += value if taxable else 0
         saved.append((desc,code,qty,each,taxable,per))
     contact, taxed, rate = contacts.find(db,kind,party), 0, None
+    if not db.execute("SELECT active FROM contacts WHERE id=?", (contact,)).fetchone()[0]:
+        raise ValueError("Reactivate this contact in Contacts before posting a new invoice or bill.")
     if obj.get('tax_rate') is not None:
         key = obj['tax_rate']
         rate = db.execute("SELECT id,name,rate FROM tax_rates WHERE id=? AND active",(key,)).fetchone() \

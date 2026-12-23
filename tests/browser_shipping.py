@@ -89,6 +89,16 @@ def check(browser, width, height):
         page.goto(origin + case.base + "/")
         expect(page.locator(".home")).to_be_visible()
         page.locator('nav [data-page="7"]').click()
+        if width == 1440:
+            page.locator('[data-view="5"]').click()
+            page.locator('#agingDate').fill("2099-12-31")
+            expect(page.locator('#agingResults')).to_contain_text("Difference $0.00")
+            expect(page.locator('#agingResults summary').first).to_be_visible()
+            for ext, signature in [('PDF', b'%PDF'), ('CSV', b'\xef\xbb\xbfReport')]:
+                with page.expect_download() as download:
+                    page.locator('#aging' + ext).click()
+                assert download.value.path().read_bytes().startswith(signature)
+                assert download.value.suggested_filename.endswith('2099-12-31.' + ext.lower())
         page.locator('[data-view="4"]').click()
         expect(page.locator("#docList")).to_contain_text("3 to invoice · 1 to credit")
         layout("shipments", "#docList .scroll")

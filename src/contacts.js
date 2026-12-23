@@ -63,7 +63,7 @@ function createContactsPanel({escapeText:esc,money,table,load,jobs}) {
       <label>Payment terms in days (optional)<input name="terms" type="number" min="0" max="365" value="${c?.terms ?? ''}"></label>
       ${kind === 'customer' ? `<label class="tick"><input type="checkbox" name="exempt" ${c?.exempt ? 'checked' : ''}>Exempt from sales tax</label>`
         : `<label class="tick"><input type="checkbox" name="contractor" ${c?.contractor ? 'checked' : ''}>Contractor who may need a 1099</label>`}
-      ${c ? `<label class="tick"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}>Active, so it's suggested on new ${kind === 'customer' ? 'invoices' : 'bills'}</label>
+      ${c ? `<label class="tick"><input type="checkbox" name="active" ${c.active ? 'checked' : ''}>Active, so it can be used on new ${kind === 'customer' ? 'invoices' : 'bills'}</label>
         <p>Invoices and bills already posted keep the name they were issued with.</p>` : ''}
       <p role="alert"></p><footer><button class="primary">Save ${kind}</button></footer></form>`
     dialog.onclick = null

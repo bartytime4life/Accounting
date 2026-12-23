@@ -349,6 +349,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/estimating.js": ("estimating.js", "text/javascript"),
                  "/shipping.js": ("shipping.js", "text/javascript"),
                  "/purchasing.js": ("purchasing.js", "text/javascript"),
+                 "/aging.js": ("aging.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}

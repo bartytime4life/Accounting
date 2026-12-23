@@ -260,10 +260,8 @@ function startLedger() {
   }
 
   let download
-  async function exportReport(format) {
-    if (!download) return
-    const data = download
-    const period = periods[page]
+  async function exportReport(format,data=download,period=periods[page]) {
+    if (!data) return
     const filename = [data.title.toLowerCase().replaceAll(' ','-'),period.start,period.end].filter(Boolean).join('_')
     $('#status').textContent = ''
     try {
@@ -411,7 +409,7 @@ function startLedger() {
     update()
   }})
   const showEntry = id => openPanel('Journal entry #'+id,articles(report.entries.filter(e => e.id === Number(id))))
-  const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
+  const billingPanel = createBillingPanel({exportReport,escapeText,money,decimal,table,load,
     showEntry})
   const contactsPanel = createContactsPanel({escapeText,money,table,load,jobs:createJobsPanel({escapeText,money,table,load})})
   const budgetsPanel = createBudgetsPanel({escapeText,money,decimal,table,load})

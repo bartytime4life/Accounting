@@ -81,7 +81,7 @@ function bindCreditRow({tick,box},suggested,returned,update) {
 }
 if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
 
-function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
+function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
   const el=id=>document.getElementById(id)
   const option=(v,text)=>`<option value="${v}">${esc(text)}</option>`
@@ -128,6 +128,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const difference=ledger-sum(open)
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today,kind})
     const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates',...(shipping?{4:'Shipments'}:{})}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
+    views[5]=invoice?'A/R aging':'A/P aging'
     if (!(tab in views)) tab=0
     shared=null
     // What each unpaid bill for an order is still waiting for: a list, or null when Ledger can't tell.
@@ -159,6 +160,33 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div class="billFilters" id="shipmentFilters" hidden><input type="search" aria-label="Search shipments" placeholder="Search shipment or customer" id="shipmentSearch">
       <select id="shipmentFilter" aria-label="Shipment status">${['Open','To invoice','Partly invoiced','To credit','Check returns','Invoiced','Returned','Closed','Cancelled','All'].map(s=>option(s,s)).join('')}</select>
       <span>From Shipping &amp; Receiving</span></div><div id="docList"></div>`
+    function aging() {
+      el('docList').innerHTML=`<div class="billFilters"><label>As of <input type="date" required id="agingDate" value="${today}"></label>
+        <button id="agingPDF">↓ PDF</button><button id="agingCSV">↓ CSV</button></div>
+        <div id="agingResults"></div>`
+      const date=el('agingDate'), results=el('agingResults')
+      function update() {
+        const valid=date.validity.valid && /^\d{4}-\d\d-\d\d$/.test(date.value)
+        el('agingPDF').disabled=el('agingCSV').disabled=!valid
+        if (!valid) {
+          results.textContent='Choose a valid reporting date.'
+          return
+        }
+        const r=agingReport(books,kind,date.value)
+        for (const format of ['pdf','csv']) {
+          el('aging'+format.toUpperCase()).onclick=()=>exportReport(format,agingExport(r,format,decimal),{end:r.asOf})
+        }
+        const cells=amounts=>amounts.map(n=>`<td>${n?signed(n):'–'}</td>`).join('')
+        const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}</summary>
+          ${g.items.map(d=>`<p>${esc(d.number)} · Due ${d.due} · ${signed(d.balance)}</p>`).join('')}
+          </details></td>${cells(g.amounts)}<td>${signed(g.balance)}</td></tr>`).join('')
+        results.innerHTML=`<p>Days past due · ${r.asOf} · USD</p><div class="ages">${table([party,...r.buckets,'Outstanding'],
+          rows+`<tr class="sum"><td>Total</td>${cells(r.totals)}<td>${signed(r.balance)}</td></tr>`)}</div>
+          <p class="${r.difference?'warning':''}">Account ${r.code} · ${signed(r.ledger)} · Difference ${signed(r.difference)}</p>`
+      }
+      date.oninput=update
+      update()
+    }
     function balances() {
       const groups=ageBalances(docs,today)
       const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
@@ -175,6 +203,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       el('orderFilters').hidden=tab!==3
       el('shipmentFilters').hidden=tab!==4
       el('newDoc').textContent='+ New '+(tab===2?'estimate':kind)
+      if (tab===5) return aging()
       if (tab===1) return balances()
       if (tab===3) return fromApp('orders',readOrders,()=>orderList({escapeText:esc,money,table,shared,filter:el('orderFilter').value,query:el('orderSearch').value.toLowerCase().trim(),readOnly}))
       if (tab===4) return fromApp('shipments',()=>read('shipping'),()=>shipmentList({escapeText:esc,table,shared,filter:el('shipmentFilter').value,query:el('shipmentSearch').value.toLowerCase().trim(),readOnly}))
