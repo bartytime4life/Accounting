@@ -62,6 +62,12 @@ def check(browser, width, height):
                 client, content = page.locator(target).evaluate("e => [e.clientWidth, e.scrollWidth]")
                 assert 0 < client <= width and content <= client + 1, (width, name, target, client, content)
             print(f"{width}x{height} {name} fits ({content}px of {client}px)", flush=True)
+            if selector == "#billingDialog":
+                submit = page.locator("#saveBill")
+                submit.scroll_into_view_if_needed()
+                expect(submit).to_be_in_viewport(ratio=1)
+                if page.locator(selector).evaluate("e => e.scrollTop > 0"):
+                    page.screenshot(path=Path("reports") / f"{width}-{name}-submit.png")
 
         def post(path):
             with page.expect_response(lambda r: r.url == origin + case.base + path) as response:
@@ -82,9 +88,12 @@ def check(browser, width, height):
         layout("shipments", "#docList .scroll")
         actions = page.locator(".shipmentActions button")
         expect(actions).to_have_count(3)
+        # A table can fit the viewport while buttons overlap the adjacent status cell.
+        cell = page.locator("td:has(.shipmentActions)").bounding_box()
         for action in actions.all():
             rect = action.bounding_box()
             assert rect and rect["x"] >= 0 and rect["x"] + rect["width"] <= width + 1, rect
+            assert rect["x"] >= cell["x"] - 1 and rect["x"] + rect["width"] <= cell["x"] + cell["width"] + 1, (rect, cell)
             if width <= 500:
                 assert rect["height"] >= 44, rect
 
@@ -116,5 +125,5 @@ def check(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         with playwright.chromium.launch(channel="chrome") as browser:
-            for viewport in [(1440, 900), (768, 1024), (390, 844), (320, 640)]:
+            for viewport in [(1440, 900), (1001, 900), (801, 900), (768, 1024), (390, 844), (320, 640)]:
                 check(browser, *viewport)

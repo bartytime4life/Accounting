@@ -66,7 +66,7 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
       (filter === 'Partly invoiced' && mixed(s))) &&
       [s.id,s.party,s.customer,s.reference].join(' ').toLowerCase().includes(query))
     .sort((a,b) => rank.indexOf(a.status)-rank.indexOf(b.status) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-  const body = rows.map(s => `<tr><td>${esc(s.id)}${s.reference ? `<small>Their order ${esc(s.reference)}</small>` : ''}</td>
+  const body = rows.map(s => `<tr><td>${esc(s.id)}${s.reference ? `<small>Ref. ${esc(s.reference)}</small>` : ''}</td>
     <td data-label="Customer">${esc(s.party || (s.customer ? `Customer ${s.customer} isn't in these books` : 'No customer given'))}<small>${esc(s.address || '')}</small>${s.problem ? `<small class="warning">${esc(s.problem)}</small>` : ''}</td>
     <td data-label="Shipped">${esc(s.date || '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
     <td data-label="Items">${s.lines.map(l => `${esc(l.description)}<small>${esc(shipmentLineSummary(l))}</small>${
