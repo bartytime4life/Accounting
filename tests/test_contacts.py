@@ -9,7 +9,7 @@ class Contacts(unittest.TestCase):
         self.db = app.connect(':memory:')
         self.addCleanup(self.db.close)
         app.initialize(self.db)
-        self.vendor = dict(kind='vendor',name='Office Co',terms=30,email='office@example.org')
+        self.vendor = dict(kind='vendor',name='Office Co',terms=30,email='office@example.com')
         self.bill = dict(kind='bill',number='B1',party='Office Co',date='2025-01-01',
                          due='2025-01-31',request_id='one',
                          items=[dict(description='Pens',price='2',quantity='1',code='6100')])

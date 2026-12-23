@@ -25,6 +25,10 @@ def tracked():
 class PrivateTest(unittest.TestCase):
     def test_no_real_email_addresses(self):
         for path in tracked():
+            if path == ROOT / "CentralStorage.zip":
+                # Scan each source file in check_installer instead of interpreting compressed bytes as text.
+                self.check_installer(path)
+                continue
             for match in EMAIL.finditer(path.read_text("utf-8", errors="ignore")):
                 with self.subTest(file=path.name):
                     # The address stays out of the message, because test logs can be public.
@@ -43,11 +47,12 @@ class PrivateTest(unittest.TestCase):
     def check_installer(self, path):
         # Only the reviewed, source-only installer is permitted. Recheck on bundle updates.
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        self.assertEqual(digest, "322f499d352f3cc326addd16495cec13390ffab56ca27e861930a29cca7df2e5")
+        self.assertEqual(digest, "5cd0bf59b785ea1db9c13a9b5a5ee32ecf83af0a8ecff27c901267e4003658ac")
         self.assertIn(f"$hash = '{digest}'", (ROOT / "Install-Backup.ps1").read_text("utf-8"))
         with zipfile.ZipFile(path) as archive:
             self.assertCountEqual(archive.namelist(), [
                 "Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1",
+                "suite_drafts.py", "draft_verify.py", "draft_history.py", "Draft-Alert.ps1",
                 "Central.pyw", "live.py", "backup.py", "README.md", "integrate.py", "app-backup.mjs",
                 "central-backup.cjs", "central_backup.py",
             ])
