@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import socket
 import sqlite3
 import threading
 import time
@@ -9,6 +10,8 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
+
+from waitress import create_server
 
 from src import app, online, tenancy
 
@@ -410,6 +413,27 @@ class Backups(OnlineTest):
         kept = {b["name"][:8] for b in self.store.backups(self.company)}
         self.assertEqual(len(kept), 46)
         self.assertLessEqual({f"2025{m:02}01" for m in range(1, 13)}, kept)
+
+
+class Opening(unittest.TestCase):
+    def test_a_second_launch_shows_the_ledger_already_open(self):
+        with TemporaryDirectory() as folder:
+            server = create_server(online.Online(tenancy.Store(Path(folder) / "data", Path(folder) / "backups")),
+                                   host="127.0.0.1", port=0)
+            port = server.socket.getsockname()[1]
+            self.addCleanup(server.close)
+            threading.Thread(target=server.run, daemon=True).start()
+            with mock.patch.object(online.sys, "argv", ["online.py", "--open"]), \
+                    mock.patch.dict(os.environ, {"PORT": str(port), "LEDGER_URL": f"http://127.0.0.1:{port}"}), \
+                    mock.patch.object(online.webbrowser, "open") as browser, mock.patch.object(online.tenancy, "Store") as store:
+                online.main()
+            browser.assert_called_once_with(f"http://127.0.0.1:{port}")
+            store.assert_not_called()
+
+    def test_nothing_is_open(self):
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.assertFalse(online.running(free.getsockname()[1]))
 
 
 if __name__ == "__main__":

@@ -9,7 +9,9 @@ import sqlite3
 import sys
 import threading
 import traceback
+import webbrowser
 from contextlib import closing
+from http.client import HTTPConnection, HTTPException
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
@@ -551,9 +553,26 @@ def share_forever(online, stop, every=60):
             return
 
 
+def running(port):
+    """Whether Ledger already answers on this port."""
+    try:
+        with closing(HTTPConnection("127.0.0.1", port, timeout=2)) as link:
+            link.request("GET", "/healthz")
+            reply = link.getresponse()
+            return reply.status == 200 and reply.read(5) == b"true"
+    except (OSError, HTTPException):
+        return False
+
+
 def main():
     setting = os.environ.get
     port = int(setting("PORT", "8766"))
+    # Launch.cmd passes this, so a second launch shows the Ledger that is already open.
+    show = sys.argv[1:] == ["--open"]
+    if show:
+        del sys.argv[1:]
+        if running(port):
+            return webbrowser.open(setting("LEDGER_URL", f"http://127.0.0.1:{port}"))
     try:
         folders, shared, mail = storage(setting), shared_files(setting), mailing.configured(setting)
     except ValueError as error:
@@ -610,6 +629,8 @@ def main():
           max_request_body_size=5 * 1024 * 1024, clear_untrusted_proxy_headers=True, **options)
     server.print_listen("Serving on http://{}:{}")
     request_startup_backup()
+    if show:
+        webbrowser.open(url)
     server.run()
 
 

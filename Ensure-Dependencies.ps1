@@ -35,6 +35,7 @@ try {
 }
 if ($Launch -or $Online) {
     $entry = if ($Online) { 'src\online.py' } else { 'src\app.py' }
-    & $python (Join-Path $PSScriptRoot $entry)
+    $options = @(if ($Online) { '--open' })
+    & $python (Join-Path $PSScriptRoot $entry) @options
     exit $LASTEXITCODE
 }
