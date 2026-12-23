@@ -41,7 +41,7 @@ These steps put Ledger online for a pilot. They assume a Linux server that you c
 
 Run the same `add-user` command for each business owner and send them their link privately. They add their own company and invite their own staff under **Settings**. Nobody else can sign up while `LEDGER_SIGNUP=invite`.
 
-If someone forgets their password:
+If someone forgets their password and [email](email.md) isn't set up:
 
 ```sh
 docker compose exec ledger python src/online.py reset-password person@example.com
@@ -57,7 +57,7 @@ Turn on two-step sign-in for yourself under **All companies**, and ask each owne
 
 To let businesses connect their old accounting software, follow [connections](connections.md). Importing from files works without it.
 
-To let businesses email invoices, follow [email](email.md).
+To let Ledger email invoices, password resets and invitations, follow [email](email.md).
 
 ## Set up off-site backups
 

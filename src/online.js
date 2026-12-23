@@ -1,6 +1,6 @@
 const page = document.querySelector('#page'), who = document.querySelector('#who')
 const esc = text => String(text ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
-const secret = location.hash.slice(1)
+const secret = location.hash.slice(1), mail = document.documentElement.dataset.mail
 const roles = {owner:'Owner',bookkeeper:'Bookkeeper',accountant:'Accountant (read-only)'}
 const roleOptions = chosen => Object.entries(roles).map(([k,v]) =>
   `<option value="${k}" ${k === chosen ? 'selected' : ''}>${v}</option>`).join('')
@@ -16,7 +16,7 @@ async function call(url,data) {
   const response = await fetch(url,data === undefined ? {} : {method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const result = await response.json()
-  if (response.status === 401 && !['/login','/signup','/invite','/reset'].includes(location.pathname)) location.href = '/login'
+  if (response.status === 401 && !['/login','/signup','/invite','/forgot','/reset'].includes(location.pathname)) location.href = '/login'
   if (!response.ok) throw Error(result)
   return result
 }
@@ -45,7 +45,7 @@ function signIn() {
       <input name="code" autocomplete="one-time-code" maxlength="40"></label>
     <button class="primary">Sign in</button></form>
     <p>New to Ledger? <a href="/signup${secret ? '#'+esc(secret) : ''}">Create an account</a></p>
-    <p class="note">Forgot your password? Ask whoever runs this Ledger site for a reset link.</p>`,'narrow')
+    <p class="note">Forgot your password? ${mail ? '<a href="/forgot">Reset it by email</a>' : 'Ask whoever runs this Ledger site for a reset link.'}</p>`,'narrow')
   submit(page.querySelector('form'), async data => {
     const result = await call('/auth/login',data)
     if (result.code) {
@@ -78,6 +78,16 @@ async function invitation() {
     `<p><a href="/signup#${esc(secret)}">Create an account</a> or <a href="/login#${esc(secret)}">sign in</a> to accept.</p>`),'narrow')
   if (info.email) submit(page.querySelector('form'), async () => {
     location.href = '/c/'+await call('/auth/accept',{token:secret})+'/'
+  })
+}
+
+function forgot() {
+  page.innerHTML = card(`<h1>Reset your password</h1><p>Ledger will email you a link to choose a new one.</p><form>${input('Email','email','email','autocomplete="username"')}
+    <button class="primary">Email me a link</button></form><p><a href="/login">Back to sign in</a></p>`,'narrow')
+  submit(page.querySelector('form'), async data => {
+    await call('/auth/forgot',data)
+    page.innerHTML = card(`<h1>Check your email</h1><p>If ${esc(data.email)} has a Ledger account, a link is on its way. It works for one hour.</p>
+      <p class="note">Nothing after a few minutes? Check your spam folder, or ask whoever runs this Ledger site.</p><p><a href="/login">Back to sign in</a></p>`,'narrow')
   })
 }
 
@@ -169,7 +179,7 @@ async function home() {
 const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
-  '/credits':'Credited an invoice or bill','/jobs':'Changed a job, or what is on it','/email-invoice':'Emailed an invoice','/reverse':'Reversed a payment or entry',
+  '/credits':'Credited an invoice or bill','/jobs':'Changed a job, or what is on it','/email':'Emailed a customer','/reverse':'Reversed a payment or entry',
   '/export':'Downloaded all the books as spreadsheets',
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',
@@ -183,7 +193,7 @@ const actions = {
   '/bank/import':'Imported a bank statement','/bank/match':'Matched a bank transaction','/bank/undo':'Undid a bank match',
   '/bank/sort':'Sorted bank transactions into accounts','/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
-  '/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
+  '/team/email':'Emailed an invitation','/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
   '/team/two-step':'Changed the two-step sign-in rule','/purchasing/connect':'Changed reading orders from Purchasing Manager','/shipping/connect':'Changed sharing with Shipping & Receiving','/shipping/numbers':'Gave customers a shared number','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
 }
 
@@ -220,7 +230,8 @@ async function settings() {
   page.innerHTML = card(`${data.kind ? `<p class="note">${esc(data.name)} · ${kinds[data.kind]}</p>` : ''}<h1>People</h1><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
       <tbody>${people}${open}</tbody></table></div>
       ${owner ? `<form id="invite"><div class="fields">${input('Invite someone (name or email)','label','text','maxlength="100"')}
-      <label>Role<select name="role">${roleOptions('bookkeeper')}</select></label><button class="primary">Create link</button></div></form>
+      <label>Role<select name="role">${roleOptions('bookkeeper')}</select></label><button class="primary">${mail ? 'Invite' : 'Create link'}</button></div></form>
+      ${mail ? '<p class="note">Enter an email address to have Ledger send the link. With a name, you send it yourself.</p>' : ''}
       <div id="link"></div>
       <label class="tick"><input type="checkbox" id="requireTwoStep" ${data.two_step ? 'checked' : ''}>Require two-step sign-in for everyone in this company</label>` : ''}
       <p class="note">Owners manage people and backups. Bookkeepers record and reconcile. Accountants can view and export everything but change nothing.</p>`) +
@@ -281,7 +292,14 @@ async function settings() {
   if (owner) submit(page.querySelector('#invite'), async (fields,form) => {
     const link = await call(base+'team/invite',fields)
     form.reset()
-    page.querySelector('#link').innerHTML = `<p>Send this link to ${esc(fields.label)}. It works once and expires in 7 days.</p>
+    let sent = ''
+    if (mail && /^\S+@\S+\.\S+$/.test(fields.label.trim())) {
+      try {
+        await call(base+'team/email',{to:fields.label,token:link.split('#')[1]})
+        sent = `Emailed to ${esc(fields.label)}. You can also send this link yourself.`
+      } catch (error) { sent = `The link wasn't emailed. ${error instanceof TypeError ? 'Could not reach Ledger.' : esc(error.message)} Send it to ${esc(fields.label)} yourself.` }
+    }
+    page.querySelector('#link').innerHTML = `<p>${sent || `Send this link to ${esc(fields.label)}.`} It works once and expires in 7 days.</p>
       <div class="copy"><input readonly aria-label="Invitation link" value="${esc(link)}"><button type="button">Copy</button></div>`
     const copy = page.querySelector('.copy')
     copy.querySelector('button').onclick = async event => {
@@ -293,5 +311,5 @@ async function settings() {
   await more()
 }
 
-const pages = {'/login':signIn,'/signup':signUp,'/invite':invitation,'/reset':reset,'/':home}
+const pages = {'/login':signIn,'/signup':signUp,'/invite':invitation,'/forgot':forgot,'/reset':reset,'/':home}
 Promise.resolve((pages[location.pathname] || settings)()).catch(fail)

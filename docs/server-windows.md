@@ -40,7 +40,7 @@ The program is in `C:\Program Files\Ledger`. The books, backups, logs and settin
 
 Run the same `add-user` command for each business owner and send them their link privately. They add their own company and invite their own staff under **Settings**. Nobody else can sign up while `LEDGER_SIGNUP=invite`.
 
-If someone forgets their password:
+If someone forgets their password and [email](email.md) isn't set up:
 
 ```powershell
 .\ledger reset-password person@example.com
@@ -65,7 +65,7 @@ Stop-ScheduledTask Ledger; Start-ScheduledTask Ledger
 
 To let businesses connect their old accounting software, add each system's keys to this file. [Connections](connections.md) explains how to get them. Importing from files works without it.
 
-To let businesses email invoices, follow [Email](email.md).
+To let Ledger email invoices, password resets and invitations, follow [Email](email.md).
 
 ## Set up off-site backups
 

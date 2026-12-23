@@ -1,6 +1,6 @@
-# Email invoices from Ledger
+# Email from Ledger
 
-Ledger sends invoices through an email service you choose. Any service that offers SMTP works, such as Resend, Postmark, Mailgun or Amazon SES. You need the web domain that Ledger runs on.
+Ledger sends invoices, estimates, statements, password reset links and invitations through an email service you choose. Without one, people download invoices, and you make reset links on the server. Any service that offers SMTP works, such as Resend, Postmark, Mailgun or Amazon SES. You need the web domain that Ledger runs on.
 
 1. Create an account with the service and add your domain. It shows a few DNS records. Add them where you manage your domain, then wait for the service to say the domain is verified.
 2. Find the service's SMTP details, and create a key or password for Ledger that can only send.

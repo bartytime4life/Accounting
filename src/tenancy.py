@@ -41,6 +41,10 @@ class Throttled(Exception):
     pass
 
 
+class UnknownEmail(ValueError):
+    pass
+
+
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -319,8 +323,9 @@ class Store:
         with self.change() as db:
             user = db.execute("SELECT id FROM users WHERE email=?", (clean_email(email),)).fetchone()
             if not user:
-                raise ValueError("No account uses that email.")
+                raise UnknownEmail("No account uses that email.")
             token = secrets.token_urlsafe(32)
+            db.execute("DELETE FROM resets WHERE expires<?", (int(time.time()),))
             db.execute("INSERT INTO resets VALUES(?,?,?)", (digest(token), user["id"], int(time.time()) + RESET_SECONDS))
             return token
 
@@ -370,7 +375,7 @@ class Store:
             row = self.find_invite(db, token)
         if not row:
             raise ValueError("This invitation has expired, was cancelled or was already used.")
-        return dict(company=row["name"], role=row["role"])
+        return dict(id=row["company"], company=row["name"], role=row["role"])
 
     def invite(self, company, user, role, label):
         if role not in ROLES:
