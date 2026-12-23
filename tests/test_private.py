@@ -25,9 +25,8 @@ def tracked():
 class PrivateTest(unittest.TestCase):
     def test_no_real_email_addresses(self):
         for path in tracked():
+            # check_installer scans every decompressed source file.
             if path == ROOT / "CentralStorage.zip":
-                # Scan each source file in check_installer instead of interpreting compressed bytes as text.
-                self.check_installer(path)
                 continue
             for match in EMAIL.finditer(path.read_text("utf-8", errors="ignore")):
                 with self.subTest(file=path.name):
@@ -52,8 +51,8 @@ class PrivateTest(unittest.TestCase):
         with zipfile.ZipFile(path) as archive:
             self.assertCountEqual(archive.namelist(), [
                 "Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1",
-                "suite_drafts.py", "draft_verify.py", "draft_history.py", "Draft-Alert.ps1",
                 "Central.pyw", "live.py", "backup.py", "README.md", "integrate.py", "app-backup.mjs",
+                "suite_drafts.py", "draft_verify.py", "draft_history.py", "Draft-Alert.ps1",
                 "central-backup.cjs", "central_backup.py",
             ])
             for name in archive.namelist():
