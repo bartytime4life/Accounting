@@ -1,7 +1,18 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 globalThis.itemAmount = require('../src/tax.js').itemAmount // On the page every script shares it.
-const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems,creditLimit,bindCreditRow} = require('../src/billing.js')
+const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems,creditLimit,creditAmounts,bindCreditRow} = require('../src/billing.js')
+
+test('return amounts ignore unrelated charges and payments, and subtract earlier credits by item', () => {
+  const d={items:[{price:'45000',quantity:2},{price:'1000',quantity:1}],credits:[],balance:0n}
+  const returned={items:[{item:0,quantity:1}]}
+  assert.deepEqual(creditAmounts(d,returned),[45000n,0n])
+  d.credits.push({items:[{item:0,cents:'70000'}]})
+  assert.deepEqual(creditAmounts(d,returned),[20000n,0n])
+  d.credits.push({items:[{item:0,cents:'20000'}]})
+  assert.deepEqual(creditAmounts(d,returned),[0n,0n])
+  assert.deepEqual(creditAmounts(d),[0n,1000n])
+})
 
 test('rechecking a return restores the unit credit, up to the remaining value', () => {
   const decimal = value => (Number(value)/100).toFixed(2)

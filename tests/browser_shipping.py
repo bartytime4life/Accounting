@@ -8,7 +8,7 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 from playwright.sync_api import expect, sync_playwright
 
 from tests.test_online import PASSWORD
-from tests.test_shipping import Shipping, back, invoice, publish, sale, shipment
+from tests.test_shipping import Shipping, back, invoice, publish, return_credit, sale, shipment
 
 
 class TestServer(ThreadingMixIn, WSGIServer):
@@ -20,14 +20,18 @@ class Quiet(WSGIRequestHandler):
         pass
 
 
-def example(case):
+def example(case, parts):
     case.connect()
-    bike = shipment()["record"]["lines"][0]
-    helmet = dict(bike, line=2, item="HELMET", description="Trail helmet", demand_signal="DS-0002")
+    bike = shipment(qty=sum(parts))["record"]["lines"][0]
+    helmet = dict(bike, line=2, item="HELMET", qty=4, description="Trail helmet", demand_signal="DS-0002")
     sent = shipment(lines=[bike, helmet], tracking="1Z" + "0123456789" * 5)
     publish(case.out, "desk", "demand_signal", sale(), sale("DS-0002", item="HELMET", price=1995))
     case.send_shipping(sent)
-    case.post("/documents", **invoice())
+    for n, qty in enumerate(parts, 1):
+        case.post("/documents", **invoice(qty, number=str(n), request_id=f"i{n}"))
+    if len(parts) > 1:
+        # A monetary credit exhausts invoice 1 without recording a physical return.
+        case.post("/credits", **return_credit(2, "900", returned=None, request_id="adjustment"))
     arrival = back("AV-0001", 1)
     lines = arrival["record"]["lines"]
     lines.append(dict(lines[0], line=2, po_line=2, item="HELMET", description="Trail helmet", demand_signal="DS-0002"))
@@ -41,7 +45,9 @@ def check(browser, width, height):
         case = Shipping()
         stack.callback(case.doCleanups)
         case.setUp()
-        example(case)
+        # Keep four bikes' worth outstanding in the single, split and multi-choice cases.
+        parts = (2, 2, 2) if width in (320, 1440) else (2, 4) if width in (390, 1001) else (4,)
+        example(case, parts)
         server = stack.enter_context(make_server("127.0.0.1", 0, case.site, server_class=TestServer, handler_class=Quiet))
         case.site.host = f"127.0.0.1:{server.server_port}"
         origin = case.site.origin = "http://" + case.site.host
@@ -102,13 +108,26 @@ def check(browser, width, height):
         layout("close", "#billingDialog")
         page.locator("#dismissBill").click()
         page.locator("[data-returned]").click()
+        if len(parts) == 3:
+            choices = page.locator(".returnChoices button")
+            expect(choices).to_have_count(2)
+            expect(choices.first).to_contain_text("Invoice 2")
+            expect(choices.last).to_contain_text("Invoice 3")
+            expect(page.locator("#saveBill")).to_have_count(0)
+            layout("choose-invoice", ".returnChoices")
+            choices.last.click()
+        expect(page.locator("#billingDialog h2")).to_have_text(f"Credit invoice {len(parts)}")
         box = page.locator("#creditItems [type=checkbox]")
         box.uncheck()
         box.check()
         expect(page.locator("#creditItems [inputmode=decimal]")).to_have_value("450.00")
-        expect(page.locator("#creditTotal")).to_contain_text("$1,350.00")
+        expect(page.locator("#creditTotal")).to_contain_text("New balance $450.00" if parts[-1] == 2 else "New balance $1,350.00")
         layout("credit", "#billingDialog")
         post("/credits")
+        books = page.request.get(origin + case.base + "/books")
+        assert books.ok, books.status
+        records = books.json()["return_credits"]
+        assert [(r["document"], r["quantity"]) for r in records] == [(len(parts), 1)], records
 
         expect(page.locator("[data-returned]")).to_have_count(0)
         page.locator("[data-shipment]").click()

@@ -22,18 +22,17 @@ function linesToInvoice(s) {
   return s.lines.map(l => ({...l,quantity:unitsLeft(l)})).filter(l => l.quantity > 0)
 }
 
-// The invoice to credit for returned units, with how many of each of its items. null when every unit on it was credited.
-function creditForReturn(s,books) {
+// A shipment line can span invoices. Each option draws on the same remaining units.
+function returnInvoices(s,books) {
   const back = new Map(s.lines.map(l => [l.line,Math.max(0,-unitsLeft(l))])), found = new Map()
   for (const o of books.invoice_shipments.filter(o => o.shipment === s.id && back.get(o.line))) {
     const d = books.documents.find(d => d.id === o.document)
-    if (d.void_entry) continue
+    if (!d || d.void_entry || !d.items[o.item]) continue
     const done = books.return_credits.filter(r => r.document === d.id && r.item === o.item).reduce((n,r) => n+r.quantity,0)
     const quantity = Math.min(back.get(o.line),Number(d.items[o.item].quantity)-done)
     if (quantity > 0) found.set(d.id,[...found.get(d.id)||[],{item:o.item,quantity}])
   }
-  const [first] = found
-  return first ? {document:first[0],items:first[1],reason:'Returned · '+s.returns.join(', ')} : null
+  return [...found].map(([document,items])=>({document,items,reason:'Returned · '+s.returns.join(', ')}))
 }
 
 // Where an invoice line differs from its shipment. price is null until an amount is entered.
@@ -80,4 +79,4 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
   return problems+(body ? `<div class="shipmentList">${table(['Shipment','Customer','Shipped','Items','Status','Actions'],body)}</div>`
     : `<p class="empty">${shared.shipments.length ? 'No matching shipments.' : 'Nothing has been shipped to customers yet.'}</p>`)
 }
-if (typeof module !== 'undefined') module.exports = {shipmentStatus,shipmentLineSummary,linesToInvoice,creditForReturn,shippedWarnings,shipmentList}
+if (typeof module !== 'undefined') module.exports = {shipmentStatus,shipmentLineSummary,linesToInvoice,returnInvoices,shippedWarnings,shipmentList}

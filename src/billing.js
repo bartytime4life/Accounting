@@ -59,6 +59,17 @@ function creditLimit(left,price,returned) {
   return value<left?value:left
 }
 
+// Ordinary credits reduce an item's value without settling any returned units.
+// Payments do not reduce that value, since a paid invoice can require a refund.
+function creditAmounts(d,returned) {
+  const left=d.items.map(itemAmount)
+  for (const c of d.credits) for (const i of c.items) left[i.item]-=BigInt(i.cents)
+  if (!returned) return left
+  const amounts=d.items.map(()=>0n)
+  for (const {item,quantity} of returned.items) amounts[item]=creditLimit(left[item],d.items[item].price,quantity)
+  return amounts
+}
+
 // The same suggestion applies on opening the form and after reselecting a line.
 function bindCreditRow({tick,box},suggested,returned,update) {
   tick.onchange=()=>{box.value=tick.checked?suggested:'';update()}
@@ -68,7 +79,7 @@ function bindCreditRow({tick,box},suggested,returned,update) {
     box.value=suggested
   }
 }
-if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,bindCreditRow}
+if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
 
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -465,17 +476,34 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       'Undo payment',fields=>['reverse',{entry:id,...fields}])
     }
 
-    // Takes amounts off an invoice or bill. Anything already paid beyond the new balance goes back as a refund.
+    // A return can fit several invoices with different prices or payments.
+    function creditReturn(s) {
+      const matches=returnInvoices(s,books)
+      if (!matches.length) return panel('Check the invoice','<p role="alert">This return has no matching invoice in the loaded books. Reload the page and check the shipment again.</p>')
+      const choices=matches.map(returned=>{
+        const d=docs.find(d=>d.id===returned.document)
+        return {d,returned,left:creditAmounts(d,returned)}
+      }).filter(choice=>choice.left.some(amount=>amount>0n))
+      if (!choices.length) return panel('Review previous credits',`<p>The returned items on shipment <b>${esc(s.id)}</b> have no value left to credit. Check the credits on the original invoices before closing the shipment.</p>`)
+      const open=({d,returned,left})=>credit(d,returned,left)
+      if (choices.length===1) return open(choices[0])
+      panel('Choose an invoice to credit',`<p>Shipment <b>${esc(s.id)}</b> · ${s.to_credit} ${s.to_credit===1?'unit':'units'} left to credit. Choose one invoice at a time. Item prices exclude tax.</p>
+        <div class="returnChoices">${choices.map(({d,returned,left})=>`<button type="button">
+          Invoice ${esc(d.number)} · ${esc(d.day)} · ${money(d.balance)} unpaid
+          ${returned.items.filter(r=>left[r.item]).map(({item,quantity})=>`<small>${esc(d.items[item].description)} · ${quantity} × ${money(BigInt(d.items[item].price))} · up to ${money(left[item])}</small>`).join('')}
+        </button>`).join('')}</div>`)
+      dialog.querySelectorAll('.returnChoices button').forEach((button,i)=>{button.onclick=()=>{
+        open(choices[i])
+        el('creditItems').querySelector('input').focus()
+      }})
+    }
+
     // returned is what came back on a shipment: the units of each item, and which returns they were.
-    function credit(d,returned) {
+    function credit(d,returned,left=creditAmounts(d,returned)) {
       const back=new Map(returned?.items.map(r=>[r.item,r.quantity]))
-      const left=d.items.map((i,n)=>{
-        const used=d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((sum,c)=>sum+BigInt(c.cents),0n)
-        return creditLimit(itemAmount(i)-used,i.price,back.get(n))
-      })
       const accounts=books.accounts.filter(a=>['Revenue','Expense'].includes(a.kind))
       panel('Credit '+kind+' '+d.number,`<p><b>${esc(d.party)}</b> · ${money(d.balance)} unpaid · ${money(d.paid)} paid</p>
-        <fieldset id="creditItems"><legend>What to credit${d.tax_rate?', before sales tax':''}</legend>${returned?.items.every(r=>!left[r.item])?'<p>These items were already credited in full. Close this and choose No credit needed on the shipment.</p>':''}${d.items.map((i,n)=>left[n]?`<div class="applyRow" data-item="${n}">
+        <fieldset id="creditItems"><legend>What to credit${d.tax_rate?', before sales tax':''}</legend>${d.items.map((i,n)=>left[n]?`<div class="applyRow" data-item="${n}">
           <label class="tick"><input type="checkbox"><span>${esc(i.description)}<small>${back.has(n)?`${back.get(n)} returned · `:''}${money(left[n])} left to credit${i.taxable?' · Taxable':''}</small></span></label>
           <input aria-label="Credit for ${esc(i.description)}" inputmode="decimal" maxlength="13" placeholder="0.00"></div>`:'').join('')}</fieldset>
         ${d.opening?`<label>Account<select name="account" required><option value="">Select account</option>${accountOptions(accounts)}</select><small>This came from before Ledger, so choose what the credit is for.</small></label>`:''}
@@ -586,11 +614,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         const o=shared[list].find(o=>o.id===id)
         fromOrderOrShipment(o,lines(o))
       }
-      if (b.dataset.returned) {
-        const found=creditForReturn(shared.shipments.find(s=>s.id===b.dataset.returned),books)
-        if (found) credit(docs.find(d=>d.id===found.document),found)
-        else panel('Check the invoice','<p role="alert">This return has no matching invoice in the loaded books. Reload the page and check the shipment again.</p>')
-      }
+      if (b.dataset.returned) creditReturn(shared.shipments.find(s=>s.id===b.dataset.returned))
       if (b.dataset.closeShipment) {
         const s=shared.shipments.find(s=>s.id===b.dataset.closeShipment)
         panel(closeShipmentLabel(s),`<p>Close shipment <b>${esc(s.id)}</b> with ${shipmentBalances(s)}. It opens again if those numbers change.</p>

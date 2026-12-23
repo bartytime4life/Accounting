@@ -172,6 +172,9 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing .Open,.billing .Tobill,.billing .Toinvoice,.billing .Tocredit{background:#e8f1ff;color:#245991}
 #billingDialog{width:min(850px,96vw);overflow-wrap:anywhere}
 #billingDialog h2{text-wrap:balance}
+.returnChoices{display:grid;gap:12px}
+.returnChoices button{text-align:left;min-height:44px;padding:14px;overflow-wrap:anywhere}
+.returnChoices small{font-weight:400;margin-top:4px}
 #billingDialog fieldset{margin:0;border:0;padding:0;min-width:0}
 .docFields,.docItem{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .docItem{grid-template-columns:2fr 2fr 85px 115px 38px;align-items:end;border-top:1px solid #dce4e2;padding-top:14px}
