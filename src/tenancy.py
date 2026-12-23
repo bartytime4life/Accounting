@@ -579,8 +579,24 @@ class Store:
         folder = private_dir(self.backup_dir / company)
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
         with self.lock(company):
-            self.copy_verified(self.books_dir / f"{company}.sqlite3", folder / name, verify)
-            receipts.copy_missing(receipts.folder(self.books_dir / f"{company}.sqlite3"), folder / "files")
+            source = self.books_dir / f"{company}.sqlite3"
+            files = folder / "files"
+
+            def check_snapshot(db):
+                verify(db)
+                # Publish the database only after all referenced files have been copied and verified.
+                receipts.copy_missing(receipts.folder(source), files)
+                # A scheduled backup may precede the first opening of a pre-attachment book.
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
+                    return
+                for digest, size in db.execute("SELECT DISTINCT hash, size FROM receipts"):
+                    if not re.fullmatch("[0-9a-f]{64}", digest):
+                        raise ValueError("Invalid receipt name.")
+                    path = files / digest
+                    if path.stat().st_size != size or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                        raise ValueError("Receipt failed verification.")
+
+            self.copy_verified(source, folder / name, check_snapshot)
         self.prune(company, protect)
         return name
 
