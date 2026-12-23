@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "note": "Required fields of each record in an outbox file. Modules may add fields; readers ignore fields they do not know.",
   "common": ["id", "status", "updated_at", "updated_by"],
   "records": {
@@ -29,7 +29,8 @@
     "ledger_posting": ["posting_date", "memo", "lines", "approved_by", "references"]
   },
   "optional": {
-    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference"],
+    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments"],
+    "shipment_line": ["description"],
     "receipt": ["arrival"]
   }
 }

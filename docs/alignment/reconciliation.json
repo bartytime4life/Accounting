@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "schedule": "nightly at 02:00 site time, and on demand",
   "rules": [
     "The job reads the four outboxes and changes no business record.",

@@ -155,8 +155,8 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing .Paid,.billing .Billed{background:#def4e9;color:#126245}
 .billing .Invoiced{background:#def4e9;color:#126245}
 .billing .Overdue{background:#ffeef1;color:#a03d4d}
-.billing .Partial,.billing .Billedearly{background:#fff0dc;color:#924f19}
-.billing .Open,.billing .Tobill{background:#e8f1ff;color:#245991}
+.billing .Partial,.billing .Billedearly,.billing .Partlyinvoiced,.billing .Cancelled{background:#fff0dc;color:#924f19}
+.billing .Open,.billing .Tobill,.billing .Toinvoice{background:#e8f1ff;color:#245991}
 #billingDialog{width:min(850px,96vw);overflow-wrap:anywhere}
 #billingDialog fieldset{margin:0;border:0;padding:0;min-width:0}
 .docFields,.docItem{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}

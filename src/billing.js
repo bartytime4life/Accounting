@@ -61,10 +61,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const accountOptions=list=>list.map(a=>option(a.code,a.code+' · '+a.name)).join('')
   const signed=n=>n<0n?'−'+money(-n):money(n)
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
-  const {role,company='',orders:ordering}=document.documentElement.dataset, readOnly=role==='accountant'
+  const {role,company='',orders:ordering,shipments:shipping}=document.documentElement.dataset, readOnly=role==='accountant'
   let reopen=null // An invoice or bill to show again once its files have changed.
-  let tab=0 // Which view is showing: all items, balances, estimates or orders.
-  let shared=null // Orders from Purchasing Manager, once read for the books being shown.
+  let tab=0 // Which view is showing: all items, balances, estimates, orders or shipments.
+  let shared=null // Orders or shipments from the other apps, once read for the books being shown.
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
   return function display(view,books,kind) {
@@ -94,8 +94,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today,kind})
-    if (tab===(invoice?3:2)) tab=0
-    const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates'}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
+    const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates',...(shipping?{4:'Shipments'}:{})}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
+    if (!(tab in views)) tab=0
     shared=null
     // What each unpaid bill for an order is still waiting for: a list, or null when Ledger can't tell.
     const fromOrder=new Set(ordering && !invoice?books.bill_orders.map(o=>o.document):[])
@@ -122,7 +122,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <span>All dates · USD</span></div>
       <div class="billFilters" id="orderFilters" hidden><input type="search" aria-label="Search orders" placeholder="Search order or vendor" id="orderSearch">
       <select id="orderFilter" aria-label="Order status">${['Not billed','To bill','Awaiting delivery','Billed early','Billed','All'].map(s=>option(s,s)).join('')}</select>
-      <span>From Purchasing Manager</span></div><div id="docList"></div>`
+      <span>From Purchasing Manager</span></div>
+      <div class="billFilters" id="shipmentFilters" hidden><input type="search" aria-label="Search shipments" placeholder="Search shipment or customer" id="shipmentSearch">
+      <select id="shipmentFilter" aria-label="Shipment status">${['Not invoiced','To invoice','Partly invoiced','Invoiced','Cancelled','All'].map(s=>option(s,s)).join('')}</select>
+      <span>From Shipping &amp; Receiving</span></div><div id="docList"></div>`
     function balances() {
       const groups=ageBalances(docs,today)
       const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
@@ -137,9 +140,11 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     function list() {
       el('docFilters').hidden=tab>0
       el('orderFilters').hidden=tab!==3
+      el('shipmentFilters').hidden=tab!==4
       el('newDoc').textContent='+ New '+(tab===2?'estimate':kind)
       if (tab===1) return balances()
-      if (tab===3) return orders()
+      if (tab===3) return fromApp('orders',readOrders,()=>orderList({escapeText:esc,money,table,shared,filter:el('orderFilter').value,query:el('orderSearch').value.toLowerCase().trim(),readOnly}))
+      if (tab===4) return fromApp('shipments',()=>read('shipping'),()=>shipmentList({escapeText:esc,table,shared,filter:el('shipmentFilter').value,query:el('shipmentSearch').value.toLowerCase().trim(),readOnly}))
       if (tab===2) return el('docList').innerHTML=estimateList({escapeText:esc,money,table,books,today,readOnly})
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
@@ -152,25 +157,26 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
     }
-    async function readOrders() {
-      const response=await fetch('purchasing')
+    async function read(url) {
+      const response=await fetch(url)
       if (!response.ok) throw Error(await response.json())
       return response.json()
     }
-    async function orders() {
-      const show=()=>{el('docList').innerHTML=orderList({escapeText:esc,money,table,shared,filter:el('orderFilter').value,query:el('orderSearch').value.toLowerCase().trim(),readOnly})}
+    const readOrders=()=>read('purchasing')
+    async function fromApp(what,ask,html) {
+      const show=()=>{el('docList').innerHTML=html()}, chosen=tab
       if (shared) return show()
-      el('docList').innerHTML='<p class="empty">Reading orders…</p>'
+      el('docList').innerHTML=`<p class="empty">Reading ${what}…</p>`
       let found
       try {
-        found=await readOrders()
+        found=await ask()
       } catch(err) {found={error:err instanceof TypeError?'Could not reach Ledger. Reload and try again.':err.message}}
-      if (tab!==3 || !root.isConnected) return
+      if (tab!==chosen || !root.isConnected) return
       if (found.error) return el('docList').innerHTML=`<p class="empty" role="alert">${esc(found.error)}</p>`
       shared=found
       show()
     }
-    el('orderSearch').oninput=el('orderFilter').onchange=list
+    el('orderSearch').oninput=el('orderFilter').onchange=el('shipmentSearch').oninput=el('shipmentFilter').onchange=list
     el('docSearch').oninput=()=>{only=null;list()}
     el('docFilter').onchange=list
     list()
@@ -204,13 +210,13 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     // An estimate uses the same form. from is the estimate to change, or to make an invoice from.
-    // order is a purchasing order the bill is for. Its items keep the order line they came from.
+    // order is the purchasing order a bill is for, or the shipment an invoice is for. Its items keep the line they came from.
     function newDoc(estimating,from,order) {
       const jobs=books.jobs.filter(j=>j.active)
       const past=pastItems(books,kind,new Set(categories.map(a=>a.code)))
       const parties=contacts.filter(c=>c.active).map(c=>c.name)
-      const number=order?'':from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
-      panel(estimating?from?'Edit estimate '+from.number:'New estimate':order?'Bill for order '+order.id:from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
+      const number=order && !invoice?'':from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
+      panel(estimating?from?'Edit estimate '+from.number:'New estimate':order?(invoice?'Invoice for shipment ':'Bill for order ')+order.id:from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
         <label>${party}<input name="party" maxlength="100" required list="parties"></label>
         <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
         <label>${estimating?'Estimate':title} number<input name="number" maxlength="40" required value="${esc(number)}"></label>
@@ -223,7 +229,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>${estimating?"An estimate doesn't change your books until you make it an invoice.":`Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.`}</small>`,
-      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(order?{order:order.id}:from && {estimate:from.id})}),...fields,...(!estimating && {job:fields.job?Number(fields.job):null}),tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
+      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(order?{[invoice?'shipment':'order']:order.id}:from && {estimate:from.id})}),...fields,...(!estimating && {job:fields.job?Number(fields.job):null}),tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
         ...(row.dataset.line && {line:Number(row.dataset.line)}),quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
         taxable:!!el('taxRate')?.value && row.querySelector('.taxable').checked
@@ -234,8 +240,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         for (const row of el('items').children) row.querySelector('.taxBox').hidden=!rate
         if (order) for (const row of el('items').querySelectorAll('[data-line]')) {
           const line=order.lines.find(l=>l.line===Number(row.dataset.line))
-          row.querySelector('.orderNote').innerHTML=esc(`${line.limit} ordered · ${line.received} received · ${line.billed} billed`)+
-            lineWarnings(line,Number(row.querySelector('.qty').value)||0,parseCents(row.querySelector('.price').value),money).map(n=>`<b>${esc(n)}</b>`).join('')
+          row.querySelector('.orderNote').innerHTML=esc(invoice?`${line.sent} shipped · ${line.invoiced} invoiced`:`${line.limit} ordered · ${line.received} received · ${line.billed} billed`)+
+            (invoice?shippedWarnings:lineWarnings)(line,Number(row.querySelector('.qty').value)||0,parseCents(row.querySelector('.price').value),money).map(n=>`<b>${esc(n)}</b>`).join('')
         }
         for (const row of el('items').children) {
           const q=parseQuantity(row.querySelector('.qty').value),price=parseCents(row.querySelector('.price').value)
@@ -276,7 +282,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
           row.querySelector('input').value=item.description
           row.querySelector('select').value=item.code
           row.querySelector('.qty').value=itemQuantity(item)
-          row.querySelector('.price').value=decimal(BigInt(item.price))
+          row.querySelector('.price').value=item.price===null?'':decimal(BigInt(item.price))
           row.querySelector('.taxable').checked=!!item.taxable || !from.tax_name
           if (item.line) {
             row.dataset.line=item.line
@@ -318,18 +324,19 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('billError').textContent=`This estimate charged ${from.tax_name}, which can't be used now. Check the sales tax before you save.`
     }
 
-    // The account comes from the last bill for this vendor, because orders don't have one.
-    function billOrder(o) {
-      const saved=contacts.find(c=>c.id===o.contact), party=saved?.name??o.party.trim().slice(0,100)
+    // The account comes from the last bill or invoice for this contact, because orders and shipments don't have one.
+    function fromOrderOrShipment(o,lines) {
+      const saved=contacts.find(c=>c.id===o.contact), party=saved?.name??(o.party||'').trim().slice(0,100)
       const last=docs.filter(d=>names.get(d.contact).toLowerCase()===party.toLowerCase() && !d.void_entry && !d.opening).sort((a,b)=>b.id-a.id)[0]
-      const code=categories.some(a=>a.code===last?.items[0].code)?last.items[0].code:''
-      newDoc(false,{party,items:linesToBill(o).map(l=>({...l,code}))},o)
+      const code=categories.some(a=>a.code===last?.items[0].code)?last.items[0].code:categories.length===1?categories[0].code:''
+      newDoc(false,{party,items:lines.map(l=>({...l,code}))},o)
     }
 
     function details(d) {
       const onJob=books.jobs.find(j=>j.id===books.entry_jobs.find(e=>e.entry===d.id)?.job)
-      const lines=new Map(books.bill_orders.filter(o=>o.document===d.id).map(o=>[o.item,o]))
-      const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · Order ${esc(lines.get(n).purchase_order)}, line ${lines.get(n).line}`:''}</small></td>
+      const lines=new Map([...books.bill_orders.map(o=>({...o,source:'Order '+o.purchase_order})),...books.invoice_shipments.map(o=>({...o,source:'Shipment '+o.shipment}))]
+        .filter(o=>o.document===d.id).map(o=>[o.item,o]))
+      const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · ${esc(lines.get(n).source)}, line ${lines.get(n).line}`:''}</small></td>
         <td>${itemQuantity(i)}</td><td>${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td>${readOnly?'':`<td><button type="button" data-undo="${p.id}">Undo</button></td>`}</tr>`).join('')
@@ -533,7 +540,10 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('docFilter').value='Unpaid'
         list()
       }
-      if (b.dataset.order) billOrder(shared.orders.find(o=>o.id===b.dataset.order))
+      for (const [id,list,lines] of [[b.dataset.order,'orders',linesToBill],[b.dataset.shipment,'shipments',linesToInvoice]]) if (id) {
+        const o=shared[list].find(o=>o.id===id)
+        fromOrderOrShipment(o,lines(o))
+      }
       const {invoice:accepted,revise,decline,reopen,estimatePdf}=b.dataset, estimate=id=>books.estimates.find(e=>e.id===Number(id))
       if (accepted) newDoc(false,estimate(accepted))
       if (revise) newDoc(true,estimate(revise))

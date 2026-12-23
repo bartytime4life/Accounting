@@ -1,4 +1,4 @@
-"""Reads the files Purchasing Manager shares, as described in docs/alignment/outbox.md.
+"""Reads the files the other apps share, as described in docs/alignment/outbox.md.
 
 Nothing here writes to the folder. A file that breaks a rule is refused whole, along with any later
 file of the same type, because a change could be missing between them.
@@ -21,14 +21,24 @@ COMMON = ("id", "status", "updated_at", "updated_by")
 FIELDS = {
     "vendor": ("name", "terms_days"),
     "purchase_order": ("vendor", "requisition", "author", "approvers", "due_date", "lines"),
+    "demand_signal": ("kind", "item", "qty", "due_date"),
+    "shipment": ("kind", "customer", "vendor", "ship_to", "shipped_date", "carrier", "tracking", "lines"),
 }
 LINE = ("line", "item", "qty", "price", "currency", "mr", "received_qty")
+SHIPPED = ("line", "demand_signal", "item", "qty", "stock_module")
 STATUSES = {
     "vendor": ("pending_approval", "active", "on_hold", "inactive"),
     "purchase_order": ("draft", "pending_approval", "issued", "in_transit", "partially_received", "received",
                        "closed_short", "rejected", "cancelled"),
+    "demand_signal": ("draft", "confirmed", "fulfilled", "cancelled"),
+    "shipment": ("draft", "packed", "shipped", "delivered", "cancelled"),
 }
-NAME = re.compile(r"purchasing\.([a-z]+(?:_[a-z]+)*)\.([0-9]{6})\.jsonl")
+# What Ledger reads from each app.
+SOURCES = {
+    "purchasing": ("Purchasing Manager", ("vendor", "purchase_order")),
+    "desk": ("Production Demand Desk", ("demand_signal",)),
+    "shipping": ("Shipping & Receiving", ("shipment",)),
+}
 UNLISTED_SECONDS = 600  # A file is listed moments after it is written, so only an old one is a problem.
 
 
@@ -57,6 +67,12 @@ def check(kind, record):
         need(text(record["name"]), "the vendor has no name")
         need(record["terms_days"] is None or whole(record["terms_days"]), "the payment terms are not a number of days")
         return
+    if kind == "demand_signal":
+        need(record.get("price") is None or whole(record["price"]) and record.get("currency") in CURRENCIES, "its price is not valid")
+        return
+    if kind == "shipment":
+        check_shipment(record)
+        return
     need(isinstance(record["vendor"], str) and re.fullmatch(IDS, record["vendor"], re.ASCII), "the vendor's number is not valid")
     lines = record["lines"]
     need(isinstance(lines, list) and lines, "it has no lines")
@@ -68,11 +84,32 @@ def check(kind, record):
     need(len({line["line"] for line in lines}) == len(lines), "two lines have the same number")
 
 
-class Outbox:
-    """The newest version of each vendor and order, with anything that could not be read."""
+def check_shipment(record):
+    def number(value):
+        return value is None or isinstance(value, str) and re.fullmatch(IDS, value, re.ASCII)
 
-    def __init__(self, folder, site):
-        self.folder, self.site = Path(folder), site
+    need(number(record["customer"]), "the customer's number is not valid")
+    need(record["status"] not in ("shipped", "delivered") or isinstance(record["shipped_date"], str)
+         and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", record["shipped_date"], re.ASCII), "the date it left is not valid")
+    need(all(record[name] is None or text(record[name]) for name in ("ship_to", "carrier", "tracking")),
+         "its address, carrier or tracking number is not valid")
+    lines = record["lines"]
+    need(isinstance(lines, list) and lines, "it has no lines")
+    for line in lines:
+        need(isinstance(line, dict) and all(name in line for name in SHIPPED), "a line is missing a field")
+        need(whole(line["line"]) and whole(line["qty"]) and line["qty"], "a quantity is not a whole number")
+        need(text(line["item"]) and number(line["demand_signal"]), "a line has no valid number")
+        need(line.get("description") is None or text(line["description"]), "a description is not valid")
+    need(len({line["line"] for line in lines}) == len(lines), "two lines have the same number")
+
+
+class Outbox:
+    """The newest version of each record one app shares, with anything that could not be read."""
+
+    def __init__(self, folder, site, module="purchasing"):
+        self.folder, self.site, self.module = Path(folder), site, module
+        self.app, self.kinds = SOURCES[module]
+        self.name = re.compile(module + r"\.([a-z]+(?:_[a-z]+)*)\.([0-9]{6})\.jsonl")
         self.guard, self.seen = threading.Lock(), {}
 
     def read(self):
@@ -80,18 +117,18 @@ class Outbox:
             return self.load()
 
     def load(self):
-        records, problems = {kind: {} for kind in FIELDS}, []
+        records, problems = {kind: {} for kind in self.kinds}, []
         try:
             listed = self.manifest()
         except FileNotFoundError:
-            return dict(records=records, problems=["Purchasing Manager hasn't shared any files yet."])
+            return dict(records=records, problems=[f"{self.app} hasn't shared any files yet."])
         except (OSError, ValueError, RecursionError) as error:
             reason = error if isinstance(error, Refused) else "it could not be read"
             return dict(records=records, problems=[f"manifest.json was refused: {reason}."])
         expected, stopped = {}, set()
         for name, kind, number, entry in listed:
             expected[kind] = expected.get(kind, 0) + 1
-            if kind not in FIELDS or kind in stopped:
+            if kind not in self.kinds or kind in stopped:
                 continue
             try:
                 need(number == expected[kind], f"file {expected[kind]:06d} is missing before it")
@@ -117,14 +154,14 @@ class Outbox:
     def manifest(self):
         data = json.loads((self.folder / "manifest.json").read_text(encoding="utf-8"))
         need(isinstance(data, dict) and isinstance(data.get("files"), list), "it is not a list of files")
-        need(data.get("module") == "purchasing", "it belongs to another module")
+        need(data.get("module") == self.module, "it belongs to another module")
         need(data.get("site") == self.site, "it belongs to another site")
         # A later 0.2.x only adds. Anything else could mean something different.
         need(isinstance(data.get("spec"), str) and re.fullmatch(r"0\.2\.\d+", data["spec"], re.ASCII), "this version of Ledger can't read its format")
         listed = []
         for entry in data["files"]:
             name = entry.get("name") if isinstance(entry, dict) else None
-            match = NAME.fullmatch(name) if isinstance(name, str) else None
+            match = self.name.fullmatch(name) if isinstance(name, str) else None
             need(match and whole(entry.get("bytes")) and isinstance(entry.get("sha256"), str), "an entry is not valid")
             listed.append((name, match[1], int(match[2]), entry))
         return sorted(listed, key=lambda item: item[1:3])
@@ -144,7 +181,7 @@ class Outbox:
         for row in content.decode("utf-8").removesuffix("\n").split("\n"):
             line = json.loads(row)
             need(isinstance(line, dict), "a line is not a record")
-            need((line.get("site"), line.get("module"), line.get("type")) == (self.site, "purchasing", kind), "a line belongs somewhere else")
+            need((line.get("site"), line.get("module"), line.get("type")) == (self.site, self.module, kind), "a line belongs somewhere else")
             key, rev, record = line.get("id"), line.get("rev"), line.get("record")
             need(isinstance(key, str) and re.fullmatch(IDS, key, re.ASCII) and whole(rev) and isinstance(record, dict) and record.get("id") == key,
                  "a line has no valid number")

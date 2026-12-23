@@ -184,7 +184,7 @@ const actions = {
   '/bank/sort':'Sorted bank transactions into accounts','/bank/opening':'Changed an opening item','/bank/finish':'Finished a reconciliation','/bank/reopen':'Reopened a reconciliation',
   '/bank/discard':'Discarded a statement draft','/team/invite':'Invited','/team/cancel':'Cancelled an invitation',
   '/team/join':'Joined the company','/team/role':'Changed a role','/team/remove':'Removed access',
-  '/team/two-step':'Changed the two-step sign-in rule','/purchasing/connect':'Changed reading orders from Purchasing Manager','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
+  '/team/two-step':'Changed the two-step sign-in rule','/purchasing/connect':'Changed reading orders from Purchasing Manager','/shipping/connect':'Changed sharing with Shipping & Receiving','/shipping/numbers':'Gave customers a shared number','/backups/create':'Made a backup','/backups/download':'Downloaded a backup','/backups/restore':'Restored a backup'
 }
 
 function change(group) {
@@ -233,6 +233,12 @@ async function settings() {
       : 'Another company here reads these orders, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
       <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger reads them and never changes them.</p>
       ${data.purchasing.connected ? '<button id="orders" data-on="">Stop reading orders</button>' : data.purchasing.available ? '<button id="orders" data-on="1">Read orders</button>' : ''}`) : '') +
+    (owner && data.shipping ? card(`<h2>Shipping &amp; Receiving</h2><p>${data.shipping.connected ? 'Shipments show under <b>Invoices → Shipments</b>. Everyone with access to this company can see them.'
+      : data.shipping.available ? 'Show what was shipped to customers on the Invoices page, and create invoices from it.'
+      : 'Another company here is connected, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
+      <p class="note">Shared files for site ${esc(data.shipping.site)}. ${data.shipping.connected ? 'The name, address and payment terms of every customer are in the shared folder.' : 'Turning this on puts the name, address and payment terms of every customer in the shared folder.'} Anyone who can open that folder can read them. Balances, emails and phone numbers are not shared.</p>
+      ${data.shipping.connected && data.shipping.error ? `<p class="warning">${esc(data.shipping.error)}</p>` : ''}
+      ${data.shipping.connected ? '<p class="note">Stopping ends new updates. Customers already shared stay in the folder.</p><button id="shipments" data-on="">Stop sharing</button>' : data.shipping.available ? '<button id="shipments" data-on="1">Share customers and read shipments</button>' : ''}`) : '') +
     card('<h2>Change history</h2><div id="history"></div><button id="older" hidden>Show older changes</button>')
   let last = null
   async function more() {
@@ -268,6 +274,7 @@ async function settings() {
     if (restore) act(button,'backups/restore',{name:restore},
       `Return the books to ${at}? Everything recorded since then leaves the books. Ledger saves a copy of the current books first.`)
     if (button.id === 'orders') act(button,'purchasing/connect',{on:!!button.dataset.on})
+    if (button.id === 'shipments') act(button,'shipping/connect',{on:!!button.dataset.on})
     if (button.id === 'backup') act(button,'backups/create',{})
   }
   if (owner) submit(page.querySelector('#invite'), async (fields,form) => {

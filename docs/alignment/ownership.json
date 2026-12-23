@@ -1,8 +1,8 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "modules": ["desk", "purchasing", "ledger", "shipping"],
   "records": {
-    "demand_signal": { "owner": "desk", "readers": ["purchasing", "shipping"] },
+    "demand_signal": { "owner": "desk", "readers": ["purchasing", "ledger", "shipping"] },
     "forecast": { "owner": "desk", "readers": ["purchasing"] },
     "production_schedule": { "owner": "desk", "readers": [] },
     "bill_of_materials": { "owner": "desk", "readers": ["purchasing"] },
