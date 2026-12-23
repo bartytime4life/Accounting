@@ -76,18 +76,19 @@ function createHomePanel({escapeText:esc,money,go}) {
       ...(s.estimates ? [[to(7,{view:2}),s.estimates,`${s.estimates === 1 ? 'estimate' : 'estimates'} waiting for an answer`,'See estimates']] : [])]
     const start = [['import','Bring in accounts, customers and balances from other software','Import'],['opening','Enter opening balances yourself','Opening balances'],
       [6,'Import a bank or credit card statement','Reconcile'],[7,'Make your first invoice','Invoices'],[8,'Enter a bill you need to pay','Bills']]
-    const unpaid = (d,label) => d.late ? `${money(d.lateTotal)} overdue` : d.count ? `${many(d.count,label)}, none overdue` : 'All paid'
-    const owed = ({docs}) => ageTotals(ageBalances(docs,today))
+    const none = kind => books.documents.some(d => d.kind === kind) ? 'All paid' : `No ${kind}s yet`
+    const unpaid = (d,kind) => d.late ? `${money(d.lateTotal)} overdue` : d.count ? `${many(d.count,kind)}, none overdue` : none(kind)
+    const owed = ({docs}) => ageTotals(ageBalances(docs,today)), bar = d => d.count ? ageBar(owed(d)) : ''
     const link = (place,text) => `<button type="button" class="link" data-go="${place}">${text}</button>`
-    const due = ({docs},page) => docs.length ? ageBar(owed({docs}))+ageLegend(owed({docs}),ages.map(([label]) => label),money)
-      + list(docs.slice(0,4).map(d => [`${link(to(page,{view:0,detail:d.id}),`${esc(d.party)} · ${esc(d.number)}`)}<small>${when(d.due,today)}</small>`,money(d.balance)]))
-      + (docs.length > 4 ? link(to(page,{view:0,filter:'Unpaid'}),`See all ${docs.length}`) : '') : '<p>All paid.</p>'
+    const due = (d,kind,page,{docs}=d) => docs.length ? bar(d)+ageLegend(owed(d),ages.map(([label]) => label),money)
+      + list(docs.slice(0,4).map(d => [`${link(to(page,{view:0,detail:d.id}),`${esc(d.party)} · <span class="whole">${esc(d.number)}</span>`)}<small>${when(d.due,today)}</small>`,money(d.balance)]))
+      + (docs.length > 4 ? link(to(page,{view:0,filter:'Unpaid'}),`See all ${docs.length}`) : '') : `<p>${none(kind)}.</p>`
     const balances = rows => list(rows.map(a => [`<button type="button" class="link" data-code="${a.code}">${esc(a.name)}</button>`,signed(a.balance)]))
     const before = t?.cash.findLast(c => c.day < monthStart(today)), moved = before && s.total-before.balance
     const months = t?.months.map(monthLabel), year = t && monthSpan(t.start,today)
     view.innerHTML = `<div class="home">
       <div class="tiles">${tile('Cash',s.total,moved ? `${moved > 0n ? 'Up' : 'Down'} ${money(moved < 0n ? -moved : moved)} this month` : many(s.cash.length,'account'),to(5,{period:'Month to date'}),t ? sparkLine(t.cash.filter((_,i) => (t.cash.length-1-i)%7 === 0).map(c => c.balance),'cash') : '')}
-        ${tile('Customers owe you',s.invoices.total,unpaid(s.invoices,'invoice'),to(7,{view:1}),ageBar(owed(s.invoices)))}${tile('You owe vendors',s.bills.total,unpaid(s.bills,'bill'),to(8,{view:1}),ageBar(owed(s.bills)))}
+        ${tile('Customers owe you',s.invoices.total,unpaid(s.invoices,'invoice'),to(7,{view:1}),bar(s.invoices))}${tile('You owe vendors',s.bills.total,unpaid(s.bills,'bill'),to(8,{view:1}),bar(s.bills))}
         ${tile('Profit this month',s.month,signed(s.year)+' this year',to(4,{period:'Month to date',columns:''}),t ? sparkColumns(t.profit.slice(0,-1),'income') : '')}</div>
       <div class="board">${s.fresh ? readOnly ? '' : card('full','Get started',tasks(start.map(([page,...rest],i) => [to(page),i+1,...rest]))) : `
       ${card('side','To do',todo.length ? tasks(todo) : '<p>Nothing needs you right now.</p>')}
@@ -95,8 +96,8 @@ function createHomePanel({escapeText:esc,money,go}) {
       ${card('wide','Cash over time','<div id="homeCash"></div>',monthSpan(t.cash[0].day,today),link(to(5,{period:{start:t.cash[0].day,end:today}}),'Cash flow'))}
       ${card('side','Cash accounts',(s.cash.length ? balances(s.cash) : '<p>No cash accounts yet.</p>')+(s.owed.length ? '<h2>Cards, loans and taxes owed</h2>'+balances(s.owed) : ''))}
       ${card('third','Where the money went',t.spent.length ? rankBars([...t.spent.map(a => ({name:esc(a.name),value:a.amount})),...(t.rest ? [{name:'Everything else',value:t.rest}] : [])].map(r => ({...r,note:money(r.value)})),'expense') : '<p>No expenses yet.</p>',year)}
-      ${card('third','Money coming in',due(s.invoices,7))}
-      ${card('third','Bills to pay',due(s.bills,8))}`}</div>
+      ${card('third','Money coming in',due(s.invoices,'invoice',7))}
+      ${card('third','Bills to pay',due(s.bills,'bill',8))}`}</div>
       <p><small>Profit is revenue less expenses for entries dated through today. It includes invoices and bills that aren't paid yet.</small></p></div>`
     if (t) {
       const days = t.cash.map(c => c.day)

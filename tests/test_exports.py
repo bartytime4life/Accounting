@@ -61,6 +61,7 @@ class Exports(unittest.TestCase):
         self.assertEqual((words[0], [w for w in words if '%' in w]), ('Ledger', []))
         drawn('Balance sheet', *rows)
         self.assertFalse([w for w in words if '%' in w])
+        self.assertTrue(drawn('Balance sheet', *rows, business='\u200b' * 100))  # A name that takes no room.
         for wrong in (7, 'A' * 101):
             with self.subTest(wrong), self.assertRaises(ValueError):
                 drawn('Balance sheet', *rows, business=wrong)

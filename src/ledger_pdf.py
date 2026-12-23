@@ -82,7 +82,7 @@ def render_pdf(data):
         pdf.rect(x+4-wide, y, wide, 0.6, fill=1, stroke=0)
 
     def page():
-        text(40, 750, business, 'Bold', min(12, 532/pdfmetrics.stringWidth(business, 'Bold', 1)), '#087455')
+        text(40, 750, business, 'Bold', min(12, 532/max(1, pdfmetrics.stringWidth(business, 'Bold', 1))), '#087455')
         text(40, 715, data['title'], 'Bold', 23)
         text(40, 693, data['period'] + ' · USD', size=11, color='#526664')
         text(40, 28, 'Ledger    /    Financial reports', size=9)
