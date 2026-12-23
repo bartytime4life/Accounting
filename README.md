@@ -113,7 +113,7 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 <table>
 <tr>
 <td width="33%" valign="top"><img src="docs/images/icons/lock.svg" width="40" height="40" alt=""><br><b>Private</b><br>No cloud service, no tracking and no ads. Everyday work needs no internet. <a href="docs/security.md">Security</a></td>
-<td width="33%" valign="top"><img src="docs/images/icons/database-backup.svg" width="40" height="40" alt=""><br><b>Backed up</b><br>A copy each day the books change, opened and checked before it's kept, so you can go back. <a href="docs/backups.md">Backups</a></td>
+<td width="33%" valign="top"><img src="docs/images/icons/database-backup.svg" width="40" height="40" alt=""><br><b>Backed up</b><br>A checked copy each day, in the online edition and on Windows, so you can go back. <a href="docs/backups.md">Backups</a></td>
 <td width="33%" valign="top"><img src="docs/images/icons/file-spreadsheet.svg" width="40" height="40" alt=""><br><b>Free to leave</b><br>Export everything as spreadsheets that any program opens, with your attached files. <a href="docs/uninstall.md#save-your-books-first">Export</a></td>
 </tr>
 </table>
@@ -130,7 +130,7 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 
 ## Find your way
 
-| | |
+| To | Read |
 | --- | --- |
 | **Start** | [Install](docs/install.md) · [Getting started](docs/help/getting-started.md) · [Tour in pictures](docs/tour.md) · [Questions and answers](docs/faq.md) |
 | **Use it** | [Help, 20 short guides](docs/help/README.md), also under **Help** inside Ledger |

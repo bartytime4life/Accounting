@@ -134,7 +134,7 @@ def paper(page, path, body, folder):
     file.write_bytes(bytes(data))
     subprocess.run(["pdftocairo", "-png", "-singlefile", "-r", "120", file, file.with_suffix("")], check=True)
     with Image.open(file.with_suffix(".png")) as picture:
-        return picture.convert("RGB").crop((0, 0, picture.width, picture.height * 7 // 10))  # The rest of the page is empty.
+        return picture.convert("RGB").crop((0, 0, picture.width, picture.height * 836 // 1000))  # As tall as the other pictures. The rest of the page is empty.
 
 
 def papers(page, folder):
