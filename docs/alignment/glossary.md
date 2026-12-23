@@ -1,6 +1,6 @@
 # Glossary
 
-Version 0.2.2. These words mean one thing in every module, on screens and in data.
+Version 0.2.3. These words mean one thing in every module, on screens and in data.
 
 | Term | Meaning | Replaces |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Outbox
 
-Version 0.2.2. How records travel between modules.
+Version 0.2.3. How records travel between modules.
 
 ## Where
 
@@ -48,6 +48,11 @@ Each outbox folder has `manifest.json`, rewritten by its owner after every batch
 ```
 
 A reader refuses a file that is missing from the manifest, out of sequence, or whose size or checksum differs. It imports nothing from that file and reports it (reconciliation check R11).
+
+## Returns
+
+- **From a customer:** an arrival of kind `customer_return` names the `shipment` it came back from. Its `purchase_order` is null, and `po_line` is the line number on that shipment. The desk lists the arrival in `returns` of the demand signal once its `fulfilled_qty` no longer counts those units.
+- **To a vendor:** a shipment of kind `vendor_return` names the `arrival` the goods came in on. Its `demand_signal` is null, and each line names the `purchase_order` and `po_line`. Lines with `stock_module` `purchasing` leave Purchasing's stock.
 
 ## Same files, other uses
 

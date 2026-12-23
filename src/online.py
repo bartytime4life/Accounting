@@ -466,7 +466,7 @@ class Online:
             allow(self.store.membership(user["id"], key)["role"])
             ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
                                                   or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
-            sent = isinstance(data, dict) and path == "/documents" and data.get("shipment") is not None and self.reads_shipments(key)
+            sent = isinstance(data, dict) and path in ("/documents", "/shipments/close") and data.get("shipment") is not None and self.reads_shipments(key)
             with closing(self.store.books(key, user, label[:40])) as db:
                 reply = app.act(db, path, data, self.shared.read() if ordered else self.sent() if sent else None)
             if reply[1] < 300:

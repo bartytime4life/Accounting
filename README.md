@@ -112,7 +112,13 @@ Sharing puts the name, address, payment terms and active status of every custome
 
 Each customer gets a permanent number such as `CUS-0001`. The other apps use it instead of the name, so a customer can be renamed at any time. Numbers are never given to someone else, even after a backup is restored.
 
-Ledger refuses to invoice more than was shipped. Voiding an invoice frees its units, but a credit doesn't. If a shipment is cancelled after it was invoiced, the list says so and you void the invoice. If the shared folder can't be written, bookkeeping continues and Settings says why.
+Ledger refuses to invoice more than was shipped. Voiding an invoice frees its units.
+
+When Shipping & Receiving records that a customer sent goods back, units not invoiced yet drop off the invoice. Units already invoiced show as **To credit**. **Credit return** opens the credit with those items and amounts filled in. A credit entered from the invoice itself doesn't count for the shipment.
+
+A shipment with no invoice after five days shows how long ago it left. Use **No invoice needed** or **No credit needed** for samples, replacements under warranty and the like. Give a reason. The shipment opens again if more comes back or the invoice is voided.
+
+If a shipment is cancelled after it was invoiced, the list says so and you void the invoice. If the shared folder can't be written, bookkeeping continues and Settings says why.
 
 ### Receipts
 

@@ -1,5 +1,5 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "modules": ["desk", "purchasing", "ledger", "shipping"],
   "records": {
     "demand_signal": { "owner": "desk", "readers": ["purchasing", "ledger", "shipping"] },

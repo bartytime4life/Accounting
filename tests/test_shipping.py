@@ -2,6 +2,7 @@
 import hashlib
 import json
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -14,17 +15,27 @@ RULES = Path(__file__).parent.parent / "docs" / "alignment"
 
 
 def record(module, kind, key, /, **fields):
-    return dict(spec="0.2.2", site="prairie-test", module=module, type=kind, id=key, rev=1, at="2026-01-05T00:00:00Z", by="u-1",
+    return dict(spec="0.2.3", site="prairie-test", module=module, type=kind, id=key, rev=1, at="2026-01-05T00:00:00Z", by="u-1",
                 record=dict(fields, id=key, updated_at="2026-01-05T00:00:00Z", updated_by="u-1"))
 
 
-def publish(root, module, kind, *records):
+def back(key, qty, **change):
+    line = dict(line=1, po_line=1, demand_signal="DS-0001", item="BIKE", description="City bike", qty=qty, damaged_qty=0, lot=None, serials=[])
+    return record("shipping", "arrival", key, **dict(dict(status="recorded", kind="customer_return", purchase_order=None, shipment="SH-0001",
+                                                        arrived_date="2026-01-06", carrier=None, tracking=None, lines=[line]), **change))
+
+
+def publish(root, module, kind, *records, more=False):
+    """Replaces what the app shared before, or adds another kind of record to it."""
+    if not records:
+        return
     folder = root / module
     folder.mkdir(parents=True, exist_ok=True)
     content = "".join(json.dumps(r) + "\n" for r in records).encode()
     name = f"{module}.{kind}.000001.jsonl"
     (folder / name).write_bytes(content)
-    (folder / "manifest.json").write_text(json.dumps(dict(spec="0.2.2", site="prairie-test", module=module, files=[
+    before = json.loads((folder / "manifest.json").read_text())["files"] if more else []
+    (folder / "manifest.json").write_text(json.dumps(dict(spec="0.2.3", site="prairie-test", module=module, files=before + [
         dict(name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), records=len(records))])))
 
 
@@ -54,6 +65,14 @@ class Files(unittest.TestCase):
         self.assertEqual((sale["price"], sale["currency"], sale["order_reference"]), (45000, "USD", "PO 7781"))
 
 
+    def test_reads_returns(self):
+        found = outbox.Outbox(FIXTURES / "returns", "prairie-test", "shipping").read()
+        self.assertEqual(found["problems"], [])
+        self.assertEqual({k: r["kind"] for k, r in found["records"]["shipment"].items()},
+                         {"SH-0001": "vendor_return", "SH-0002": "sale", "SH-0003": "vendor_return"})
+        self.assertEqual(shipping.returned(found), {("SH-0002", 1): 1})
+
+
 class Shipping(OnlineTest):
     def setUp(self):
         super().setUp()
@@ -62,6 +81,10 @@ class Shipping(OnlineTest):
         self.post("/contacts", kind="customer", name="Bike Shop", address="1 Road", terms=30)
         publish(self.out, "desk", "demand_signal", sale())
         publish(self.out, "shipping", "shipment", shipment())
+
+    def send_shipping(self, *records):
+        publish(self.out, "shipping", "shipment", *(r for r in records if r["type"] == "shipment"))
+        publish(self.out, "shipping", "arrival", *(r for r in records if r["type"] == "arrival"), more=True)
 
     def link(self, site):
         box = outbox.Outbox(self.out / "purchasing", "prairie-test")
@@ -164,7 +187,7 @@ class Shipping(OnlineTest):
         self.connect()
         found, = self.shipments()
         self.assertEqual((found["party"], found["contact"], found["terms"], found["reference"]), ("Bike Shop", 1, 30, "Their PO 7"))
-        self.assertEqual(found["lines"], [dict(line=1, item="BIKE", sale="DS-0001", sent=4, invoiced=0, price="45000", description="City bike")])
+        self.assertEqual(found["lines"], [dict(line=1, item="BIKE", sale="DS-0001", sent=4, invoiced=0, returned=0, credited=0, price="45000", description="City bike")])
         self.post("/documents", **invoice(3))
         self.assertEqual(self.shipments()[0]["lines"][0]["invoiced"], 3)
         self.assertIn("invoice 5 of “City bike”, but only 4 were shipped", self.post("/documents", 400, **invoice(2, number="2", request_id="i2")))
@@ -188,6 +211,57 @@ class Shipping(OnlineTest):
         bill["items"][0]["code"] = "5000"
         self.assertIn("Only an invoice", self.post("/documents", 400, **bill))
         self.assertEqual(self.shipments()[0]["lines"][0]["invoiced"], 0)
+
+    def test_returned_units_are_credited_once(self):
+        self.connect()
+        self.send_shipping(shipment())
+        self.post("/documents", **invoice(4))
+        self.send_shipping(shipment(), back("AV-0001", 3), back("AV-0002", 1, status="cancelled"), back("AV-0003", 9, kind="purchase", shipment=None))
+        found, = self.shipments()
+        self.assertEqual((found["to_invoice"], found["to_credit"], found["returns"], found["lines"][0]["returned"]), (0, 3, ["AV-0001"], 3))
+
+        def give(status, quantity, amount="450", item=0, returned=None):
+            return self.post("/credits", status, document=1, date="2026-01-06", items=[dict(item=0, amount=amount)], request_id=f"c{next(ids)}",
+                             returned=[dict(item=item, quantity=quantity)] if returned is None else returned)
+        ids = iter(range(99))
+        for wrong in (5, 0, True, "1"):
+            self.assertIn("more than is left", give(400, wrong))
+        self.assertIn("shipped items", give(400, 1, item=1))
+        self.assertIn("once", give(400, 1, returned=[dict(item=0, quantity=1)] * 2))
+        self.assertIn("Choose what was returned", give(400, 1, returned=[]))
+        give(201, 1)
+        self.assertEqual(self.shipments()[0]["to_credit"], 2)
+        give(201, 2, "900")
+        found, = self.shipments()
+        self.assertEqual((found["to_invoice"], found["to_credit"], found["lines"][0]["credited"]), (0, 0, 3))
+        self.assertIn("more than is left", give(400, 2, "10"))
+        books = self.owner.get(self.base + "/books")[1]
+        self.assertEqual([(r["item"], r["quantity"]) for r in books["return_credits"]], [(0, 1), (0, 2)])
+
+    def test_units_returned_before_the_invoice_need_neither(self):
+        self.connect()
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        self.assertEqual((self.shipments()[0]["to_invoice"], self.shipments()[0]["to_credit"]), (3, 0))
+        self.post("/documents", **invoice(3))
+        self.assertEqual((self.shipments()[0]["to_invoice"], self.shipments()[0]["to_credit"]), (0, 0))
+
+    def test_an_old_shipment_without_an_invoice_is_pointed_out(self):
+        # Check R17 of the shared rules.
+        rules = json.loads((RULES / "reconciliation.json").read_text())
+        self.assertEqual(rules["defaults"]["shipment_without_invoice_days"], shipping.INVOICE_DAYS)
+        self.connect()
+        ago = lambda days: (date.today() - timedelta(days)).isoformat()
+        self.send_shipping(shipment(shipped_date=ago(5)), shipment("SH-0002", shipped_date=ago(6)))
+        self.assertEqual({s["id"]: s["late"] for s in self.shipments()}, {"SH-0001": None, "SH-0002": 6})
+        close = dict(shipment="SH-0002", reason="Sample")
+        self.assertIn("reason", self.post("/shipments/close", 400, **dict(close, reason=" ")))
+        self.assertIn("Nothing is left", self.post("/shipments/close", 400, **dict(close, shipment="SH-0009")))
+        self.post("/shipments/close", **close)
+        self.assertEqual({s["id"]: (s["late"], s["closed"]) for s in self.shipments()}, {"SH-0001": (None, None), "SH-0002": (None, "Sample")})
+        self.assertIn("Nothing is left", self.post("/shipments/close", 400, **close))
+        # One unit came back, so the numbers changed and someone should look again.
+        self.send_shipping(shipment("SH-0002", shipped_date=ago(6)), back("AV-0001", 1, shipment="SH-0002"))
+        self.assertEqual((self.shipments()[0]["late"], self.shipments()[0]["closed"]), (6, None))
 
     def test_an_unrelated_sale_cannot_supply_a_price_or_order_number(self):
         self.connect()
@@ -240,7 +314,7 @@ class Shipping(OnlineTest):
         db = app.connect(":memory:")
         self.addCleanup(db.close)
         app.initialize(db, *starters.build("sole", "both"))
-        db.executescript("DROP TABLE invoice_shipments; DROP INDEX contacts_customer; ALTER TABLE contacts DROP COLUMN customer")
+        db.executescript("DROP TABLE invoice_shipments; DROP TABLE return_credits; DROP TABLE closed_shipments; DROP INDEX contacts_customer; ALTER TABLE contacts DROP COLUMN customer")
         app.initialize(db)
         app.initialize(db)
         self.assertEqual(shipping.rows(db), [])

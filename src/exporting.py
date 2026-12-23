@@ -40,6 +40,10 @@ SHEETS = (
         o.item+1 "Item", o.purchase_order "Order", o.line "Order line" FROM bill_orders o JOIN documents d ON d.id=o.document ORDER BY o.document,o.item"""),
     ("invoice-shipments", "The Shipping & Receiving shipment line each invoice item was for", """SELECT s.document "Invoice entry", d.number "Number",
         s.item+1 "Item", s.shipment "Shipment", s.line "Shipment line" FROM invoice_shipments s JOIN documents d ON d.id=s.document ORDER BY s.document,s.item"""),
+    ("return-credits", "Shipped units each credit was for", """SELECT r.credit "Credit entry", r.item+1 "Item", r.quantity "Quantity returned"
+        FROM return_credits r ORDER BY r.credit,r.item"""),
+    ("closed-shipments", "Shipments that need no invoice or credit, and why", """SELECT shipment "Shipment", to_invoice "Units not invoiced",
+        to_credit "Units not credited", reason "Reason", closed "Closed (UTC)" FROM closed_shipments ORDER BY shipment"""),
     ("payments", "Payments of invoices and bills. A payment that covers several has a row for each", """SELECT p.id "Entry", j.day "Date",
         p.document "Invoice or bill entry", d.kind "Kind", d.number "Number", p.code "Cash account", p.cents "$Amount", coalesce(p.reference,'') "Reference"
         FROM payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
@@ -85,7 +89,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts", "bill_orders", "invoice_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails"}
+         "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails"}
 
 
 def cell(value):
