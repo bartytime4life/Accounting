@@ -6,29 +6,29 @@
 .card h2{margin-bottom:14px;font-size:20px}
 .narrow{max-width:440px;margin-left:auto;margin-right:auto}
 .narrow .primary{width:100%}
-.card a{color:#10594c;font-weight:600}
+.card a{color:var(--link);font-weight:600}
 .card table{white-space:normal}
 .card td,.card th{padding:12px 10px;overflow-wrap:anywhere}
 .card td:first-child{width:auto;color:inherit}
 .card td:nth-child(2){width:auto}
 .fields{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
 .fields label{flex:1 1 200px;margin:0}
-.note{color:#526664;font-size:14px}
-.good{color:#126245}
-.pick{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-top:1px solid #e7ebea;overflow-wrap:anywhere}
+.note{color:var(--soft);font-size:14px}
+.good{color:var(--deep)}
+.pick{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-top:1px solid var(--hair);overflow-wrap:anywhere}
 .copy{display:flex;gap:8px;margin-top:14px}
-.copy input{flex:1;background:#f1f6f4}
-.changes{padding:12px 0;border-top:1px solid #e7ebea}
+.copy input{flex:1;background:var(--quiet)}
+.changes{padding:12px 0;border-top:1px solid var(--hair)}
 .changes summary{cursor:pointer;overflow-wrap:anywhere}
-.changes pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:#f1f6f4;padding:12px;border-radius:7px}
+.changes pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--quiet);padding:12px;border-radius:7px}
 [data-role=accountant] :is(#opening,#import,#post,#create,#roles,#newDoc,#newContact,#addRate,[data-toggle],#payTax,[data-pay],[data-settle],[data-void],[data-undo],[data-reverse],[data-edit],[data-email],#importForm,#bankBody [data-do]){display:none!important}
 [data-role=accountant] #bankBody:has(#importForm)::before{content:"No statements to view. A bookkeeper or owner can import one."}
 @media(max-width:720px){.card{padding:16px}.card table{min-width:560px}}
 #partners{margin-top:14px}
 .setup{display:flex;gap:26px;flex-wrap:wrap;align-items:start}
-.setup svg{width:220px;max-width:100%;border:1px solid #dce4e2;border-radius:8px}
+.setup svg{width:220px;max-width:100%;border:1px solid var(--line);border-radius:8px}
 .setup>div{flex:1 1 260px}
 .setup code{overflow-wrap:anywhere;font-weight:600}
-.codes{background:#f1f6f4;padding:16px;border-radius:8px;font-size:16px;columns:2;max-width:480px}
+.codes{background:var(--quiet);padding:16px;border-radius:8px;font-size:16px;columns:2;max-width:480px}
 .card .tick{margin:16px 0 0}
 .card summary{cursor:pointer;font-weight:600;margin-bottom:12px}
