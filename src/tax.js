@@ -1,5 +1,12 @@
 // Rates are ten-thousandths of one percent. Keep this rounding the same as tax.py.
 const taxAmount = (base,rate) => (base*BigInt(rate)+500000n)/1000000n
+// A quantity of 1.25 is stored as 125 per 100. Keep this rounding the same as quantities.py.
+const itemAmount = ({quantity,price,per=1}) => (2n*BigInt(quantity)*BigInt(price)+BigInt(per))/BigInt(2*per)
+const itemQuantity = ({quantity,per=1}) => String(quantity/per)
+function parseQuantity(raw) {
+  const [,whole,part=''] = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(raw.trim()) || []
+  return Number(whole+part) ? {quantity:Number(whole+part),per:10**part.length} : null
+}
 const percent = rate => String(rate/10000)+'%'
 const taxNote = 'Based on invoice dates, whether or not paid. Voids and credits are subtracted on their own date. Sales posted without an invoice are not included.'
 
@@ -13,7 +20,7 @@ function taxReport(books,start='',end='') {
       if (!day || !inside(day)) continue
       if (!groups.has(label)) groups.set(label,{label,taxed:!!d.tax_rate,taxable:0n,other:0n,tax:0n})
       const group = groups.get(label)
-      for (const i of d.items) group[i.taxable ? 'taxable' : 'other'] += sign*BigInt(i.price)*BigInt(i.quantity)
+      for (const i of d.items) group[i.taxable ? 'taxable' : 'other'] += sign*itemAmount(i)
       group.tax += sign*BigInt(d.tax)
     }
     for (const c of d.credits) {
@@ -82,4 +89,4 @@ function createTaxPanel({escapeText:esc,money,load,pay}) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = {taxAmount,taxReport,taxRows}
+if (typeof module !== 'undefined') module.exports = {taxAmount,itemAmount,itemQuantity,parseQuantity,taxReport,taxRows}

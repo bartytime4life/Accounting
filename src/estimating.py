@@ -58,14 +58,14 @@ def save(db, obj, field, amount):
         db.execute("""UPDATE estimates SET number=?,contact=?,party=?,day=?,expires=?,total=?,tax=?,tax_name=?,tax_rate=?,
                       rate_id=?,declined=0 WHERE id=?""", (*values, key))
         db.execute("DELETE FROM estimate_items WHERE estimate=?", (key,))
-    db.executemany("INSERT INTO estimate_items VALUES(?,?,?,?,?,?)", ((key, *item) for item in items))
+    db.executemany("INSERT INTO estimate_items(estimate,description,code,quantity,price,taxable,per) VALUES(?,?,?,?,?,?,?)", ((key, *item) for item in items))
 
 
 def sheet(db, key):
     """One estimate with everything its PDF shows."""
     row = find(db, key)
     contact = db.execute("SELECT address,email FROM contacts WHERE id=?", (row["contact"],)).fetchone()
-    items = [dict(r) for r in db.execute("SELECT description,quantity,price FROM estimate_items WHERE estimate=? ORDER BY rowid", (key,))]
+    items = [dict(r) for r in db.execute("SELECT description,quantity,price,per FROM estimate_items WHERE estimate=? ORDER BY rowid", (key,))]
     return dict(estimate=True, number=row["number"], party=row["party"], issued=row["day"], due=row["expires"], address=contact["address"],
                 email=contact["email"], total=row["total"], tax=row["tax"], tax_name=row["tax_name"], tax_rate=row["tax_rate"],
                 paid=0, credited=0, void=False, balance=row["total"], items=items)

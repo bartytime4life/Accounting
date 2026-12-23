@@ -3,9 +3,10 @@ from calendar import monthrange
 from datetime import date, timedelta
 
 if __package__:
-    from . import billing, tax
+    from . import billing, quantities, tax
 else:
     import billing
+    import quantities
     import tax
 
 # Months or days between invoices. The browser has the same list.
@@ -44,8 +45,8 @@ def rows(db):
         repeats[r["repeat"]]["items"].append(dict(r))
     result = []
     for r in repeats.values():
-        total = sum(i["quantity"] * i["price"] for i in r["items"])
-        taxed = tax.amount(sum(i["quantity"] * i["price"] for i in r["items"] if i["taxable"]), r["rate"]) if r["rate"] else 0
+        total = sum(quantities.amount(i) for i in r["items"])
+        taxed = tax.amount(sum(quantities.amount(i) for i in r["items"] if i["taxable"]), r["rate"]) if r["rate"] else 0
         result.append(dict(id=r["id"], contact=r["contact"], party=r["party"], every=r["every"], next=r["next"],
                            last=r["last"], terms=r["terms"], description=r["items"][0]["description"], total=str(total + taxed)))
     return result
@@ -108,7 +109,7 @@ def start(db, obj, field):
             raise ValueError("This invoice's sales tax rate is turned off. Post a new one with a current rate and repeat that.")
     repeat = db.execute("INSERT INTO repeats(contact,every,day,next,last,terms,tax_rate) VALUES(?,?,?,?,?,?,?)",
                         (doc["contact"], every, int(first[8:]), first, last, terms, rate and rate["id"])).lastrowid
-    db.execute("""INSERT INTO repeat_items SELECT ?,description,code,quantity,price,taxable
+    db.execute("""INSERT INTO repeat_items(repeat,description,code,quantity,price,taxable,per) SELECT ?,description,code,quantity,price,taxable,per
                   FROM document_items WHERE document=? ORDER BY rowid""", (repeat, key))
 
 
@@ -127,7 +128,7 @@ def post_ready(db, obj, field, amount, post):
                 raise ValueError("This invoice isn't ready to post yet.")
             if db.execute("SELECT 1 FROM documents WHERE kind='invoice' AND number=?", (number,)).fetchone():
                 raise ValueError(f"Invoice number {number} is already used.")
-            items = [dict(description=r["description"], code=r["code"], quantity=str(r["quantity"]),
+            items = [dict(description=r["description"], code=r["code"], quantity=quantities.show(r),
                           price=f"{r['price'] // 100}.{r['price'] % 100:02d}", taxable=bool(r["taxable"]))
                      for r in db.execute("SELECT * FROM repeat_items WHERE repeat=? ORDER BY rowid", (repeat["id"],))]
             billing.save(db, "/documents", dict(
