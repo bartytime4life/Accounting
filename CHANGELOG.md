@@ -12,6 +12,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 - PDFs of the reports carry your business's name.
 - On phones and tablets, wide lists become cards, so no amount is cut off ([#64](https://github.com/bartytime4life/Accounting/pull/64)).
 - An open invoice or bill reads like one on paper, and every date reads like Dec 17, 2026.
+- Browser tabs and bookmarks show Ledger's green mark.
 
 ### Guides, help and a demo
 

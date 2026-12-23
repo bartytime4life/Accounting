@@ -154,6 +154,7 @@ def build():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ledger help</title>
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="help.css">
 <script defer src="help.js"></script>
 <header><div class="bar">

@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent
 STATUS = {200: "200 OK", 201: "201 Created", 303: "303 See Other", 400: "400 Bad Request", 401: "401 Unauthorized",
           403: "403 Forbidden", 404: "404 Not Found", 409: "409 Conflict", 413: "413 Content Too Large",
           429: "429 Too Many Requests", 500: "500 Internal Server Error", 503: "503 Service Unavailable"}
-TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
+TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml"}
 COMPANY = re.compile(r"/c/([0-9a-f]{16})(/.*)?")
 JSON = "application/json"
 
@@ -182,6 +182,8 @@ class Online:
             return True, 200, JSON
         if env.get("HTTP_HOST") != self.host:
             raise Stop(403, "Unknown address.")
+        if path == "/icon.svg" and method == "GET":
+            return self.file("icon.svg")
         if hasattr(self, "guard") and path.startswith("/_suite/") and env.get("HTTP_ORIGIN", self.origin) == self.origin:
             result = self.guard.control(path, method, env.get("HTTP_SEC_FETCH_SITE"),
                                         env.get("HTTP_X_SUITE_PAGE"))

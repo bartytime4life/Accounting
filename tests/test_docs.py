@@ -142,7 +142,7 @@ class DemoTest(unittest.TestCase):
                 self.assertTrue(books[part], part)
             self.assertTrue(any(account["waiting"] for account in books["bank"]))
             # Help opens without signing in.
-            for path, kind in (("/help", "text/html"), ("/help.css", "text/css"), ("/help.js", "text/javascript")):
+            for path, kind in (("/help", "text/html"), ("/help.css", "text/css"), ("/help.js", "text/javascript"), ("/icon.svg", "image/svg+xml")):
                 seen = {}
                 page = b"".join(made.site(dict(REQUEST_METHOD="GET", PATH_INFO=path, HTTP_HOST=made.site.host, REMOTE_ADDR="127.0.0.1"),
                                           lambda status, head: seen.update(dict(head), status=status)))
