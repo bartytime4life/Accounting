@@ -44,9 +44,9 @@ class LocalApp(unittest.TestCase):
     def test_pages_books_and_saving(self):
         for path in ("/", "/app.js", "/style.css"):
             self.assertEqual(self.send("GET", path)[0], 200)
-        for script in re.findall(r'<script defer src="([^"]+)"', self.send("GET", "/")[1].decode()):
-            with self.subTest(script):
-                self.assertEqual(self.send("GET", script)[0], 200)
+        for file in re.findall(r'(?:src|href)="(/[^"]+\.\w+)"', self.send("GET", "/")[1].decode()):
+            with self.subTest(file):
+                self.assertEqual(self.send("GET", file)[0], 200)
         self.assertEqual(self.send("POST", "/close", dict(through="2026-01-31")), (201, b"true"))
         status, books = self.send("GET", "/books")
         self.assertEqual((status, json.loads(books)["closed"]), (200, "2026-01-31"))

@@ -354,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/aging.js": ("aging.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-                 "/style.css": ("style.css", "text/css")}
+                 "/icon.svg": ("icon.svg", "image/svg+xml"), "/style.css": ("style.css", "text/css")}
         if self.path not in files:
             return self.reply("Unknown page", 404)
         name, mime = files[self.path]

@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import socket
 import sqlite3
 import threading
@@ -108,6 +109,14 @@ class SignIn(OnlineTest):
         self.assertEqual(guest.get("/me")[0], 401)
         with mock.patch("time.time", return_value=time.time() + tenancy.SESSION_SECONDS + 1):
             self.assertEqual(self.owner.get("/me")[0], 401)
+
+    def test_pages_can_load_their_files(self):
+        for browser, page in ((Browser(self.site), "/login"), (self.owner, self.base + "/")):
+            files = re.findall(r'(?:src|href)="(/[^"]+\.\w+)"', browser.get(page)[1].decode())
+            self.assertIn("/icon.svg", files)
+            for file in files:
+                with self.subTest(file):
+                    self.assertEqual(browser.get(file)[0], 200)
 
     def test_secrets_are_hashed(self):
         raw = (self.root / "directory.sqlite3").read_bytes()
