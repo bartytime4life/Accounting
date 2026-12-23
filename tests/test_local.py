@@ -42,7 +42,7 @@ class LocalApp(unittest.TestCase):
             return reply.status, reply.read()
 
     def test_pages_books_and_saving(self):
-        for path in ("/", "/app.js", "/style.css"):
+        for path in ("/", "/app.js", "/style.css", "/help", "/help.css", "/help.js"):
             self.assertEqual(self.send("GET", path)[0], 200)
         for script in re.findall(r'<script defer src="([^"]+)"', self.send("GET", "/")[1].decode()):
             with self.subTest(script):
