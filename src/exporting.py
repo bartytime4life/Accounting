@@ -58,8 +58,9 @@ SHEETS = (
         cents "$Amount" FROM credit_items ORDER BY credit,item"""),
     ("receipts", "Files attached to invoices and bills. They are in the receipts folder", """SELECT r.document "Invoice or bill entry", d.kind "Kind",
         d.number "Number", r.name "Name", 'receipts/'||r.id||'-'||r.name "File", r.size "Bytes" FROM receipts r JOIN documents d ON d.id=r.document ORDER BY r.id"""),
-    ("emails", "Invoices emailed from Ledger", """SELECT e.document "Invoice entry", d.number "Number", e.recipient "To", e.sent "Sent (UTC)"
-        FROM emails e JOIN documents d ON d.id=e.document ORDER BY e.id"""),
+    ("emails", "Invoices, estimates and statements emailed from Ledger", """SELECT e.kind "Kind", coalesce(d.number,s.number,c.name) "Number or customer",
+        e.recipient "To", e.sent "Sent (UTC)" FROM emails e LEFT JOIN documents d ON e.kind='invoice' AND d.id=e.item
+        LEFT JOIN estimates s ON e.kind='estimate' AND s.id=e.item LEFT JOIN contacts c ON e.kind='statement' AND c.id=e.item ORDER BY e.id"""),
     ("estimates", "Estimates and the invoice each one became", """SELECT e.id "Estimate", e.number "Number", e.party "Customer", e.day "Date",
         coalesce(e.expires,'') "Valid until", e.total-e.tax "$Before tax", coalesce(e.tax_name,'') "Sales tax rate", e.tax "$Sales tax", e.total "$Total",
         CASE WHEN e.document IS NOT NULL THEN 'Invoiced' WHEN e.declined THEN 'Declined' ELSE 'Open' END "Status", coalesce(e.document,'') "Invoice entry"

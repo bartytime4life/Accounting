@@ -16,10 +16,9 @@ from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
 
 if __package__:
-    from . import app, billing, connections, contacts, dataroot, importing, mailing, outbox, publishing, purchasing, receipts, sharing, shipping, tenancy, twostep
+    from . import app, connections, contacts, dataroot, importing, mailing, outbox, publishing, purchasing, receipts, sharing, shipping, tenancy, twostep
 else:
     import app
-    import billing
     import connections
     import contacts
     import dataroot
@@ -41,6 +40,9 @@ STATUS = {200: "200 OK", 201: "201 Created", 303: "303 See Other", 400: "400 Bad
 TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
 COMPANY = re.compile(r"/c/([0-9a-f]{16})(/.*)?")
 JSON = "application/json"
+
+
+ROLE_NAMES = dict(owner="an owner", bookkeeper="a bookkeeper", accountant="an accountant with read-only access")
 
 
 class Stop(Exception):
@@ -129,6 +131,40 @@ class Online:
         path = ROOT / name
         return path.read_bytes(), 200, TYPES[path.suffix], extra
 
+    def sign_in_page(self):
+        """The page for signing in, choosing a company and its settings."""
+        page = (ROOT / "online.html").read_text(encoding="utf-8")
+        return (page.replace("<html", '<html data-mail="on"', 1) if self.mail else page).encode(), 200, "text/html"
+
+    def deliver(self, message, company=None):
+        """Send an email. The limits stop one company using up the server's allowance."""
+        try:
+            self.store.limit(("mail", self.mail.daily, 86400), *([(f"mail:{company}", 50, 86400)] if company else []))
+        except tenancy.Throttled:
+            raise tenancy.Throttled("This is the most Ledger can email in a day. Try again tomorrow, or send it yourself.") from None
+        self.mail.send(message)
+
+    def forgot(self, email, address):
+        """Email a reset link. The answer is the same whether or not the account exists, so this can't be used to find out."""
+        if not self.mail:
+            raise ValueError("Email isn't set up on this server. Ask whoever runs it for a reset link.")
+        email = tenancy.clean_email(email)
+        self.store.limit((f"forgot:{email}", 3, 86400), *([(f"forgot-from:{address}", 10, 3600)] if address else []))
+
+        def work():  # Later, so the time this takes doesn't give the answer away either.
+            try:
+                link = f"{self.origin}/reset#{self.store.reset_token(email)}"
+                self.deliver(mailing.reset(self.mail.sender, email, link))
+            except tenancy.UnknownEmail:
+                pass
+            except Exception as error:
+                print(f"A password reset email wasn't sent: {error}", file=sys.stderr, flush=True)
+        self.later(work)
+
+    @staticmethod
+    def later(work):
+        threading.Thread(target=work, daemon=True).start()
+
     # Routes
 
     def route(self, env):
@@ -145,8 +181,8 @@ class Online:
             raise Stop(404, "Not found.")
         if method == "GET" and path in ("/style.css", "/online.css", "/online.js"):
             return self.file(path[1:])
-        if method == "GET" and path in ("/login", "/signup", "/invite", "/reset"):
-            return self.file("online.html")
+        if method == "GET" and path in ("/login", "/signup", "/invite", "/forgot", "/reset"):
+            return self.sign_in_page()
         user = self.store.session_user(self.token(env))
         if method == "POST" and path.startswith("/auth/"):
             return self.auth(env, path[5:], user)
@@ -156,7 +192,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", "/login")]
             raise Stop(401, "Your session has ended. Sign in again.")
         if path == "/" and method == "GET":
-            return self.file("online.html")
+            return self.sign_in_page()
         if path == "/me" and method == "GET":
             return dict(name=user["name"], email=user["email"], two_step=bool(user["two_step"]), companies=self.store.companies(user["id"])), 200, JSON
         if path == "/connect/callback" and method == "GET":
@@ -196,6 +232,9 @@ class Online:
             return True, 201, JSON, self.set_cookie(store.start_session(key))
         if path == "/invitation":
             return dict(store.invite_details(self.fields(env, "token")["token"]), email=user and user["email"]), 200, JSON
+        if path == "/forgot":
+            self.forgot(self.fields(env, "email")["email"], address)
+            return True, 200, JSON
         if path == "/reset":
             data = self.fields(env, "token", "password")
             store.reset_password(data["token"], data["password"])
@@ -239,7 +278,7 @@ class Online:
             if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
-                return self.file("online.html")
+                return self.sign_in_page()
             if path.startswith("/receipts/"):
                 with closing(store.books(key, user, path[:40])) as db:
                     found = receipts.read(db, path[10:])
@@ -276,24 +315,33 @@ class Online:
             raise Stop(404, "Not found.")
         if path in app.ACTIONS:
             return self.action(env, key, path, user, role)
-        if path == "/email-invoice":
-            return self.email_invoice(env, key, user, role)
+        if path == "/email":
+            return self.email_customer(env, key, user, role)
         if path.startswith("/connect/"):
             return self.connect(env, key, path[9:], user, role)
         if path == "/history":
             return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
-        if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",
+        if path not in ("/team/invite", "/team/email", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",
                         "/backups/create", "/backups/restore", "/purchasing/connect", "/shipping/connect"):
             raise Stop(404, "Not found.")
         if role != "owner":
             raise Stop(403, "Only an owner can do that.")
-        data = self.fields(env, "id", "role", "label", "name", "required", "on")
+        data = self.fields(env, "id", "role", "label", "to", "token", "name", "required", "on")
         if path in ("/team/cancel", "/team/role", "/team/remove") and (
                 type(data["id"]) is not int or not 0 < data["id"] < 2**63):
             raise Stop(400, "Invalid request.")
         if path == "/team/invite":
             return f"{self.origin}/invite#{store.invite(key, user, data['role'], data['label'])}", 201, JSON
-        if path == "/team/cancel":
+        if path == "/team/email":
+            if not self.mail:
+                raise ValueError("Email isn't set up on this server.")
+            token, to = str(data["token"]), tenancy.clean_email(data["to"])
+            found = store.invite_details(token)
+            if found["id"] != key:
+                raise ValueError("That invitation is for another company.")
+            self.deliver(mailing.invitation(self.mail.sender, to, user["name"], found["company"], ROLE_NAMES[found["role"]], f"{self.origin}/invite#{token}"), key)
+            store.note(key, user, path, new=to)
+        elif path == "/team/cancel":
             store.cancel_invite(key, user, data["id"])
         elif path == "/team/role":
             if data["role"] is None:
@@ -426,31 +474,20 @@ class Online:
                 self.share_customers(key, user)  # Any action can add or change one.
             return reply
 
-    def email_invoice(self, env, key, user, role):
+    def email_customer(self, env, key, user, role):
         if role == "accountant":
             raise Stop(403, "Your access to this company is read-only.")
         if not self.mail:
             raise ValueError("Email isn't set up on this server.")
-        path, data = "/email-invoice", self.fields(env, "document", "to", "message", "request_id")
+        path, data = "/email", self.fields(env, "kind", "item", "date", "to", "message", "request_id")
         to, note, token = tenancy.clean_email(data["to"]), contacts.optional(data, "message", 1000), app.field(data, "request_id", 64)
         with closing(self.store.books(key, user, path)) as db:
             if db.execute("SELECT 1 FROM emails WHERE request_id=?", (token,)).fetchone():
                 return True, 200, JSON  # The browser is repeating a request that already worked.
-            pdf, status, kind = app.act(db, "/invoice-pdf", data)
-            if status != 200:
-                return pdf, status, kind
-            invoice = billing.invoice(db, data["document"])
-            if invoice["void"]:
-                raise ValueError("This invoice is void.")
-            message = mailing.compose(self.mail.sender, billing.letterhead(db), invoice, to, note, pdf)
-        # Sending can take a while, so it doesn't hold the books. The limits stop one company using up the server's allowance.
-        try:
-            self.store.limit(("mail", self.mail.daily, 86400), (f"mail:{key}", 50, 86400))
-        except tenancy.Throttled:
-            raise tenancy.Throttled("This is the most Ledger can email in a day. Try again tomorrow, or download the PDF and send it yourself.") from None
-        self.mail.send(message)
+            message = mailing.compose(self.mail.sender, to, note, **mailing.prepare(db, data, app.field))
+        self.deliver(message, key)  # This can take a while, so it doesn't hold the books.
         with self.store.lock(key), closing(self.store.books(key, user, path)) as db, db:
-            db.execute("INSERT INTO emails(document,recipient,request_id) VALUES(?,?,?)", (data["document"], to, token))
+            db.execute("INSERT INTO emails(kind,item,recipient,request_id) VALUES(?,?,?,?)", (data["kind"], data["item"], to, token))
         return True, 201, JSON
 
     def books_page(self, member):

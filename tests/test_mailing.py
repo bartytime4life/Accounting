@@ -1,10 +1,12 @@
 import smtplib
 import unittest
+from datetime import date
 from unittest import mock
 
-from src import mailing, tenancy
-from tests.test_online import OnlineTest
+from src import app, mailing, starters
+from tests.test_online import Browser, OnlineTest
 
+TODAY = date.today().isoformat()
 SETTINGS = dict(LEDGER_MAIL_HOST="smtp.example.com", LEDGER_MAIL_USER="u", LEDGER_MAIL_PASSWORD="p", LEDGER_MAIL_FROM="invoices@ledger.example.com")
 
 
@@ -62,7 +64,7 @@ class Emailing(OnlineTest):
         self.assertEqual(self.owner.post(self.base + "/letterhead", **dict(dict(name="Acme\r\nBcc: x@y.com", address="", email="me@acme.com", phone="", payment="Check"), **more))[0], 201)
 
     def email(self, browser=None, **more):
-        return (browser or self.owner).post(self.base + "/email-invoice", **dict(dict(document=self.key, to="Pat@Birch.com", message="Thanks!", request_id="e"), **more))
+        return (browser or self.owner).post(self.base + "/email", **dict(dict(kind="invoice", item=self.key, to="Pat@Birch.com", message="Thanks!", request_id="e"), **more))
 
     def test_sends_the_invoice_once(self):
         self.details()
@@ -78,15 +80,41 @@ class Emailing(OnlineTest):
         [pdf] = message.iter_attachments()
         self.assertEqual((pdf.get_filename(), pdf.get_content()[:4]), ("Invoice 101.pdf", b"%PDF"))
         message.as_bytes()
-        self.assertEqual([(e["document"], e["recipient"]) for e in self.books()["emails"]], [(self.key, "pat@birch.com")])
-        self.assertIn("/email-invoice", [h["action"] for h in self.owner.post(self.base + "/history", before=None)[1]])
+        self.assertEqual([(e["kind"], e["item"], e["recipient"]) for e in self.books()["emails"]], [("invoice", self.key, "pat@birch.com")])
+        self.assertIn("/email", [h["action"] for h in self.owner.post(self.base + "/history", before=None)[1]])
+
+    def test_estimates_and_statements(self):
+        self.details(name="Acme")
+        self.owner.post(self.base + "/estimates", number="E1", party="Birch", date="2026-01-02", due="2026-03-01", items=[dict(description="Fence", code="4100", quantity="1", price="70")])
+        contact = self.books()["documents"][0]["contact"]
+        self.assertEqual(self.email(kind="estimate", item=1, request_id="1")[0], 201)
+        self.assertEqual(self.email(kind="statement", item=contact, date=TODAY, request_id="2")[0], 201)
+        self.assertEqual([m["Subject"] for m in self.sent], ["Estimate E1 from Acme", "Statement from Acme"])
+        for message, part in zip(self.sent, ("Total: $70.00\n\nValid until March 1, 2026", "Balance due: $50.00 as of")):
+            self.assertIn(part, message.get_body().get_content())
+            self.assertEqual(next(message.iter_attachments()).get_content()[:4], b"%PDF")
+        self.assertEqual([(e["kind"], e["item"]) for e in self.books()["emails"]], [("estimate", 1), ("statement", contact)])
+        self.owner.post(self.base + "/estimates", id=1, declined=True)
+        self.assertIn("declined", self.email(kind="estimate", item=1, request_id="3")[1])
+
+    def test_books_from_the_first_version_keep_their_emails(self):
+        db = app.connect(":memory:")
+        self.addCleanup(db.close)
+        app.initialize(db, *starters.build("sole", "both"))
+        with db:
+            db.execute("DROP TABLE emails")
+            db.execute("CREATE TABLE emails(id INTEGER PRIMARY KEY, document INTEGER NOT NULL, recipient TEXT NOT NULL, sent TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE)")
+            db.execute("INSERT INTO emails VALUES(1,7,'a@b.com','2026-12-23 00:49:00','r')")
+        app.initialize(db)
+        app.initialize(db)
+        self.assertEqual(app.snapshot(db)["emails"], [dict(id=1, kind="invoice", item=7, recipient="a@b.com", sent="2026-12-23 00:49:00")])
 
     def test_refusals_send_nothing(self):
-        self.assertIn("business details", self.email()[1])
+        self.assertIn("Business details", self.email()[1])
         self.details(email="")
         self.assertIn("Business details", self.email()[1])
         self.details()
-        for change in (dict(to="no"), dict(to="a@b.com\nBcc: c@d.com"), dict(to="a@b.com,c@d.com"), dict(to="é@b.com"), dict(to=None), dict(document=99), dict(document=None),
+        for change in (dict(to="no"), dict(to="a@b.com\nBcc: c@d.com"), dict(to="a@b.com,c@d.com"), dict(to="é@b.com"), dict(to=None), dict(item=99), dict(item=None), dict(kind="x"), dict(kind=None), dict(kind="estimate"), dict(kind="statement", item=9, date=TODAY), dict(kind="statement", item=1, date="2020-01-01"),
                        dict(message="x" * 1001), dict(request_id="")):
             with self.subTest(change=change):
                 self.assertEqual(self.email(**change)[0], 400)
@@ -110,6 +138,68 @@ class Emailing(OnlineTest):
         self.assertIn(b' data-mail="on">', self.owner.get(self.base + "/")[1])
         self.site.mail = None
         self.assertNotIn(b"data-mail", self.owner.get(self.base + "/")[1])
+
+
+class Accounts(OnlineTest):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        self.site.mail = mailing.configured(SETTINGS.get)
+        self.site.mail.send = self.sent.append
+        self.site.later = lambda work: work()
+
+    def link(self):
+        self.assertEqual(len(self.sent), 1)
+        [found] = [line for line in self.sent.pop().get_content().splitlines() if line.startswith("http")]
+        return found
+
+    def test_forgotten_password(self):
+        visitor = Browser(self.site)
+        self.assertIn(b'data-mail="on"', visitor.get("/forgot")[1])
+        self.assertEqual(visitor.post("/auth/forgot", email="nobody@example.com"), (200, True))
+        self.assertEqual(self.sent, [])
+        self.assertEqual(visitor.post("/auth/forgot", email=" Owner@Example.com "), (200, True))
+        self.assertEqual(self.sent[0]["To"], "owner@example.com")
+        address, _, token = self.link().partition("#")
+        self.assertEqual(address, "http://127.0.0.1:8766/reset")
+        new = "another long password"
+        self.assertEqual(visitor.post("/auth/reset", token=token, password=new)[0], 200)
+        self.assertEqual(self.owner.get("/me")[0], 401)
+        self.assertEqual(visitor.post("/auth/login", email="owner@example.com", password=new)[0], 200)
+        self.assertEqual(visitor.post("/auth/reset", token=token, password=new)[0], 400)
+
+    def test_reset_limits_and_failures_say_nothing(self):
+        visitor = Browser(self.site)
+        for email in ("owner@example.com", "nobody@example.com"):
+            self.assertEqual([visitor.post("/auth/forgot", email=email)[0] for _ in range(4)], [200, 200, 200, 429])
+        self.assertEqual(len(self.sent), 3)
+        self.join("other@example.com")
+        with mock.patch.object(self.site.mail, "send", side_effect=ValueError("down")), mock.patch("sys.stderr"):
+            self.assertEqual(visitor.post("/auth/forgot", email="other@example.com"), (200, True))
+        self.assertEqual(visitor.post("/auth/forgot", email="no")[0], 400)
+        self.site.mail = None
+        self.assertEqual(visitor.post("/auth/forgot", email="owner@example.com")[0], 400)
+        self.assertNotIn(b"data-mail", visitor.get("/login")[1])
+
+    def test_invitation(self):
+        invite = lambda: self.owner.post(self.base + "/team/invite", label="cpa@example.com", role="accountant")[1].partition("#")[2]
+        token = invite()
+        send = lambda browser, base, **more: browser.post(base + "/team/email", **dict(dict(to="CPA@example.com", token=token), **more))
+        self.assertEqual(send(self.owner, self.base)[0], 200)
+        self.assertEqual((self.sent[0]["To"], self.sent[0]["Subject"]), ("cpa@example.com", 'owner invited you to Acme "&" <Co> on Ledger'))
+        self.assertIn("read-only", self.sent[0].get_content())
+        self.assertEqual(self.link().partition("#")[2], token)
+        other = self.join("other@example.com")
+        theirs = "/c/" + other.post("/companies", name="Else", kind="sole", sells="both")[1]
+        self.assertIn("another company", send(other, theirs)[1])
+        self.assertEqual(send(other, self.base)[0], 404)
+        self.assertEqual(send(self.member("clerk@example.com", "bookkeeper"), self.base)[0], 403)
+        for change in (dict(token="x"), dict(token=None), dict(to="no")):
+            self.assertEqual(send(self.owner, self.base, **change)[0], 400)
+        guest = self.join("cpa@example.com")
+        self.assertEqual(guest.post("/auth/accept", token=token)[0], 201)
+        self.assertEqual(send(self.owner, self.base)[0], 400)
+        self.assertEqual(self.sent, [])
 
 
 del OnlineTest

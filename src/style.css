@@ -278,3 +278,4 @@ article [data-reverse]{float:right}
 .jobs td:nth-child(-n+2){min-width:110px}
 .jobs td:first-child .link{text-align:left}
 #addEntries{margin-top:16px}
+[data-status]{white-space:nowrap}
