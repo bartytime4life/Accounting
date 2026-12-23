@@ -83,7 +83,7 @@ Check `docker compose run --rm offsite snapshots` each week. A backup you haven'
 ## Update Ledger
 
 ```sh
-cd Accounting
+cd ledger
 git pull
 cd deploy
 docker compose exec -T ledger python src/online.py back-up
@@ -110,6 +110,25 @@ Practice this once before the pilot.
    ```
 
 Everything since the last off-site copy is lost, so run it more often if a day is too much to re-enter. To undo a mistake in one company, use **Settings → Backups** instead.
+
+## Remove Ledger
+
+First let every business [export its books](uninstall.md#save-your-books-first), and copy the backups somewhere you'll keep them:
+
+```sh
+cd ledger/deploy
+docker compose exec -T ledger python src/online.py back-up
+docker compose cp ledger:/backups ~/ledger-backups
+docker compose down
+```
+
+That stops Ledger and keeps the books, the backups and the certificates in Docker volumes. To delete them for good as well:
+
+```sh
+docker compose down -v --rmi all
+```
+
+Then remove the nightly line with `crontab -e`, delete the `ledger` folder, close ports 80 and 443, and remove the DNS record. Delete the off-site bucket when nobody needs those backups.
 
 ## Never do this
 

@@ -1,0 +1,48 @@
+# Status
+
+What has been tested, how, and what still needs a try in real life. If you're deciding whether to rely on Ledger, start here.
+
+**In short:** the bookkeeping is complete and tested on every change. The setup for Windows has been run on real Windows machines. What needs the outside world, such as your bank's own files, a real email service and a public web address, has only been tested against stand-ins.
+
+## Tested on every change
+
+GitHub runs these on every pull request, and a change can't be merged until all of them pass.
+
+| What | How |
+| --- | --- |
+| Posting, payments, credits, voids, reversals, closing, opening balances, reports, sales tax, jobs, budgets, 1099 totals | More than 250 automatic tests on Python 3.11 and 3.13, with made-up books |
+| Sign-in, roles, two-step codes, invitations, change history, backups and restore | The same, through Ledger's own web addresses |
+| Dates, totals and tax in the browser | More than 60 tests in Node.js |
+| Shipments, invoices, bills and credits on six screen sizes, from a phone to a desktop | A real Chrome browser |
+| Installing from the downloaded ZIP, and opening both editions | A real Windows machine at GitHub |
+| The Windows server: install, restart after a crash, update, nightly backup, recovery from it, and joining the shared folder | A real Windows machine at GitHub |
+
+One made-up order has also been taken through all seven business apps, from Sales to the paid invoice, on December 23, 2026.
+
+## Not tried in real life yet
+
+| What | What we know | Before you rely on it |
+| --- | --- | --- |
+| Files from real banks and card companies | They follow the published formats and common layouts, tested with made-up files | Import one statement and check it against the paper one |
+| Reading QuickBooks Online, Xero and the other systems directly | Tested against sample answers, never a real account | Use files instead, or compare the result with the old system's trial balance |
+| Sending email | Tested against a stand-in service | Use the `test-email` command, then send yourself an invoice |
+| A public web address and its certificate | The server runs, but not yet at a real address | Follow the guide and open it from a phone |
+| Restarting the whole server computer | Restarting the program was tested | Restart the computer once and check that Ledger comes back |
+| Off-site backups to a cloud provider | Tested with storage on the same machine | Practice the recovery steps |
+| The daily Windows backup and the suite's updates, restarts and drafts | Tested by its own checks, not by us on a real PC | Check the date of the last backup after a day |
+| Scanning the two-step code, and receipt photos, with a real phone | Tested in a browser | Keep the recovery codes safe |
+| A Mac | Nothing in Ledger is made for one system, but nobody has tried it there | Expect small surprises, and tell us |
+
+## Known limits
+
+- US dollars only.
+- No payroll, stock quantities, time tracking or tax filing.
+- Files aren't encrypted. Use disk encryption.
+- Books can't be moved from the single-user app to the online edition.
+- The email address someone signs up with isn't checked.
+- The Linux setup doesn't connect to the other business apps yet.
+- No outside security review has been done.
+
+Payroll, stock and more currencies may come later. Nothing is promised.
+
+[What has changed](../CHANGELOG.md) lists what was added and when. Found something that doesn't work? [Tell us](troubleshooting.md#ask-for-help).
