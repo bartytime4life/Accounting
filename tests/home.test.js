@@ -50,3 +50,9 @@ test('ranks where the money went and adds up the rest', () => {
   const t = homeTrends(books({accounts,entries:[entry(1,'2026-03-01',...'123456789'.split('').map(n => ['70'+n,Number(n)*10]),['1000',-450])]}),'2026-03-10')
   assert.deepEqual([t.spent.map(a => a.name),t.rest],[['9','8','7','6','5','4','3'],30n])
 })
+
+test('home profit ignores an account named Net income', () => {
+  const b = books()
+  b.accounts.find(a => a.code === '4100').name = 'Net income'
+  assert.equal(homeTrends(b,'2026-03-10').profit.at(-1),13300n)
+})

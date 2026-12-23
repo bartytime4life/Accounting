@@ -75,3 +75,10 @@ test('steps from the cash at the start to the cash at the end', () => {
   assert.deepEqual(steps.map(s => [s.name,s.value]),[['Beginning',1000n],['Operating',500n],['Investing',-400n],['Financing',0n],['Ending',1100n]])
   assert.equal(steps.slice(0,-1).reduce((n,s) => n+s.value,0n),steps.at(-1).value)
 })
+
+test('account names matching report totals do not change the income chart', () => {
+  const b = books(sale('2026-02-01',700),cost('2026-02-02',300))
+  b.accounts = accounts.map(a => a.code === '4000' ? {...a,name:'Total expenses'} : a)
+  const [month] = incomePeriods(b,{start:'2026-02-01',end:'2026-02-28'})
+  assert.equal(month.expenses,300n)
+})

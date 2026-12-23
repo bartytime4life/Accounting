@@ -39,7 +39,7 @@ function cashDays(books,start,end) {
 function homeTrends(books,today) {
   const first = monthStart(books.entries.reduce((day,e) => e.day < day ? e.day : day,today))
   const start = [monthStart(today,11),first,monthStart(today,5)].sort()[1]
-  const {months,rows} = monthlyIncome(books,start,today), total = label => rows.find(r => r.label === label).amounts
+  const {months,rows} = monthlyIncome(books,start,today), total = label => rows.find(r => r.style !== 'item' && r.label === label).amounts
   // The cash line starts the day before cash first moved, so a new business isn't shown months of nothing.
   const cash = cashDays(books,start,today), moved = cash.findIndex(c => c.balance)
   const spent = buildReport(books,start,today).accounts.filter(a => a.kind === 'Expense' && a.amount > 0n).sort((a,b) => a.amount < b.amount ? 1 : a.amount > b.amount ? -1 : 0)

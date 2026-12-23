@@ -33,7 +33,7 @@ function incomePeriods(books,{start,end}) {
     const year = Number(start.slice(0,4))+i, part = within(year+'-01-01',year+'-12-31'), {totals,income} = buildReport(books,part.start,part.end)
     return {...part,label:[year,''],revenue:totals.Revenue,expenses:totals.Expense,income}
   })
-  const {months,rows} = monthlyIncome(books,start,end), of = label => rows.find(r => r.label === label).amounts
+  const {months,rows} = monthlyIncome(books,start,end), of = label => rows.find(r => r.style !== 'item' && r.label === label).amounts
   const revenue = of('Total revenue'), expenses = of('Total expenses'), income = of('Net income')
   return months.map((m,i) => ({...within(m+'-01',monthEnd(m)),label:monthLabel(m),revenue:revenue[i],expenses:expenses[i],income:income[i]}))
 }
