@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "money": {
     "storage": "integer minor units, for example cents",
     "currency": "ISO 4217 three-letter code beside every amount",

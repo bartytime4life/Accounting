@@ -1,6 +1,6 @@
 # Data root
 
-Version 0.2.0. One folder holds every module's data for a site.
+Version 0.2.1. One folder holds every module's data for a site.
 
 ## Layout
 
@@ -10,10 +10,11 @@ Version 0.2.0. One folder holds every module's data for a site.
   purchasing/           purchasing.sqlite
   ledger/               sign-in directory and one books file per company
   desk/                 desk.sqlite
-  outbox/               desk/  purchasing/  ledger/
+  shipping/             shipping.sqlite
+  outbox/               desk/  purchasing/  ledger/  shipping/
   intake/               inbound documents
   exports/              reports made for people outside the system
-  snapshots/            purchasing/  ledger/  desk/
+  snapshots/            purchasing/  ledger/  desk/  shipping/
   reconcile/            exception reports
   model/                log of every LLM draft
 ```
@@ -22,16 +23,17 @@ A module creates its own folders when it first starts. It never creates, changes
 
 ## Settings
 
-Each module is told where the data root is by its own setting. All three point at the same folder.
+Each module is told where the data root is by its own setting. All point at the same folder.
 
 | Module | Setting | Database goes to | Backups go to |
 | --- | --- | --- | --- |
 | purchasing | `PURCHASING_DATA_ROOT` | `purchasing/purchasing.sqlite` | `snapshots/purchasing/` |
 | ledger | `LEDGER_DATA_ROOT` | `ledger/` | `snapshots/ledger/` |
 | desk | `DESK_DATA_ROOT` | `desk/desk.sqlite` | `snapshots/desk/` |
+| shipping | `SHIPPING_DATA_ROOT` | `shipping/shipping.sqlite` | `snapshots/shipping/` |
 
 - With the setting absent, a module behaves exactly as it did before this spec.
-- A module's older, more specific settings (`PURCHASING_DB`, `PURCHASING_BACKUPS`, `LEDGER_DATA`, `LEDGER_BACKUPS`, `DESK_DB`, `DESK_BACKUP_DIR`) still win when set.
+- A module's older, more specific settings (`PURCHASING_DB`, `PURCHASING_BACKUPS`, `LEDGER_DATA`, `LEDGER_BACKUPS`, `DESK_DB`, `DESK_BACKUP_DIR`, `SHIPPING_DB`, `SHIPPING_BACKUPS`) still win when set.
 - The data root must be a full path, not a relative one.
 
 ## Rules a module enforces at start

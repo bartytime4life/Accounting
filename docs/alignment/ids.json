@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "pattern": "^[A-Z]{2,4}-[0-9]{4,9}$",
   "rules": [
     "Each record type has its own counter in its owning module.",
@@ -19,6 +19,9 @@
     "PAY": { "record": "payment", "issuer": "ledger" },
     "JE": { "record": "ledger_posting", "issuer": "ledger" },
     "BUD": { "record": "budget", "issuer": "ledger" },
+    "CUS": { "record": "customer", "issuer": "ledger" },
+    "AV": { "record": "arrival", "issuer": "shipping" },
+    "SH": { "record": "shipment", "issuer": "shipping" },
     "RC": { "record": "reconciliation_exception", "issuer": "reconciliation" }
   },
   "other_formats": {

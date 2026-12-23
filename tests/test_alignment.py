@@ -1,5 +1,5 @@
 """The shared alignment spec in docs/alignment must match its checksums, so the
-copies in the three repositories stay identical."""
+copies in the four repositories stay identical."""
 import hashlib
 import json
 import re

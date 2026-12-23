@@ -1,10 +1,10 @@
 # Glossary
 
-Version 0.2.0. These words mean one thing in every module, on screens and in data.
+Version 0.2.1. These words mean one thing in every module, on screens and in data.
 
 | Term | Meaning | Replaces |
 | --- | --- | --- |
-| Site | One business using the three modules: one purchasing workspace, one Ledger company, one desk | |
+| Site | One business using the modules: one purchasing workspace, one Ledger company, one desk, one shipping app | |
 | Data root | The one folder that holds every module's data for a site | |
 | Demand signal | A reason to make or supply something: a customer order, a sale, a forecast quantity | "Demand" in the desk schema |
 | Customer order | A confirmed order from a customer | "Orders" in desk plans |
@@ -15,6 +15,9 @@ Version 0.2.0. These words mean one thing in every module, on screens and in dat
 | Requisition | An internal request to buy | Request |
 | Purchase order | An approved commitment to a vendor. "Order" alone is not used | Order |
 | Receipt | Goods received against a purchase order. Nothing else is called a receipt | |
+| Arrival | Goods that reached the dock, before Purchasing posts them as a receipt | |
+| Shipment | Goods that left the dock for a customer or back to a vendor | |
+| Customer | A party the site sells to, numbered by Ledger | |
 | Customer acceptance | A customer accepting delivered work | "Receipt" in the desk schema |
 | Vendor invoice | A vendor's request for payment | "Bill" in Ledger, "invoice" in purchasing |
 | Customer invoice | The site's request for payment from a customer | "Invoice" in Ledger |
