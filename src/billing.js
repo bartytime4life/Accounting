@@ -195,6 +195,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     // An estimate uses the same form. from is the estimate to change, or to make an invoice from.
     // order is a purchasing order the bill is for. Its items keep the order line they came from.
     function newDoc(estimating,from,order) {
+      const jobs=books.jobs.filter(j=>j.active)
       const past=pastItems(books,kind,new Set(categories.map(a=>a.code)))
       const parties=contacts.filter(c=>c.active).map(c=>c.name)
       const number=order?'':from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
@@ -206,11 +207,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <label>${estimating?'Valid until (optional)':'Due date'}<input type="date" name="due" ${estimating?`value="${from?.expires||''}"`:'required'}></label></div>
         ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
           option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
+        ${jobs.length && !estimating?`<label>Job (optional)<select name="job"><option value="">None</option>${jobs.map(j=>option(j.id,j.name)).join('')}</select></label>`:''}
         <datalist id="pastItems">${[...past.values()].slice(0,300).map(i=>`<option value="${esc(i.description)}">${money(BigInt(i.price))}</option>`).join('')}</datalist>
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>${estimating?"An estimate doesn't change your books until you make it an invoice.":`Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.`}</small>`,
-      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(order?{order:order.id}:from && {estimate:from.id})}),...fields,tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
+      estimating?'Save estimate':'Post '+kind,fields=>[estimating?'estimates':'documents',{...(estimating?from && {id:from.id}:{kind,...(order?{order:order.id}:from && {estimate:from.id})}),...fields,...(!estimating && {job:fields.job?Number(fields.job):null}),tax_rate:fields.tax_rate?Number(fields.tax_rate):null,items:[...el('items').children].map(row=>({
         description:row.querySelector('input').value,code:row.querySelector('select').value,
         ...(row.dataset.line && {line:Number(row.dataset.line)}),quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim(),
         taxable:!!el('taxRate')?.value && row.querySelector('.taxable').checked
@@ -314,6 +316,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     function details(d) {
+      const onJob=books.jobs.find(j=>j.id===books.entry_jobs.find(e=>e.entry===d.id)?.job)
       const lines=new Map(books.bill_orders.filter(o=>o.document===d.id).map(o=>[o.item,o]))
       const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · Order ${esc(lines.get(n).purchase_order)}, line ${lines.get(n).line}`:''}</small></td>
         <td>${itemQuantity(i)}</td><td>${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
@@ -324,7 +327,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
         ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
-        <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}</p>
+        <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
         ${table(['Description','Qty','Unit price','Amount'],rows)}
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount',...(readOnly?[]:[''])],payments):'<p>No payments recorded.</p>'}

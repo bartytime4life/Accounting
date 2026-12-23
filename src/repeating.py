@@ -109,8 +109,9 @@ def start(db, obj, field):
         rate = db.execute("SELECT id FROM tax_rates WHERE active AND name=? AND rate=?", (doc["tax_name"], doc["tax_rate"])).fetchone()
         if not rate:
             raise ValueError("This invoice's sales tax rate is turned off. Post a new one with a current rate and repeat that.")
-    repeat = db.execute("INSERT INTO repeats(contact,every,day,next,last,terms,tax_rate,kind) VALUES(?,?,?,?,?,?,?,?)",
-                        (doc["contact"], every, int(first[8:]), first, last, terms, rate and rate["id"], doc["kind"])).lastrowid
+    repeat = db.execute("""INSERT INTO repeats(contact,every,day,next,last,terms,tax_rate,kind,job) VALUES(?,?,?,?,?,?,?,?,
+                           (SELECT job FROM entry_jobs WHERE entry=?))""",
+                        (doc["contact"], every, int(first[8:]), first, last, terms, rate and rate["id"], doc["kind"], key)).lastrowid
     db.execute("""INSERT INTO repeat_items(repeat,description,code,quantity,price,taxable,per) SELECT ?,description,code,quantity,price,taxable,per
                   FROM document_items WHERE document=? ORDER BY rowid""", (repeat, key))
 
@@ -131,11 +132,12 @@ def post_ready(db, obj, field, amount, post):
                 raise ValueError(f"This {kind} isn't ready to post yet.")
             if db.execute("SELECT 1 FROM documents WHERE kind=?1 AND number=?2 AND (?1='invoice' OR contact=?3)", (kind, number, repeat["contact"])).fetchone():
                 raise ValueError(f"{kind.title()} number {number} is already used.")
+            job = db.execute("SELECT id FROM jobs WHERE id=? AND active", (repeat["job"],)).fetchone()  # None once it's finished.
             items = [dict(description=r["description"], code=r["code"], quantity=quantities.show(r),
                           price=f"{r['price'] // 100}.{r['price'] % 100:02d}", taxable=bool(r["taxable"]))
                      for r in db.execute("SELECT * FROM repeat_items WHERE repeat=? ORDER BY rowid", (repeat["id"],))]
             billing.save(db, "/documents", dict(
-                kind=kind, number=number, party=repeat["party"], date=day, items=items, tax_rate=repeat["tax_rate"],
+                kind=kind, number=number, party=repeat["party"], date=day, items=items, tax_rate=repeat["tax_rate"], job=job and job[0],
                 due=(date.fromisoformat(day) + timedelta(days=repeat["terms"])).isoformat(), request_id=f"{token}-{i}"),
                 field, amount, post)
         except ValueError as error:

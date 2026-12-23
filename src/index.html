@@ -15,6 +15,7 @@
 <script defer src="/opening.js"></script>
 <script defer src="/importing.js"></script>
 <script defer src="/home.js"></script>
+<script defer src="/jobs.js"></script>
 <script defer src="/app.js"></script>
 <header><div class="wrap bar">
 <strong><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#9de3c3"/><path d="M8 7v14h13M13 7v9h8" fill="none" stroke="#133431" stroke-width="2.5"/></svg>Ledger</strong>
@@ -30,7 +31,7 @@
   <label>Period<select id="preset"></select></label>
   <label id="startLabel">From<input type="date" id="start" max="9999-12-31"></label>
   <label><span id="endLabel">Through</span><input type="date" id="end" max="9999-12-31"></label>
-  <label id="columnsLabel" hidden>Columns<select id="columns"><option value="">Total</option><option value="months">By month</option></select></label>
+  <label id="columnsLabel" hidden>Columns<select id="columns"><option value="">Total</option><option value="months">By month</option><option value="jobs">By job</option></select></label>
   <label id="findLabel" hidden>Search<input type="search" id="find" placeholder="Description, account or amount"></label>
   <span id="scope" aria-live="polite"></span>
 </div>

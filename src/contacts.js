@@ -50,7 +50,7 @@ function contractorCsv(year,{chosen,limit}) {
 }
 if (typeof module !== 'undefined') module.exports = {contractorTotals,contractorCsv}
 
-function createContactsPanel({escapeText:esc,money,table,load}) {
+function createContactsPanel({escapeText:esc,money,table,load,jobs}) {
   const dialog = document.querySelector('#billingDialog')
   let kind = 'customer', year = null
 
@@ -95,7 +95,7 @@ function createContactsPanel({escapeText:esc,money,table,load}) {
     const root = document.createElement('div')
     root.className = 'contacts contractors'
     root.innerHTML = `<div class="billTop"><div class="actions"><button data-kind="customer" aria-pressed="false">Customers</button><button data-kind="vendor" aria-pressed="false">Vendors</button>
-        <button data-kind="1099" aria-pressed="true">1099 totals</button></div>
+        <button data-kind="jobs" aria-pressed="false">Jobs</button><button data-kind="1099" aria-pressed="true">1099 totals</button></div>
       <div class="actions"><label>Year <select id="contractorYear">${years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
         <button id="contractorCsv" ${chosen.length ? '' : 'disabled'}>Download CSV</button></div></div>
       <p>What you paid each contractor in ${year}. In general, a contractor paid ${whole} or more for services needs a Form 1099-NEC by January 31.${year > 2026 ? ' The IRS can raise that amount each year, so check it.' : ''}</p>
@@ -134,6 +134,19 @@ function createContactsPanel({escapeText:esc,money,table,load}) {
 
   function show(view,books) {
     if (kind === '1099') return contractors(view,books)
+    if (kind === 'jobs') {
+      view.innerHTML = `<div class="contacts jobs"><div class="billTop"><div class="actions"><button data-kind="customer" aria-pressed="false">Customers</button><button data-kind="vendor" aria-pressed="false">Vendors</button>
+        <button data-kind="jobs" aria-pressed="true">Jobs</button><button data-kind="1099" aria-pressed="false">1099 totals</button></div><button class="primary" id="newContact">+ New job</button></div></div>`
+      const root = view.firstElementChild, open = jobs(root,books)
+      root.onclick = event => {
+        const button = event.target.closest('button')
+        if (button?.dataset.kind) {
+          kind = button.dataset.kind
+          show(view,books)
+        } else if (button) open(Number(button.dataset.job) || null)
+      }
+      return
+    }
     const owed = new Map()
     for (const d of books.documents) {
       if (d.void_entry) continue
@@ -142,7 +155,7 @@ function createContactsPanel({escapeText:esc,money,table,load}) {
     const root = document.createElement('div')
     root.className = 'contacts'
     root.innerHTML = `<div class="billTop"><div class="actions">${['customer','vendor'].map(k =>
-        `<button data-kind="${k}" aria-pressed="${k === kind}">${k === 'customer' ? 'Customers' : 'Vendors'}</button>`).join('')}<button data-kind="1099" aria-pressed="false">1099 totals</button></div>
+        `<button data-kind="${k}" aria-pressed="${k === kind}">${k === 'customer' ? 'Customers' : 'Vendors'}</button>`).join('')}<button data-kind="jobs" aria-pressed="false">Jobs</button><button data-kind="1099" aria-pressed="false">1099 totals</button></div>
       <button class="primary" id="newContact">+ New ${kind}</button></div>
       <input type="search" id="contactSearch" placeholder="Search name, email or phone" aria-label="Search ${kind}s"><div id="contactList"></div>`
     view.replaceChildren(root)

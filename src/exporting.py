@@ -41,6 +41,10 @@ SHEETS = (
     ("payments", "Payments of invoices and bills. A payment that covers several has a row for each", """SELECT p.id "Entry", j.day "Date",
         p.document "Invoice or bill entry", d.kind "Kind", d.number "Number", p.code "Cash account", p.cents "$Amount", coalesce(p.reference,'') "Reference"
         FROM payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
+    ("jobs", "Jobs", """SELECT j.id "Job", j.name "Name", coalesce(c.name,'') "Customer", CASE WHEN j.active THEN 'Yes' ELSE '' END "Active"
+        FROM jobs j LEFT JOIN contacts c ON c.id=j.contact ORDER BY j.name,j.id"""),
+    ("entry-jobs", "Which job each entry is on. Voids, credits and reversals follow the entry they correct", """SELECT e.entry "Entry", j.name "Job"
+        FROM entry_jobs e JOIN jobs j ON j.id=e.job ORDER BY e.entry"""),
     ("reversals", "Entries that were mistakes and the entry that cancelled each one", 'SELECT entry "Entry", id "Reversed by" FROM reversals ORDER BY id'),
     ("undone-payments", "Payments that were reversed. They aren't in payments.csv", """SELECT p.id "Entry", j.day "Date", d.kind "Kind",
         d.number "Number", d.party "Customer or vendor", p.code "Account code", p.cents "$Amount", coalesce(p.reference,'') "Reference"
@@ -76,7 +80,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts", "bill_orders", "reversals", "undone_payments"}
+         "receipts", "bill_orders", "reversals", "undone_payments", "jobs", "entry_jobs"}
 
 
 def cell(value):
