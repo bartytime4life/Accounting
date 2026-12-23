@@ -289,7 +289,9 @@ class Bills(unittest.TestCase):
 class Online(OnlineTest):
     def setUp(self):
         super().setUp()
-        self.site.shared = outbox.Outbox(FIXTURE, "prairie-test")
+        folder = self.root / "outbox" / "purchasing"
+        shutil.copytree(FIXTURE, folder)
+        self.site = self.owner.site = online.Online(self.store, shared=outbox.Outbox(folder, "prairie-test"))
 
     def connect(self, on=True, browser=None):
         return (browser or self.owner).post(self.base + "/purchasing/connect", on=on)
@@ -312,7 +314,7 @@ class Online(OnlineTest):
         pay.update(applies=[dict(document=3, amount="1")], request_id="p2")
         self.assertIn("Pay before delivery", keeper.post(self.base + "/payments", **pay)[1])
         self.assertEqual(keeper.post(self.base + "/payments", **pay, early=True), (201, True))
-        self.assertEqual(self.owner.get(self.base + "/settings/data")[1]["purchasing"], dict(connected=True, available=False, site="prairie-test"))
+        self.assertEqual(self.owner.get(self.base + "/settings/data")[1]["purchasing"], dict(connected=True, available=False, site="prairie-test", error=None))
         self.assertEqual(self.connect(False)[0], 200)
         self.assertEqual(self.owner.get(self.base + "/purchasing")[0], 404)
         self.assertNotIn(b"data-orders", self.owner.get(self.base + "/")[1])
