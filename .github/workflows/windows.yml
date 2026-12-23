@@ -1,7 +1,11 @@
 name: Windows
 on:
+  # Changes pushed straight to main need these checks too.
+  push:
+    branches: [main]
+    paths: &paths [src/**, tests/**, deploy/windows/**, "*.ps1", "*.cmd", CentralStorage.zip, requirements.txt, .github/workflows/windows.yml]
   pull_request:
-    paths: [src/**, tests/**, deploy/windows/**, requirements.txt, .github/workflows/windows.yml]
+    paths: *paths
 permissions:
   contents: read
 concurrency:
@@ -38,3 +42,13 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and open a downloaded copy
+        shell: powershell
+        run: ./tests/download.ps1
