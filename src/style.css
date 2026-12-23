@@ -269,3 +269,5 @@ nav button{font-size:14px;padding-left:4px;padding-right:4px}
 .months .group>th:first-child{background:#f1f6f4}
 .months .total>th:first-child{background:#e6f6ef;font-size:14px}
 @media(min-width:601px){.months tr>th:first-child{min-width:170px}}
+.reversed{color:#667a78}
+article [data-reverse]{float:right}

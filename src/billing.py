@@ -304,7 +304,8 @@ def pay(db, obj, field, amount, post, cash):
         if type(existing) is not int or not 0 < existing < 2**63:
             raise ValueError("Invalid journal entry.")
         rows = list(db.execute("""SELECT l.code,l.cents,j.day FROM journal j JOIN lines l ON j.id=l.entry
-            WHERE j.id=? AND j.id NOT IN (SELECT id FROM payments UNION SELECT id FROM documents)""",
+            WHERE j.id=? AND j.id NOT IN (SELECT id FROM payments UNION SELECT id FROM documents
+                                             UNION SELECT id FROM reversals UNION SELECT entry FROM reversals)""",
                                (existing,)))
         line = next((r for r in rows if r['code'] in cash),None)
         if len(rows)!=2 or not line or not any(r['code']==control for r in rows):
@@ -349,7 +350,7 @@ def void(db, obj, field, post):
     if doc['void_entry']:
         raise ValueError("This document is already void.")
     if db.execute("SELECT 1 FROM payments WHERE document=?",(key,)).fetchone():
-        raise ValueError("A payment is recorded against this document, so it cannot be voided.")
+        raise ValueError("A payment is recorded against this document, so it cannot be voided. If the payment is a mistake, undo that first.")
     if db.execute("SELECT 1 FROM credits WHERE document=?",(key,)).fetchone():
         raise ValueError("A credit is recorded against this document, so it cannot be voided. Credit the rest instead.")
     if db.execute("SELECT 1 FROM opening_entries WHERE entry=?",(key,)).fetchone():

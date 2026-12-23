@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, reversing, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, tax
+    import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, reversing, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -67,6 +67,7 @@ def initialize(db, accounts=STARTER, roles=None):
     repeating.initialize(db)
     estimating.initialize(db)
     receipts.initialize(db)
+    reversing.initialize(db)
     with db:
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
@@ -111,6 +112,9 @@ def save(db, route, obj, shared=None):
         if route in ("/documents", "/payments", "/credits", "/void"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post, shared)
+        if route == "/reverse":
+            db.execute("BEGIN IMMEDIATE")
+            return reversing.save(db, obj, field, post)
         if route == "/estimates":
             db.execute("BEGIN IMMEDIATE")
             return estimating.save(db, obj, field, amount)
@@ -204,12 +208,13 @@ def snapshot(db):
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
-                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db))
+                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db),
+                    reversals=reversing.rows(db), undone=reversing.undone(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse")
 
 
 def body_limit(path):

@@ -320,10 +320,22 @@ function startLedger() {
     return next
   }
 
+  // Entries that belong to something else are corrected there. Bank matches are checked by the server.
+  function corrections() {
+    const back = new Map(), locked = new Set(books.documents.flatMap(d => [d.id,d.void_entry,...d.payments.map(p => p.id),...d.credits.flatMap(c => [c.id,c.refund_entry])]))
+    for (const {id,entry} of books.reversals) {
+      back.set(entry,'Reversed by #'+id)
+      back.set(id,'Reverses #'+entry)
+    }
+    return e => back.has(e.id) ? ' <small class="reversed">'+back.get(e.id)+'</small>'
+      : e.opening || locked.has(e.id) || document.documentElement.dataset.role === 'accountant' ? '' : ' <button type="button" class="link" data-reverse="'+e.id+'">Reverse</button>'
+  }
+
   function articles(entries) {
+    const correct = corrections()
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
-      return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
+      return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+correct(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
@@ -536,6 +548,12 @@ function startLedger() {
     addLine()
     addLine()
   }
+  function reverseEntry(id) {
+    const e = books.entries.find(e => e.id === id), now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+    form.dataset.token = crypto.randomUUID()
+    openPanel('Reverse entry #'+id,'<p><b>'+e.day+'</b> '+escapeText(e.memo)+'</p><p>Use this for a mistake. Ledger adds a second entry that cancels this one, and both stay in the journal. Then post the correct entry.</p>'
+      + '<label>Date of the reversal<input type="date" name="date" id="reverseDate" data-entry-id="'+id+'" required min="'+e.day+'" max="'+(e.day > today ? e.day : today)+'" value="'+(e.day > (books.closed || '') ? e.day : today)+'"></label>','Reverse entry')
+  }
   $('#create').onclick = () => openPanel('Add account',
     '<label>Code<input required name="code" pattern="[0-9]{3,8}" placeholder="3–8 digits"></label>'
     + '<label>Account name<input required name="name" maxlength="80"></label>'
@@ -603,10 +621,12 @@ function startLedger() {
     const entry = !!$('#lines')
     const payload = Object.fromEntries(new FormData(form))
     if (event.submitter.id === 'reopen') payload.through = null
+    const reverse = $('#reverseDate')
+    if (reverse) Object.assign(payload, {entry:Number(reverse.dataset.entryId), request_id:form.dataset.token})
     if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
     event.submitter.disabled = true
     try {
-      const response = await fetch(entry ? 'entries' : $('#flowRoles') ? 'flows' : $('#through') ? 'close' : 'accounts', {
+      const response = await fetch(entry ? 'entries' : reverse ? 'reverse' : $('#flowRoles') ? 'flows' : $('#through') ? 'close' : 'accounts', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       })
       if (!response.ok) {
@@ -652,6 +672,8 @@ function startLedger() {
   }
   $('#query').oninput = $('#kind').onchange = $('#find').oninput = render
   document.addEventListener('click', event => {
+    const reverse = event.target.closest('[data-reverse]')
+    if (reverse) return reverseEntry(Number(reverse.dataset.reverse))
     const button = event.target.closest('[data-more]')
     if (!button) return
     const next = showMore(button)
