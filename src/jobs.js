@@ -114,8 +114,8 @@ function createJobsPanel({escapeText:esc,money,table,load}) {
     const most = jobs.reduce((n,j) => [n,j.income,j.costs].reduce((a,b) => a > b ? a : b),1n)
     const margin = j => j.income > 0n ? `<small>Profit margin ${percentOf(j.profit,j.income,0)}</small>` : ''
     const rows = jobs.map(j => `<tr><td><button class="link" data-job="${j.id}">${esc(j.name)}</button><small>${[esc(names.get(j.contact) ?? ''),j.active ? '' : 'Finished'].filter(Boolean).join(' · ')}</small></td>
-      <td>${pairBar([{value:j.income,color:'income'},{value:j.costs,color:'expense'}],most)}${margin(j)}</td><td>${signed(j.income)}</td><td>${signed(j.costs)}</td><td><b${j.profit < 0n ? ' class="warning"' : ''}>${signed(j.profit)}</b></td></tr>`).join('')
-    root.insertAdjacentHTML('beforeend',`${rows ? table(['Job','Income and costs','<i class="key income"></i> Income','<i class="key expense"></i> Costs','Profit'],rows) : '<p class="empty">No jobs yet. Add one to see what each piece of work earns.</p>'}
+      <td>${pairBar([{value:j.income,color:'income'},{value:j.costs,color:'expense'}],most)}${margin(j)}</td><td class="income" data-label="Income">${signed(j.income)}</td><td class="expense" data-label="Costs">${signed(j.costs)}</td><td class="main"><b${j.profit < 0n ? ' class="warning"' : ''}>${signed(j.profit)}</b></td></tr>`).join('')
+    root.insertAdjacentHTML('beforeend',`${rows ? table(['Job','Income and costs','<i class="key income"></i> Income','<i class="key expense"></i> Costs','Profit'],rows,'cards') : '<p class="empty">No jobs yet. Add one to see what each piece of work earns.</p>'}
       <p><small>For all dates, including invoices and bills that aren't paid yet. To see one period, open Income statement and set Columns to By job.</small></p>`)
     return id => id ? details(books,jobs.find(j => j.id === id)) : edit(books)
   }

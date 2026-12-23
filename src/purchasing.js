@@ -37,9 +37,9 @@ function orderList({escapeText:esc,money,table,shared,filter,query,readOnly}) {
     .filter(o => (filter === 'All' || (filter === 'Not billed' ? o.status !== 'Billed' : o.status === filter)) && (o.id+' '+o.party).toLowerCase().includes(query))
     .sort((a,b) => rank.indexOf(a.status)-rank.indexOf(b.status) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
   const body = rows.map(o => `<tr><td>${esc(o.id)}</td><td>${esc(o.party)}<small>${esc(o.lines[0].description)}${o.lines.length > 1 ? ` and ${o.lines.length-1} more` : ''}</small></td>
-    <td>${esc(o.due || '–')}</td><td><span class="${o.status.replace(' ','')}">${o.status}</span></td><td>${money(o.ordered)}</td><td>${money(o.received)}</td><td>${money(o.billed)}</td>
+    <td data-label="Delivery due">${esc(o.due || '–')}</td><td class="tag"><span class="${o.status.replace(' ','')}">${o.status}</span></td><td class="main">${money(o.ordered)}</td><td data-label="Received">${money(o.received)}</td><td data-label="Billed">${money(o.billed)}</td>
     <td>${readOnly || o.status === 'Billed' ? '' : `<button data-order="${esc(o.id)}">Enter bill</button>`}</td></tr>`).join('')
-  return problems+(body ? table(['Order','Vendor','Delivery due','Status','Ordered','Received','Billed',''],body)
+  return problems+(body ? table(['Order','Vendor','Delivery due','Status','Ordered','Received','Billed',''],body,'cards')
     : `<p class="empty">${shared.orders.length ? 'No matching orders.' : 'No orders have been sent to vendors yet.'}</p>`)
 }
 if (typeof module !== 'undefined') module.exports = {orderSums,linesToBill,lineWarnings,deliveryNote,orderList}

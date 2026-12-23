@@ -167,7 +167,7 @@ function createContactsPanel({escapeText:esc,money,table,load,jobs}) {
         <td><b>${esc(c.name)}</b>${c.active ? '' : ' <small>Inactive</small>'}${c.exempt ? ' <small>Tax exempt</small>' : ''}${c.contractor ? ' <small>Contractor</small>' : ''}</td>
         <td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${c.terms === null ? '' : c.terms ? c.terms+' days' : 'On receipt'}</td>
         <td>${money(owed.get(c.id) || 0n)}</td><td><button data-edit="${c.id}">Edit</button></td></tr>`).join('')
-      root.querySelector('#contactList').innerHTML = rows ? table(['Name','Contact','Terms',kind === 'customer' ? 'Owes you' : 'You owe',''],rows)
+      root.querySelector('#contactList').innerHTML = rows ? table(['Name','Contact','Terms',kind === 'customer' ? 'Owes you' : 'You owe',''],rows,'slim people')
         : `<p class="empty">${all.length ? 'No matches.' : `No ${kind}s yet. Posting ${kind === 'customer' ? 'an invoice' : 'a bill'} also saves one here.`}</p>`
     }
 

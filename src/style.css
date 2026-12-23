@@ -66,6 +66,7 @@ article table{margin-top:14px}
 .share rect{fill:var(--c)}
 .plus::after{content:")";visibility:hidden}
 .zero{color:#667a78}
+.zero b{font-weight:400}
 .statement thead th{padding-top:10px;padding-bottom:10px;font-size:12px;color:var(--soft)}
 .statement thead th+th{text-align:right}
 .statement .group th{background:var(--quiet);color:#4a6762;font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
@@ -147,6 +148,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billFilters span{margin-left:auto;font-size:13px;color:var(--soft)}
 .billing table,#billingDialog table{white-space:normal}
 .billing th,.billing td,#billingDialog td,#billingDialog th{padding:13px 8px;width:auto;overflow-wrap:anywhere}
+.billing td:first-child{min-width:86px}
 .billing td:nth-child(2){width:20%}
 .billing td:nth-child(3),.billing td:nth-child(n+5),#billingDialog th,#billingDialog td:nth-last-child(-n+2){white-space:nowrap}
 .billing td:nth-child(n+5),.billing th:nth-child(n+5){text-align:right}
@@ -169,6 +171,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 .ages th:nth-child(n+2){white-space:normal;overflow-wrap:normal}
 .ages th:first-child{min-width:140px}
 .ages .actions{flex-wrap:nowrap}
+@media(max-width:1180px){.ages .actions{flex-wrap:wrap}}
 .ages .late{color:var(--late)}
 .ages .sum td{border-top:2px solid #b9cbc6;font-weight:600}
 .readyNote{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--warn-tint);color:#7a4212;padding:10px 16px;border-radius:7px}
@@ -363,10 +366,10 @@ article [data-reverse]{float:right}
 .jobs td small{display:block;color:var(--soft)}
 .jobs td:first-child{min-width:130px}
 #addEntries{margin-top:16px}
-[data-status]{white-space:nowrap}
+td span[class]{white-space:nowrap}
 .budgets .scroll{margin-top:18px}
 .budgets td{overflow-wrap:normal}
-.budgets td:first-child{width:28%;min-width:150px}
+.budgets td:first-child{width:28%;min-width:150px;overflow-wrap:anywhere}
 .budgets :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}
 .budgets :is(td,th):nth-child(2){width:36%;min-width:170px}
 .budgets td .meter{margin-bottom:6px}
@@ -447,6 +450,67 @@ article [data-reverse]{float:right}
 .picture .inside{font-size:13px;font-weight:600;fill:white}
 .picture :is(.asset2,.short)+.inside{fill:var(--ink)}
 @media(forced-colors:active){.key{forced-color-adjust:none}}
+
+:is(.typed,.amounts) td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+/* On phones and tablets each row of a wide list becomes a card, so no amount is cut off. What it is and its main
+   amount come first, and left and right share a line. data-label names an amount that loses its column.
+   The headings stay for screen readers. */
+@media screen and (max-width:1000px){
+table.cards{display:block;min-width:0}
+.cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cards tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:12px}
+.cards tr{display:grid;grid-template-columns:auto 1fr auto;grid-auto-flow:dense;gap:6px 10px;align-items:start;align-content:start;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
+.cards td:nth-child(n){grid-column:1/-1;width:auto;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.cards td:first-child{grid-area:1/1;font-weight:600;color:var(--ink)}
+.cards tr:not(:has(.tag)) td:first-child{grid-column:1/3}
+.cards td.tag{grid-area:1/2}
+.cards td.main{grid-area:1/3;text-align:right;white-space:nowrap;font-size:17px;line-height:1.35;font-weight:700}
+.cards td[data-label]{display:flex;gap:6px;justify-content:space-between;align-items:baseline}
+.cards td[data-label]::before{content:attr(data-label) / "";font-size:13px;font-weight:400;color:var(--soft)}
+.cards td.left{grid-column:1/3;justify-content:start;align-self:center}
+.cards td.right{grid-column:3;text-align:right;white-space:nowrap}
+.cards td.of{color:var(--soft);font-size:13px;line-height:22px}
+.cards td.of::before{content:"of "}
+.cards td.same{visibility:hidden}
+.cards td:is(.income,.expense)::before{padding-left:18px;background:linear-gradient(var(--c),var(--c)) 0/10px 10px no-repeat}
+.cards td:is(.none,.wide,:empty){display:none}
+.cards td small{font-weight:400}
+.cards .actions{margin-top:6px}
+.cards .sum{background:var(--panel)}
+}
+@media screen and (max-width:380px){.cards td.right:last-child{grid-column:1/-1;text-align:left}}
+
+/* On a phone these lists keep their rows, with the code or date over the name and the amounts at the right. */
+@media screen and (max-width:640px){
+.slim,.slim tbody{display:block}
+.slim thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.slim tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:start;padding:11px 12px;border-top:1px solid var(--hair)}
+.slim td:nth-child(n){grid-column:1/-1;width:auto;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.slim td:first-child{grid-area:1/1;font-size:13px;color:var(--soft)}
+.slim td:last-child{grid-area:1/2;text-align:right;white-space:nowrap}
+.slim td:empty{display:none}
+/* The balance sits beside the name, and the type beside the code. */
+.typed tr{grid-template-columns:auto minmax(0,1fr) auto}
+.typed td:nth-child(2){grid-area:2/1/auto/3}
+.typed td:nth-child(3){grid-area:1/2}
+.typed td:nth-child(3) span{padding:1px 7px;font-size:12px}
+.typed td:last-child{grid-area:1/3/3;align-self:center}
+/* Debits and credits stay under each other. */
+.amounts thead{position:static;display:block;width:auto;height:auto;clip-path:none}
+.amounts tr{grid-template-columns:minmax(0,1fr) repeat(2,clamp(88px,25vw,110px));gap:0 6px}
+.amounts th{padding:0;border:0;background:none}
+.amounts th:first-child{display:none}
+.amounts td:nth-child(2){grid-area:2/1}
+.amounts td:nth-child(n+3){grid-row:1/3;align-self:center;text-align:right;white-space:normal;overflow-wrap:anywhere;font-size:clamp(12px,3.4vw,14px)}
+.amounts td:nth-child(3){grid-column:2}
+.amounts td:last-child{grid-column:3}
+.people td:first-child{font-size:inherit;color:inherit}
+.people td:nth-child(4){grid-area:1/2;text-align:right}
+.people td:nth-child(2){grid-area:2/1}
+.people td:nth-child(3){grid-area:3/1;color:var(--soft);font-size:13px}
+.people td:last-child{grid-area:2/2/4}
+.bank .metrics div{flex-basis:125px}
+}
 
 /* On paper: the business, the title, the dates and the figures. Nothing to press. */
 @media print{

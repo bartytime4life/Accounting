@@ -300,7 +300,8 @@ function startLedger() {
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
   const options = list => list.map(x => '<option>' + escapeText(x) + '</option>').join('')
-  const table = (heads, rows) => '<div class="scroll"><table class="' + (heads[2] === 'Debit' ? 'amounts' : '') + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+  // looks says how the rows sit on a small screen: as cards or slim.
+  const table = (heads, rows, looks=heads[2] === 'Debit' ? 'slim amounts' : '') => '<div class="scroll"><table class="' + looks + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
   function startDrafts() {
     const {owner, role} = document.documentElement.dataset
     if (role && !owner) return
@@ -581,7 +582,7 @@ function startLedger() {
       return '<tr><td>'+a.code+'</td><td><button class="link" data-code="'+a.code+'">'+names.get(a.code)+'</button></td>'
         + '<td><span class="'+a.kind+'">'+a.kind+'</span></td><td>'+balance+'</td></tr>'
     }).join('')
-    $('#view').innerHTML = rows ? table(['Code','Account','Type','Balance'],rows)
+    $('#view').innerHTML = rows ? table(['Code','Account','Type','Balance'],rows,'slim typed')
       : '<p class="empty">No accounts match your search.</p>'
   }
 

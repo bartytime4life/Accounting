@@ -117,7 +117,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
           ${card()?'<p>Charges are negative. Payments and refunds are positive.</p>':''}
           ${data.outside?`<p>${data.outside===1?'1 transaction':data.outside+' transactions'} outside the statement dates left out.</p>`:''}
           ${table(['Date','Description','Transaction ID','Amount'],data.rows.map(r=>
-            `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''))}
+            `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''),'slim')}
           <div class="bankBar">${data.gap!=='0'?`<b role="alert">Difference ${dollars(data.gap)}. Check the amounts, dates and file before importing.</b>`:
             (repeats?'<label class="accept"><input type="checkbox" id="keep"> I checked the repeated rows and want to keep them.</label>':'')+
             action('Import statement','import','',repeats)}</div>`
@@ -139,7 +139,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const ledgerRows = items => table(['Date','Journal posting','Status','Amount'],items.map(l=>
       `<tr><td>${l.day}</td><td><button class="link" data-entry="${l.id}">#${l.id} · ${esc(l.memo)}</button></td>
       <td>${!s.finished && d.first && l.day<s.start ? action(l.opening?'Undo opening':'Mark as opening','opening',l.id) : l.opening?'Opening':'Outstanding'}</td>
-      <td>${dollars(l.cents)}</td></tr>`).join(''))
+      <td>${dollars(l.cents)}</td></tr>`).join(''),'slim')
     const candidates = new Map()
     for (const l of available) {
       if (!candidates.has(l.cents)) candidates.set(l.cents,[])
@@ -164,7 +164,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
       ${d.base!==s.opening?'<p role="alert">Prior cleared postings must equal the opening balance. Check earlier entries in the journal.</p>':''}
       <div class="bankBar"><h3>Statement transactions</h3>${!s.finished && pending.length?`<button type="button" class="primary" data-do="sort">Sort ${pending.length} transaction${pending.length>1?'s':''}</button>`:''}</div>
-      ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows):'<p>No bank activity.</p>'}
+      ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows,'slim'):'<p>No bank activity.</p>'}
       ${pending.length?'<p>Choose <b>Sort</b> to record transactions missing from Ledger, all at once. Match the ones that are. Use <b>Create entry</b> to split one between accounts.</p>':''}
       <h3>Outstanding ledger items · ${available.length}</h3>
       ${available.length?ledgerRows(available):'<p>No outstanding items.</p>'}

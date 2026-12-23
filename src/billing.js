@@ -183,13 +183,13 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
         for (const format of ['pdf','csv']) {
           el('aging'+format.toUpperCase()).onclick=()=>exportReport(format,agingExport(r,format,decimal),{end:r.asOf})
         }
-        const cells=amounts=>amounts.map(n=>`<td>${n?signed(n):'–'}</td>`).join('')
+        const cells=amounts=>amounts.map((n,i)=>`<td data-label="${r.buckets[i]}"${n?'':' class="none"'}>${n?signed(n):'–'}</td>`).join('')
         const most=r.groups.reduce((n,g)=>g.balance>n?g.balance:n,1n)
         const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}${ageBar(g.amounts,Number(g.balance)/Number(most))}</summary>
           ${g.items.map(d=>`<p>${esc(d.number)} · Due ${d.due} · ${signed(d.balance)}</p>`).join('')}
-          </details></td>${cells(g.amounts)}<td>${signed(g.balance)}</td></tr>`).join('')
+          </details></td>${cells(g.amounts)}<td class="main"><b>${signed(g.balance)}</b></td></tr>`).join('')
         results.innerHTML=`<p>Days past due · ${r.asOf} · USD</p><div class="ages">${table([party,...r.buckets,'Outstanding'],
-          rows+`<tr class="sum"><td>Total</td>${cells(r.totals)}<td>${signed(r.balance)}</td></tr>`)}</div>
+          rows+`<tr class="sum"><td>Total</td>${cells(r.totals)}<td class="main"><b>${signed(r.balance)}</b></td></tr>`,'cards')}</div>
           <p class="${r.difference?'warning':''}">Account ${r.code} · ${signed(r.ledger)} · Difference ${signed(r.difference)}</p>`
       }
       date.oninput=update
@@ -197,12 +197,12 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     }
     function balances() {
       const groups=ageBalances(docs,today)
-      const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
+      const cells=(amounts,total)=>amounts.map((n,i)=>`<td data-label="${ages[i][0]}" class="${n?i?'late':'':'none'}">${n?money(n):'–'}</td>`).join('')+`<td class="main"><b>${money(total)}</b></td>`
       const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button>${emailed('statement',g.contact)}${ageBar(g.amounts,Number(g.total)/Number(groups[0].total))}</td>${cells(g.amounts,g.total)}
         <td><div class="actions"><button data-settle="${g.contact}">${invoice?'Receive':'Record payment'}</button>${invoice?`<button data-statement="${g.contact}">↓ Statement</button>${mail?`<button data-email="${g.contact}" data-email-kind="statement">Email</button>`:''}`:''}</div></td></tr>`).join('')
       const total=ageTotals(groups)
       el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',''],
-        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`)}</div><p id="listError" role="alert"></p>`:
+        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`,'cards')}</div><p id="listError" role="alert"></p>`:
         `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`
     }
     let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
@@ -219,12 +219,13 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || (filter==='Awaiting delivery' && held.has(d.id)) || d.status===filter))
+        .sort(['Unpaid','Overdue'].includes(filter) ? (a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id-b.id : (a,b)=>a.day<b.day?1:a.day>b.day?-1:b.id-a.id)
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
-        <td>${esc(d.party)}<small>Issued ${d.day}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td>${d.due}</td>
-        <td><span class="${d.status}">${d.status}</span>${held.has(d.id)?`<small>${held.get(d.id)?'Awaiting delivery':'Delivery not checked'}</small>`:''}</td><td>${money(BigInt(d.total))}</td>
-        <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
-        <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
-      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
+        <td class="left">${esc(d.party)}<small>Issued ${d.day}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td class="left" data-label="Due">${d.due}</td>
+        <td class="tag"><span class="${d.status}">${d.status}</span>${held.has(d.id)?`<small>${held.get(d.id)?'Awaiting delivery':'Delivery not checked'}</small>`:''}</td><td class="right of${d.balance===BigInt(d.total)?' same':''}">${money(BigInt(d.total))}</td>
+        <td class="wide">${money(d.paid)}</td><td class="main${d.balance?'':' zero'}"><b>${money(d.balance)}</b></td>
+        <td class="right">${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
+      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows,'cards'):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
     }
     async function read(url) {

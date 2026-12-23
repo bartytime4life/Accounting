@@ -69,10 +69,10 @@ function createBudgetsPanel({escapeText:esc,money,decimal,table,load}) {
       return meterBar(b.percent,state,state === 'soon' ? null : gone)+`<small>${b.percent}% used · <b class="${state}">${words[state]}</b></small>`
     }
     const rows = budgets.map(b => `<tr><td>${readOnly ? '' : `<button class="link" data-budget="${b.id}">`}${b.code} · ${esc(b.name)}${readOnly ? '' : '</button>'}<small>${dates(b)}${b.shared && orders ? '<br>Shared with the other apps' : ''}</small></td>
-      <td>${progress(b)}</td><td>${money(b.total)}</td><td>${signed(b.used)}</td>
-      <td>${b.left < 0n ? `<b class="warning">${money(-b.left)} over</b>` : money(b.left)}</td></tr>`).join('')
+      <td>${progress(b)}</td><td data-label="Budget">${money(b.total)}</td><td data-label="Used">${signed(b.used)}</td>
+      <td class="main"${b.left < 0n ? '' : ' data-label="Left"'}>${b.left < 0n ? `<b class="warning">${money(-b.left)} over</b>` : money(b.left)}</td></tr>`).join('')
     view.innerHTML = `<div class="contacts budgets">${readOnly ? '' : '<div class="billTop"><div class="actions"><button class="primary" id="newBudget">+ New budget</button></div></div>'}
-      ${rows ? table(['Account','Progress','Budget','Used','Left'],rows) : '<p class="empty">No budgets yet. Add one to see how much of it is used.</p>'}
+      ${rows ? table(['Account','Progress','Budget','Used','Left'],rows,'cards') : '<p class="empty">No budgets yet. Add one to see how much of it is used.</p>'}
       <p class="flowNote">${rows ? 'The line on each bar marks how much of the period has gone. ' : ''}Used is everything posted to the account in the period, including bills that aren't paid yet. Going over a budget is shown here but never blocks an entry.</p></div>`
     if (readOnly) return
     view.querySelector('#newBudget').onclick = () => edit(books)
