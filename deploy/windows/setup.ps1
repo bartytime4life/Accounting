@@ -199,3 +199,5 @@ for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
 if (-not $ready) { throw "Ledger did not start. The reason is in $data\logs\ledger.log." }
 Write-Host "Ledger is running. Open https://$Domain"
 Write-Host "If the page doesn't load, look in $data\web\caddy.log."
+& (Join-Path $source 'Install.cmd') /quiet
+if ($LASTEXITCODE) { Write-Warning 'Central Storage Backup setup failed. Check Python 3.13+ with Tk and retry Install.cmd /quiet.' }

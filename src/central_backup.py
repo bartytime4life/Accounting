@@ -7,15 +7,19 @@ import threading
 
 
 def request_startup_backup():
-    if os.name != "nt" or os.getenv("CENTRAL_BACKUP_ON_START") == "0":
+    if os.name != "nt" or os.getenv("CI") == "true" or os.getenv("CENTRAL_BACKUP_ON_START") == "0":
         return
 
     def request():
         try:
-            command = Path(os.environ["SystemRoot"]) / "System32" / "schtasks.exe"
-            subprocess.run([str(command), "/Run", "/TN", "Central Storage Backup"],
+            system = Path(os.environ["SystemRoot"]) / "System32"
+            setup = Path(__file__).resolve().parents[1] / "Install-Backup.ps1"
+            command = ([str(system / "WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile",
+                        "-ExecutionPolicy", "RemoteSigned", "-File", str(setup), "-StartBackup"]
+                       if setup.is_file() else [str(system / "schtasks.exe"), "/Run", "/TN", "Central Storage Backup"])
+            subprocess.run(command,
                            creationflags=subprocess.CREATE_NO_WINDOW, check=True,
-                           capture_output=True, timeout=15)
+                           stdout=subprocess.DEVNULL, timeout=150)
         except (KeyError, OSError, subprocess.SubprocessError) as error:
             logging.warning("Could not request startup backup: %s", error)
 
