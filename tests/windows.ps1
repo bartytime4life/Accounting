@@ -25,6 +25,11 @@ function Wait-For([scriptblock]$Check, [string]$Message, [int]$Seconds = 90) {
 function Get-Running([string]$File) { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq "$env:ProgramFiles\Ledger\$File" }) }
 function Get-Owner($Process) { (Invoke-CimMethod -InputObject $Process -MethodName GetOwner).User }
 
+# Refuse to operate on a pre-existing installation, even on a test runner.
+if ((Test-Path $data) -or (Test-Path "$env:ProgramFiles\Ledger") -or
+    (Get-ScheduledTask | Where-Object { $_.TaskName -in 'Ledger', 'Ledger web', 'Ledger backup' })) {
+    throw 'Use a fresh disposable Windows runner with no Ledger installation.'
+}
 & $setup -Domain 'ledger.localhost'
 Wait-For { Test-Site } 'the site answers over HTTPS'
 Assert ((Get-Owner (Get-Running 'python\python.exe')[0]) -eq 'LOCAL SERVICE') 'Ledger runs as LOCAL SERVICE'
@@ -57,7 +62,12 @@ Assert ((Get-ScheduledTaskInfo 'Ledger backup').LastTaskResult -eq 0) 'the night
 Disable-ScheduledTask 'Ledger' | Out-Null
 Stop-ScheduledTask 'Ledger'
 Wait-For { -not (Get-Running 'python\python.exe') } 'Ledger stops'
-Remove-Item "$data\data\*", "$data\backups\*" -Recurse -Force
+# Simulate loss without deleting the test books or any local backup.
+foreach ($folder in 'data', 'backups') {
+    $saved = New-Item -ItemType Directory -Path "$data\saved-$folder"
+    Get-ChildItem -LiteralPath "$data\$folder" -Force | Move-Item -Destination $saved.FullName
+}
+Assert (Test-Path "$data\saved-backups\directory\*.sqlite3") 'the local directory snapshot was preserved'
 & $ledger recover-offsite
 Assert ($LASTEXITCODE -eq 0) 'the books are recovered from off-site storage'
 Enable-ScheduledTask 'Ledger' | Out-Null
