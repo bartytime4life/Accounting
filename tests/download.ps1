@@ -33,6 +33,7 @@ function Opens([string]$Command, [int]$Port, [string]$Path) {
 }
 Assert (Opens 'Launch.cmd online' 8766 '/healthz') 'Launch.cmd online opens the online edition'
 Assert (Opens 'Launch.cmd' 8765 '/') 'Launch.cmd opens the single-user app'
+Assert (Opens 'Demo.cmd' 8770 '/healthz') 'Demo.cmd opens the made-up company'
 
 # With a folder shared with the other apps, Ledger has to be the edition that uses it.
 # Opened above without one, the online edition left a folder that would stop it starting empty.
