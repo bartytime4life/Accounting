@@ -169,7 +169,7 @@ async function home() {
 const actions = {
   '/companies':'Created the company','/entries':'Posted a journal entry','/accounts':'Added an account',
   '/flows':'Classified accounts for cash flow','/documents':'Posted an invoice or bill','/payments':'Recorded a payment',
-  '/credits':'Credited an invoice or bill','/jobs':'Changed a job, or what is on it','/email-invoice':'Emailed an invoice','/reverse':'Reversed a payment or entry',
+  '/credits':'Credited an invoice or bill','/shipments/close':'Closed a shipment without an invoice or credit','/jobs':'Changed a job, or what is on it','/email-invoice':'Emailed an invoice','/reverse':'Reversed a payment or entry',
   '/export':'Downloaded all the books as spreadsheets',
   '/import':'Imported accounts and contacts','/connect/read':'Read another accounting system',
   '/close':'Closed the books through a date','/close/reopen':'Reopened the books',

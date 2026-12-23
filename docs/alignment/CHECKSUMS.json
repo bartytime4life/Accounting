@@ -1,19 +1,19 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "files": {
-    "README.md": "759f31846a5712b8f2878d66a2fc9530423e87ee9b7772dabb7575f29c2c3a7b",
-    "conventions.json": "6b5382c7a0eae7da941b207e06bc94bee016ad467a3521712cacf6a8c72674d0",
-    "data-root.cases.json": "97dafdddda4231dbb5823c2b1b0ce094dfc1b5e09656130ddc494485e4c3d368",
-    "data-root.md": "589b949f619c3418c033cff904ddd7ef004fdf5ef4947556eef4447b2f26afec",
-    "glossary.md": "6bf19e3c282f17bfe740d17f479d9af795a2614b82640d90c8aef914c2c2c0b2",
-    "ids.json": "26edb45dd4e1093ebba16ca60c24a0b49de58d51018056250fc6bc497114aee4",
-    "outbox.md": "2b75c30dbaf386344a1c5836abd1a66cda829f93934b892f87f0a6cc4d6fe840",
-    "ownership.json": "5d416b787476f219fe19196e13c7e9af8c124474870da16468013befe98ee91c",
-    "reconciliation.json": "ef9bda0067ea783cc0fc0e241a0f6612cfe36d2726849c1ef75761ff1be0b34e",
-    "records.json": "aff1534bbe3df521eadf43274236ffb76ddece50403d54666263c31e83470a71",
-    "roles.json": "0614e98698043d686d45db8c51444aa5c12831fd2a414624db50c35355578cb3",
-    "site.example.json": "154f02fd041b958332fcf2e6972d0f35865ced02f5603bb7664cd324fd0db162",
-    "statuses.json": "99892eb00c2f7e135567eab6c978d136c114d71e3c13338c074b2853fd23e11e"
+    "README.md": "fe0f55e531cc402f7438390c171e11557bac1abab47966a16853df165e4b7955",
+    "conventions.json": "824588f39c73e74a7126c834984cff3879381844802c7c47734390534bcdf702",
+    "data-root.cases.json": "629249ab9d0d7f8e2cae23f0a11a710e47d9d69248a49bd75179d7d6a4465901",
+    "data-root.md": "083233513a3216fe393809e0de24f87fc9ebc088b52269b63a3b66383e677374",
+    "glossary.md": "591bba459ab47e7797eef88aa9e4e6a0ca6de920a0a7a2a73523bedbd0c024e2",
+    "ids.json": "4ec2b1f75fe8e2b08143b1254caacbaffe1ce5558643988c4b68c19a6945c4b9",
+    "outbox.md": "bedcbf24c9e81a7e08f1749887ffbb23b4d4a3378ef4ddbcfeb1286ecb2144e6",
+    "ownership.json": "cc3490042be4da086a296c4df38ebcd2047f600897df699fe34e048031bd7b0c",
+    "reconciliation.json": "fc9e6fb8f30c69bf074c45d1ec53a77d8e417a28118b116495498b372fc1f7c9",
+    "records.json": "7eec28cf617541b41aab14003eeefd98a2b280836e7f6a649d553d10aea36662",
+    "roles.json": "bd3b6e8c75494b7a2579f04927b49b2c4fddcf57fcb19b89ad56b03601f8ac96",
+    "site.example.json": "5571486dc1b124b11a8a664ea3c8c95a0984e7e4d3f1e58e29fcc4add57e0435",
+    "statuses.json": "10680489e79f4cea511f21836d237056a685ed3b965dcb9ceec8dc6b6f10a39a"
   },
-  "set": "00cee6629e38ad7369e0daac744332bc069e68d3918b6ece3b58738c9179f49d"
+  "set": "a0dc156ac23a5d5779220cd650e05edc4f0bf4f959e9402616ab1c173e6ebb0e"
 }

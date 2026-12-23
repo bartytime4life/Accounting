@@ -451,3 +451,5 @@ def credit(db, obj, field, amount, post):
     db.execute("INSERT INTO credits(id,document,cents,tax,taxable,reason,refund,refund_entry,code) VALUES(?,?,?,?,?,?,?,?,?)",
                (entry, key, total, taxed, taxable, reason, refund, back, code))
     db.executemany("INSERT INTO credit_items VALUES(?,?,?)", ((entry, index, value) for index, value in chosen.items()))
+    if obj.get("returned") is not None:
+        shipping.credit(db, entry, key, obj["returned"])

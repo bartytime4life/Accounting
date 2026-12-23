@@ -1,9 +1,13 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {shipmentStatus,linesToInvoice,shippedWarnings,shipmentList} = require('../src/shipping.js')
+const {shipmentStatus,linesToInvoice,creditForReturn,shippedWarnings,shipmentList} = require('../src/shipping.js')
 
-const line = change => ({line:1,item:'B',description:'Bike',sent:4,invoiced:0,price:'45000',...change})
-const shipment = change => ({id:'SHP-1',cancelled:false,date:'2027-01-05',customer:'CUS-1',party:'<b>Shop',address:'1 Road',reference:null,carrier:null,tracking:null,lines:[line({})],...change})
+const line = change => ({line:1,item:'B',description:'Bike',sent:4,invoiced:0,returned:0,credited:0,price:'45000',...change})
+const shipment = change => {
+  const s = {id:'SHP-1',cancelled:false,closed:null,late:null,returns:[],date:'2027-01-05',customer:'CUS-1',party:'<b>Shop',address:'1 Road',reference:null,carrier:null,tracking:null,lines:[line({})],...change}
+  const over = s.lines.map(l => l.sent-l.returned-l.invoiced+l.credited), add = list => list.reduce((n,x) => n+Math.max(0,x),0)
+  return {...s,to_invoice:add(over),to_credit:add(over.map(n => -n))}
+}
 const money = n => '$'+Number(n)/100
 
 test('says what is left to invoice', () => {
@@ -11,6 +15,21 @@ test('says what is left to invoice', () => {
   assert.deepEqual([status({}),status({lines:[line({invoiced:1})]}),status({lines:[line({invoiced:4})]}),status({cancelled:true})],
     ['To invoice','Partly invoiced','Invoiced','Cancelled'])
   assert.deepEqual(linesToInvoice(shipment({lines:[line({invoiced:1}),line({line:2,invoiced:4})]})).map(l => [l.line,l.quantity]),[[1,3]])
+})
+
+test('what came back needs no invoice, or a credit', () => {
+  const status = (change,more) => shipmentStatus(shipment({lines:[line(change)],...more}))
+  assert.deepEqual([status({returned:4}),status({returned:1,invoiced:3}),status({returned:1,invoiced:4}),status({returned:1,invoiced:4,credited:1}),status({},{closed:'Sample'})],
+    ['Returned','Invoiced','To credit','Invoiced','Closed'])
+  assert.equal(linesToInvoice(shipment({lines:[line({returned:1})]}))[0].quantity,3)
+
+  // Two invoices for one shipment line. The first was voided, and one unit of the second was credited before.
+  const books = {documents:[{id:1,void_entry:9,items:[{quantity:'4'}]},{id:2,void_entry:null,items:[{quantity:'1'},{quantity:'4'}]}],
+    invoice_shipments:[{document:1,item:0,shipment:'SHP-1',line:1},{document:2,item:1,shipment:'SHP-1',line:1}],
+    return_credits:[{document:2,item:1,quantity:1}]}
+  const back = shipment({returns:['AV-0002','AV-0003'],lines:[line({invoiced:4,returned:3,credited:1})]})
+  assert.deepEqual(creditForReturn(back,books),{document:2,items:[{item:1,quantity:2}],reason:'Returned · AV-0002, AV-0003'})
+  assert.equal(creditForReturn(shipment({}),books),null)
 })
 
 test('points out differences from the sale', () => {
@@ -24,7 +43,11 @@ test('lists shipments that need attention first, and escapes names', () => {
     shared:{problems:['<i>'],shipments:[shipment({id:'SHP-1',lines:[line({invoiced:4})]}),shipment({id:'SHP-2'}),shipment({id:'SHP-3',cancelled:true})]}})
   assert.deepEqual([...list('All').matchAll(/<td>(SHP-\d)/g)].map(m => m[1]),['SHP-3','SHP-2','SHP-1'])
   assert.ok(!/<[bi]>/.test(list('All')))
-  assert.ok(!list('Not invoiced').includes('SHP-1') && list('Not invoiced').includes('data-shipment="SHP-2"'))
+  assert.ok(!list('Open').includes('SHP-1') && list('Open').includes('data-shipment="SHP-2"'))
   assert.ok(!list('All').includes('data-shipment="SHP-3"') && !list('All','',true).includes('data-shipment'))
+  const row = change => shipmentList({escapeText:s => String(s),table:(heads,rows) => rows,filter:'All',query:'',readOnly:false,shared:{problems:[],shipments:[shipment(change)]}})
+  assert.match(row({late:8}),/Shipped 8 days ago.*Create invoice.*No invoice needed/s)
+  assert.match(row({lines:[line({invoiced:4,returned:1})]}),/1 came back.*Credit return.*No credit needed/s)
+  assert.match(row({closed:'Sample'}),/Closed.*Sample/s)
   assert.match(list('All','nobody'),/No matching shipments/)
 })

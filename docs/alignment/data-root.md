@@ -1,6 +1,6 @@
 # Data root
 
-Version 0.2.2. One folder holds every module's data for a site.
+Version 0.2.3. One folder holds every module's data for a site.
 
 ## Layout
 

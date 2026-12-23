@@ -21,7 +21,7 @@ else:
     import quantities
     from outbox import need, whole
 
-SPEC = "0.2.2"
+SPEC = "0.2.3"
 KIND = "vendor_invoice"
 PREFIXES = {KIND: "VI", "customer": "CUS"}
 CURRENCY = "USD"

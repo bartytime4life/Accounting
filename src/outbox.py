@@ -8,6 +8,7 @@ import json
 import re
 import threading
 import time
+from datetime import date
 from pathlib import Path
 
 if __package__:
@@ -23,21 +24,24 @@ FIELDS = {
     "purchase_order": ("vendor", "requisition", "author", "approvers", "due_date", "lines"),
     "demand_signal": ("kind", "item", "qty", "due_date"),
     "shipment": ("kind", "customer", "vendor", "ship_to", "shipped_date", "carrier", "tracking", "lines"),
+    "arrival": ("kind", "purchase_order", "shipment", "arrived_date", "carrier", "tracking", "lines"),
 }
 LINE = ("line", "item", "qty", "price", "currency", "mr", "received_qty")
 SHIPPED = ("line", "demand_signal", "item", "qty", "stock_module")
+ARRIVED = ("line", "po_line", "item", "qty", "damaged_qty", "lot", "serials")
 STATUSES = {
     "vendor": ("pending_approval", "active", "on_hold", "inactive"),
     "purchase_order": ("draft", "pending_approval", "issued", "in_transit", "partially_received", "received",
                        "closed_short", "rejected", "cancelled"),
     "demand_signal": ("draft", "confirmed", "fulfilled", "cancelled"),
     "shipment": ("draft", "packed", "shipped", "delivered", "cancelled"),
+    "arrival": ("recorded", "cancelled"),
 }
 # What Ledger reads from each app.
 SOURCES = {
     "purchasing": ("Purchasing Manager", ("vendor", "purchase_order")),
     "desk": ("Production Demand Desk", ("demand_signal",)),
-    "shipping": ("Shipping & Receiving", ("shipment",)),
+    "shipping": ("Shipping & Receiving", ("shipment", "arrival")),
 }
 UNLISTED_SECONDS = 600  # A file is listed moments after it is written, so only an old one is a problem.
 
@@ -73,6 +77,9 @@ def check(kind, record):
     if kind == "shipment":
         check_shipment(record)
         return
+    if kind == "arrival":
+        check_arrival(record)
+        return
     need(isinstance(record["vendor"], str) and re.fullmatch(IDS, record["vendor"], re.ASCII), "the vendor's number is not valid")
     lines = record["lines"]
     need(isinstance(lines, list) and lines, "it has no lines")
@@ -84,13 +91,19 @@ def check(kind, record):
     need(len({line["line"] for line in lines}) == len(lines), "two lines have the same number")
 
 
+def day(value):
+    try:
+        return isinstance(value, str) and bool(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value, re.ASCII)) and bool(date.fromisoformat(value))
+    except ValueError:
+        return False
+
+
 def check_shipment(record):
     def number(value):
         return value is None or isinstance(value, str) and re.fullmatch(IDS, value, re.ASCII)
 
     need(number(record["customer"]), "the customer's number is not valid")
-    need(record["status"] not in ("shipped", "delivered") or isinstance(record["shipped_date"], str)
-         and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", record["shipped_date"], re.ASCII), "the date it left is not valid")
+    need(record["shipped_date"] is None and record["status"] not in ("shipped", "delivered") or day(record["shipped_date"]), "the date it left is not valid")
     need(all(record[name] is None or text(record[name]) for name in ("ship_to", "carrier", "tracking")),
          "its address, carrier or tracking number is not valid")
     lines = record["lines"]
@@ -101,6 +114,17 @@ def check_shipment(record):
         need(text(line["item"]) and number(line["demand_signal"]), "a line has no valid number")
         need(line.get("description") is None or text(line["description"]), "a description is not valid")
     need(len({line["line"] for line in lines}) == len(lines), "two lines have the same number")
+
+
+def check_arrival(record):
+    lines = record["lines"]
+    need(isinstance(lines, list) and lines, "it has no lines")
+    need(record["kind"] != "customer_return" or isinstance(record["shipment"], str) and re.fullmatch(IDS, record["shipment"], re.ASCII),
+         "a return doesn't name its shipment")
+    for line in lines:
+        need(isinstance(line, dict) and all(name in line for name in ARRIVED), "a line is missing a field")
+        need(whole(line["po_line"]) and whole(line["qty"]) and line["qty"], "a quantity is not a whole number")
+    need(len({line["po_line"] for line in lines}) == len(lines), "two lines are for the same line")
 
 
 class Outbox:

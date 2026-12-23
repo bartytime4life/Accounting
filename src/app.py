@@ -116,6 +116,9 @@ def save(db, route, obj, shared=None):
         if route in ("/documents", "/payments", "/credits", "/void"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post, shared)
+        if route == "/shipments/close":
+            db.execute("BEGIN IMMEDIATE")
+            return shipping.close(db, obj, shared, field)
         if route == "/jobs":
             db.execute("BEGIN IMMEDIATE")
             return jobs.save(db, obj, field)
@@ -213,14 +216,14 @@ def snapshot(db):
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
-                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db),
+                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db), return_credits=shipping.credits(db),
                     reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db),
                     emails=mailing.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/shipments/close")
 
 
 def body_limit(path):
