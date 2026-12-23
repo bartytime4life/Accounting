@@ -38,6 +38,23 @@ test('points out differences from the sale', () => {
   assert.match(shippedWarnings(line({price:null}),1,null,money)[0],/no price/)
 })
 
+test('keeps a sale conflict visible on the shipment and while entering a price', () => {
+  const warning = 'The sale names a different customer. <check>'
+  const sent = shipment({lines:[line({price:null,warning})]})
+  const [item] = linesToInvoice(sent)
+  assert.equal(item.price,null)
+  for (const price of [null,30000n]) {
+    const notes = shippedWarnings(item,5,price,money)
+    assert.match(notes[0],/Only 4/)
+    assert.ok(notes[1].includes(warning))
+    assert.doesNotMatch(notes.join(' '),/no price/)
+  }
+  const html = shipmentList({escapeText:s => String(s).replaceAll('<','&lt;'),table:(heads,rows) => rows,
+    shared:{problems:[],shipments:[sent]},filter:'All',query:'',readOnly:true})
+  assert.match(html,/different customer\. &lt;check>/)
+  assert.doesNotMatch(html,/<check>|data-shipment/)
+})
+
 test('lists shipments that need attention first, and escapes names', () => {
   const list = (filter,query='',readOnly=false) => shipmentList({escapeText:s => String(s).replaceAll('<','&lt;'),table:(heads,rows) => rows,filter,query,readOnly,
     shared:{problems:['<i>'],shipments:[shipment({id:'SHP-1',lines:[line({invoiced:4})]}),shipment({id:'SHP-2'}),shipment({id:'SHP-3',cancelled:true})]}})

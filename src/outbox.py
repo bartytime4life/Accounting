@@ -196,7 +196,9 @@ class Outbox:
             stat = path.stat()
         except FileNotFoundError:
             raise Refused("it is missing") from None
-        mark = entry["sha256"], stat.st_size, stat.st_mtime_ns
+        # The manifest can change even when the batch on disk hasn't.
+        need(whole(entry.get("records")), "its record count is not valid")
+        mark = entry["sha256"], entry["bytes"], entry["records"], stat.st_size, stat.st_mtime_ns
         if name in self.seen and self.seen[name][0] == mark:
             return self.seen[name][1]
         content = path.read_bytes()
@@ -214,6 +216,6 @@ class Outbox:
             except Refused as error:
                 raise Refused(f"{key}: {error}") from None
             rows.append((key, rev, record))
-        need(len(rows) == entry.get("records"), "it holds a different number of records than listed")
+        need(len(rows) == entry["records"], "it holds a different number of records than listed")
         self.seen[name] = mark, rows
         return rows
