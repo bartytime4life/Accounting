@@ -6,12 +6,14 @@ On Windows, Demo.cmd does the same. The demo is the online edition with two year
 furniture maker, and made-up orders and shipments from the other apps. It signs you in as the owner.
 
 Everything is in a temporary folder that is deleted when you stop it, so change anything you like. Your own books are never opened.
+Closing the window leaves the folder behind, and the next demo deletes it.
 """
 import argparse
 import logging
-import os
+import shutil
 import sys
 import tempfile
+import time
 import webbrowser
 from contextlib import closing
 from pathlib import Path
@@ -62,6 +64,13 @@ class Demo:
         return self.site(env, start)
 
 
+def clear(port):
+    """Delete what a demo left behind when its window was closed. One that is still starting is newer than ten minutes."""
+    for left in Path(tempfile.gettempdir()).glob(f"ledger-demo-{port}-*"):
+        if time.time() - left.stat().st_mtime > 600:
+            shutil.rmtree(left, ignore_errors=True)
+
+
 def main():
     ask = argparse.ArgumentParser(description="Open Ledger on the books of a made-up company.")
     ask.add_argument("--port", type=int, default=8770)
@@ -73,8 +82,9 @@ def main():
         address = f"http://127.0.0.1:{choice.port}/demo"
         print(f"The demo is already open at {address}")
         return choice.no_browser or webbrowser.open(address)
+    clear(choice.port)
     print("Making two years of books for a made-up company. This takes a few seconds.", flush=True)
-    with tempfile.TemporaryDirectory(prefix="ledger-demo-", ignore_cleanup_errors=True) as folder:
+    with tempfile.TemporaryDirectory(prefix=f"ledger-demo-{choice.port}-", ignore_cleanup_errors=True) as folder:
         demo = Demo(Path(folder), choice.port)
         server = create_server(demo, host="127.0.0.1", port=choice.port, threads=8, ident="")
         address = f"http://127.0.0.1:{choice.port}/demo"

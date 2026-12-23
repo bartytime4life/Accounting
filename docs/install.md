@@ -19,12 +19,12 @@ Every way needs the internet once, to download free parts such as Python. After 
 
 ## Try the demo
 
-The demo opens Ledger on two years of made-up books for a furniture maker, Fernhill Joinery. It has customers, bills, budgets, jobs, bank statements, and orders and shipments from the other apps. Change anything you like. It never opens your own books, and everything in it is deleted when you stop it.
+The demo opens Ledger on two years of made-up books for a furniture maker, Fernhill Joinery. It has customers, bills, budgets, jobs, bank statements, and orders and shipments from the other apps. Change anything you like. It never opens your own books.
 
 - **Windows:** download and extract Ledger as described below, then double-click `Demo.cmd`.
 - **Mac or Linux:** follow [the manual steps](#on-a-mac-or-linux-computer), then run `.venv/bin/python tools/demo.py`.
 
-It opens in your browser, signed in as the owner. To stop it, press **Ctrl+C** in its window.
+It opens in your browser, signed in as the owner. To stop it and delete everything in it, press **Ctrl+C** in its window. If you close the window instead, the next demo deletes what was left.
 
 To see what an accountant sees, sign out and sign in as `cpa@example.com` with the password `correct horse battery`. The bookkeeper is `books@example.com`, with the same password.
 

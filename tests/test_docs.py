@@ -1,5 +1,6 @@
 """The guides agree with each other and with Ledger: links, pictures, names of buttons, the help page, the wiki and the demo."""
 import html
+import os
 import re
 import tempfile
 import unittest
@@ -118,6 +119,17 @@ class GuidesTest(unittest.TestCase):
 
 
 class DemoTest(unittest.TestCase):
+    def test_leftovers(self):
+        """A closed window leaves its folder. The next demo deletes that one, but not one that is starting or on another port."""
+        from tools import demo
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(tempfile, "tempdir", folder):
+            for name in ("ledger-demo-8770-old", "ledger-demo-8770-new", "ledger-demo-8771-old"):
+                (Path(folder) / name / "ledger").mkdir(parents=True)
+                if name.endswith("old"):
+                    os.utime(Path(folder) / name, (0, 0))
+            demo.clear(8770)
+            self.assertEqual({p.name for p in Path(folder).iterdir()}, {"ledger-demo-8770-new", "ledger-demo-8771-old"})
+
     def test_books_and_help(self):
         """The demo fills its books through Ledger's own checks, so this fails when a change breaks one of them."""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder, mock.patch.dict(tenancy.SCRYPT, n=2):
