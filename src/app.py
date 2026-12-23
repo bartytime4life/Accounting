@@ -292,6 +292,8 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, mime="application/json", shown=None):
         stream = hasattr(data, "read")  # An export is a file, because it can be larger than memory.
         body = data if stream or isinstance(data, bytes) else json.dumps(data).encode()
+        if mime == "text/html" and hasattr(self.server, "guard"):
+            body = self.server.guard.page(body, self.headers.get("Accept", ""))
         size = data.seek(0, 2) if stream else len(body)
         self.send_response(status)
         self.send_header("Content-Type", mime if mime in ("application/pdf", "application/zip", "image/jpeg", "image/png") else mime + "; charset=utf-8")
@@ -313,7 +315,18 @@ class Handler(BaseHTTPRequestHandler):
         host = f"127.0.0.1:{self.server.server_port}"
         return self.headers.get("Host") == host and self.headers.get("Origin", "http://" + host) == "http://" + host
 
+    def restart_control(self):
+        guard = getattr(self.server, "guard", None)
+        if guard and self.allowed():
+            result = guard.control(self.path, self.command, self.headers.get("Sec-Fetch-Site"))
+            if result:
+                self.reply(*result)
+                return True
+        return False
+
     def do_GET(self):
+        if self.restart_control():
+            return
         if not self.allowed():
             return self.reply("Use the local app address.", 403)
         if self.path.startswith("/receipts/"):
@@ -344,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply((ROOT / name).read_bytes(), mime=mime)
 
     def do_POST(self):
+        if self.restart_control():
+            return
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
         if self.path not in ACTIONS:
@@ -366,4 +381,9 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
         request_startup_backup()
         print("Open http://127.0.0.1:8765/  ·  Ctrl+C to stop", flush=True)
-        server.serve_forever()
+        if __package__:
+            from .suite_restart import Guard
+        else:
+            from suite_restart import Guard
+        server.guard = Guard()
+        server.guard.serve_desktop(server)

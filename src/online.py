@@ -93,6 +93,8 @@ class Online:
             data, status, kind, extra = "Something went wrong. Reload and check before retrying.", 500, JSON, []
         stream = hasattr(data, "read")  # An export is a file, because it can be larger than memory.
         body = data if stream or isinstance(data, bytes) else json.dumps(data).encode()
+        if kind == "text/html" and hasattr(self, "guard"):
+            body = self.guard.page(body, env.get("HTTP_ACCEPT", ""))
         size = data.seek(0, 2) if stream else len(body)
         headers = [("Content-Type", kind if "/" in kind and not kind.startswith("text/") and kind != JSON
                     else kind + "; charset=utf-8"),
@@ -180,6 +182,10 @@ class Online:
             return True, 200, JSON
         if env.get("HTTP_HOST") != self.host:
             raise Stop(403, "Unknown address.")
+        if hasattr(self, "guard") and path.startswith("/_suite/") and env.get("HTTP_ORIGIN", self.origin) == self.origin:
+            result = self.guard.control(path, method, env.get("HTTP_SEC_FETCH_SITE"))
+            if result:
+                return result
         if method == "POST":
             # Browsers always send Origin on POST, so another site cannot act for a signed-in person.
             if env.get("HTTP_ORIGIN") != self.origin or env.get("CONTENT_TYPE", "").split(";")[0].strip() != JSON:
@@ -618,9 +624,17 @@ def main():
     from waitress import create_server
     logging.basicConfig()
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared, mail)
-    threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
+    if __package__:
+        from .suite_restart import Guard
+    else:
+        from suite_restart import Guard
+    online.guard = Guard()
+    stop = threading.Event()
+    workers = [threading.Thread(target=back_up_forever, args=(store, stop), daemon=True)]
     if shared:
-        threading.Thread(target=share_forever, args=(online, threading.Event()), daemon=True).start()
+        workers.append(threading.Thread(target=share_forever, args=(online, stop), daemon=True))
+    for worker in workers:
+        worker.start()
     online.connections.start_cleaning()
     proxy = setting("LEDGER_PROXY")
     options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}
@@ -631,7 +645,7 @@ def main():
     request_startup_backup()
     if show:
         webbrowser.open(url)
-    server.run()
+    online.guard.serve_online(server, online, stop, workers)
 
 
 if __name__ == "__main__":
