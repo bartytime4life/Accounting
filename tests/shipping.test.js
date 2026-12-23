@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {shipmentStatus,shipmentLineSummary,linesToInvoice,creditForReturn,shippedWarnings,shipmentList} = require('../src/shipping.js')
+const {shipmentStatus,shipmentLineSummary,linesToInvoice,returnInvoices,shippedWarnings,shipmentList} = require('../src/shipping.js')
 
 const line = change => ({line:1,item:'B',description:'Bike',sent:4,invoiced:0,returned:0,credited:0,price:'45000',...change})
 const shipment = change => {
@@ -35,8 +35,18 @@ test('what came back needs no invoice, or a credit', () => {
     invoice_shipments:[{document:1,item:0,shipment:'SHP-1',line:1},{document:2,item:1,shipment:'SHP-1',line:1}],
     return_credits:[{document:2,item:1,quantity:1}]}
   const back = shipment({returns:['AV-0002','AV-0003'],lines:[line({invoiced:4,returned:3,credited:1})]})
-  assert.deepEqual(creditForReturn(back,books),{document:2,items:[{item:1,quantity:2}],reason:'Returned · AV-0002, AV-0003'})
-  assert.equal(creditForReturn(shipment({}),books),null)
+  assert.deepEqual(returnInvoices(back,books),[{document:2,items:[{item:1,quantity:2}],reason:'Returned · AV-0002, AV-0003'}])
+  assert.deepEqual(returnInvoices(shipment({}),books),[])
+})
+
+test('split invoices offer only their own units up to the shared return balance', () => {
+  const books={documents:[1,2,3].map(id=>({id,items:[{quantity:2}]})),
+    invoice_shipments:[1,2,3].map(document=>({document,item:0,shipment:'SHP-1',line:1})),
+    return_credits:[{document:1,item:0,quantity:2},{document:2,item:0,quantity:1}]}
+  const s=shipment({returns:['AV-1'],lines:[line({sent:6,invoiced:6,returned:5,credited:3})]})
+  assert.deepEqual(returnInvoices(s,books),[
+    {document:2,items:[{item:0,quantity:1}],reason:'Returned · AV-1'},
+    {document:3,items:[{item:0,quantity:2}],reason:'Returned · AV-1'}])
 })
 
 test('points out differences from the sale', () => {

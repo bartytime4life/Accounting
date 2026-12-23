@@ -96,7 +96,7 @@ class Publisher:
         self.guard, self.seen, self.errors = threading.Lock(), {}, {}  # The problem with each kind, if any.
 
     def share(self, bills, payments, by):
-        """Bills first, because each payment names the number of its bill."""
+        """Number bills first, then publish their changes and payments in one manifest."""
         numbers = {}
 
         def named(last):
@@ -104,26 +104,49 @@ class Publisher:
             numbers.update({record["key"]: name for name, record in records.items()})
             return records
 
-        self.publish(KIND, named, by)
-        if not self.errors[KIND]:
+        def linked(last):
             paid = {key: dict(p, vendor_invoice=numbers[p["vendor_invoice"]]) for key, p in payments.items()}
-            self.publish(PAYMENT, lambda last: numbered(paid, last, PREFIXES[PAYMENT]), by)
+            return numbered(paid, last, PREFIXES[PAYMENT])
+
+        self._publish({KIND: named, PAYMENT: linked}, by)
 
     def publish(self, kind, records, by):
-        """Publish what changed. records takes the newest version of each shared before and returns all of them by number.
-        A problem is kept in errors for Settings, and the next call tries again."""
+        """records takes the newest version of each shared before and returns all of them by number."""
+        self._publish({kind: records}, by)
+
+    def _publish(self, sources, by):
+        """Run the sources in order under one lock. A problem is kept for Settings until the next successful attempt."""
         with self.guard:
             try:
-                self.write(kind, records, by)
-                self.errors[kind] = None
+                self.write(sources, by)
+                problem = None
             except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
-                self.errors[kind] = str(error) if isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError)) \
+                problem = str(error) if isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError)) \
                     else "The shared folder could not be read or written."
+            self.errors.update(dict.fromkeys(sources, problem))
 
-    def write(self, kind, records, by):
+    def write(self, sources, by):
         files, last = self.load()
-        last = last[kind]
-        at, rows = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), []
+        if files is None:
+            # A restart with two unlisted batches and no manifest would look like a lost manifest.
+            self.folder.mkdir(parents=True, exist_ok=True)
+            files = []
+            self.manifest(files)
+        before = len(files)
+        at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        for kind, records in sources.items():
+            rows = self.changes(kind, records, last[kind], at, by)
+            if not rows:
+                continue
+            content = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode()
+            name = f"ledger.{kind}.{sum(f['name'].startswith(f'ledger.{kind}.') for f in files) + 1:06d}.jsonl"
+            self.place(name, content)  # A retry replaces only batches the manifest never listed.
+            files.append(dict(name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), records=len(rows)))
+        if len(files) != before:
+            self.manifest(files)
+
+    def changes(self, kind, records, last, at, by):
+        rows = []
         for name, record in records(last).items():
             rev, old = last.get(name, (0, None))
             record = {k: v for k, v in record.items() if k not in ("id", "updated_at", "updated_by")}
@@ -131,15 +154,9 @@ class Publisher:
                 continue
             rows.append(dict(spec=SPEC, site=self.site, module="ledger", type=kind, id=name, rev=rev + 1, at=at, by=by,
                              record=dict(record, id=name, updated_at=at, updated_by=by)))
-        if not rows and files is not None:
-            return
-        files = files or []
-        self.folder.mkdir(parents=True, exist_ok=True)
-        if rows:
-            content = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode()
-            name = f"ledger.{kind}.{sum(f['name'].startswith(f'ledger.{kind}.') for f in files) + 1:06d}.jsonl"
-            self.place(name, content)  # Replaces a file that was never listed, if Ledger stopped between the two steps.
-            files = [*files, dict(name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), records=len(rows))]
+        return rows
+
+    def manifest(self, files):
         self.place("manifest.json", json.dumps(dict(spec=SPEC, site=self.site, module="ledger", files=files), indent=1).encode())
 
     def place(self, name, content):

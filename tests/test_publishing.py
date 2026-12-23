@@ -4,6 +4,7 @@ import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from src import app, online, outbox, publishing, starters
 from tests.test_alignment import load
@@ -140,6 +141,51 @@ class Publishing(unittest.TestCase):
         self.assertEqual({key: (p["status"], p["amount"]) for key, p in self.paid().items()}, {"PAY-0001": ("void", 10000), "PAY-0002": ("recorded", 12500)})
         self.db = self.books()  # Restored from before any of it.
         self.assertEqual({p["status"] for p in self.paid().values()}, {"void"})
+
+    def test_first_bill_and_payment_survive_an_interrupted_manifest_update(self):
+        self.send("/documents", **bill((1, 5)))
+        self.send("/payments", document=1, amount="125", code="1000", date="2026-01-07", request_id="p")
+        place = self.box.place
+
+        def stop_before_commit(name, content):
+            if name == "manifest.json" and (self.folder / "ledger.payment.000001.jsonl").exists():
+                raise OSError("Interrupted before publishing the pair")
+            place(name, content)
+
+        with patch.object(self.box, "place", stop_before_commit):
+            self.assertIsNotNone(self.share())
+        self.assertEqual(read(self.folder), ({}, 0))
+        self.assertEqual(read(self.folder, "payment"), ({}, 0))
+        self.box = publishing.Publisher(self.folder, "prairie-test")
+        self.assertEqual(self.status(), {"VI-0001": "paid"})
+        self.assertEqual(self.paid()["PAY-0001"]["vendor_invoice"], "VI-0001")
+        self.assertEqual([read(self.folder, kind)[1] for kind in ("vendor_invoice", "payment")], [1, 1])
+
+    def test_payment_and_undo_never_publish_half_an_update(self):
+        self.send("/documents", **bill((1, 5)))
+        self.assertEqual(self.status(), {"VI-0001": "approved"})
+        manifest = self.folder / "manifest.json"
+        place = self.box.place
+
+        def payment_error(name, content):
+            if name.startswith("ledger.payment."):
+                raise OSError("Cannot write the payment batch")
+            place(name, content)
+
+        for step, (status, paid, payment) in enumerate((("paid", 12500, "recorded"), ("approved", 0, "void")), 1):
+            if step == 1:
+                self.send("/payments", document=1, amount="125", code="1000", date="2026-01-07", request_id="p")
+            else:
+                self.send("/reverse", entry=2, date="2026-01-09", request_id="u")
+            before = manifest.read_bytes()
+            with patch.object(self.box, "place", payment_error):
+                self.assertIsNotNone(self.share())
+            self.assertEqual(manifest.read_bytes(), before)
+            self.assertIsNone(self.share())
+            invoice = read(self.folder)[0]["VI-0001"]
+            transfer = read(self.folder, "payment")[0]["PAY-0001"]
+            self.assertEqual((invoice["rev"], invoice["record"]["status"], invoice["record"]["paid"]), (step + 1, status, paid))
+            self.assertEqual((transfer["rev"], transfer["record"]["status"]), (step, payment))
 
     def test_writes_only_what_changed(self):
         self.assertIsNone(self.share())

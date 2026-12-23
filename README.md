@@ -130,6 +130,8 @@ Ledger refuses to invoice more than was shipped. Voiding an invoice frees its un
 
 When Shipping & Receiving records that a customer sent goods back, units not invoiced yet drop off the invoice. Units already invoiced show as **To credit**. **Credit return** fills in each returned quantity at the original invoice price, up to the remaining amount on that item. A credit entered from the invoice itself doesn't count for the shipment.
 
+If a shipment spans several eligible invoices, choose the invoice that covers the return. Check the item, unit price and remaining value before posting. Ledger updates the remaining units after each credit. Fully credited items are skipped. To adjust a separate charge such as freight, open **Credit or refund** on the invoice.
+
 Ledger checks the quantities again when you post. If somebody else credited the return or the shipment changed while you had a form open, reload and check the remaining units. If a return is cancelled after you credited it, the affected units become available to invoice again. If Ledger can't read the shipping files, resolve the warning before posting a linked invoice or return credit.
 
 **Check returns** means a return refers to a different shipment line, item or sale, or the total sent back exceeds the quantity shipped. Correct the return in Shipping & Receiving and reload. Other shipments stay available.
