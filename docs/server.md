@@ -13,11 +13,11 @@ These steps put Ledger online for a pilot. They assume a Linux server that you c
 ## Set it up
 
 1. Add a DNS **A** record pointing your chosen name to the server's public IP address.
-2. On the server, get the code and create the settings file. The repository is private, so first give the server a read-only [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys) and use the SSH address below.
+2. On the server, get the code and create the settings file. If the repository is private, first give the server a read-only [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys) and use its SSH address. Replace `REPOSITORY` with the address under **Code** on the repository page.
 
    ```sh
-   git clone git@github.com:bartytime4life/Accounting.git
-   cd Accounting/deploy
+   git clone REPOSITORY ledger
+   cd ledger/deploy
    cp .env.example .env
    chmod 600 .env
    ```
@@ -75,7 +75,7 @@ Ledger backs up changed books daily, but those copies are on the same server. Do
 4. Run `crontab -e` and add this line to repeat it every night at 2 AM. Change the path to match yours.
 
    ```text
-   0 2 * * * cd /home/you/Accounting/deploy && docker compose exec -T ledger python src/online.py back-up && docker compose run --rm -T offsite backup /backups >> "$HOME/ledger-backup.log" 2>&1
+   0 2 * * * cd /home/you/ledger/deploy && docker compose exec -T ledger python src/online.py back-up && docker compose run --rm -T offsite backup /backups >> "$HOME/ledger-backup.log" 2>&1
    ```
 
 Check `docker compose run --rm offsite snapshots` each week. A backup you haven't checked may not be there.
