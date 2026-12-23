@@ -65,6 +65,8 @@ Stop-ScheduledTask Ledger; Start-ScheduledTask Ledger
 
 To let businesses connect their old accounting software, add each system's keys to this file. [Connections](connections.md) explains how to get them. Importing from files works without it.
 
+To let businesses email invoices, follow [Email](email.md).
+
 ## Set up off-site backups
 
 Ledger backs up changed books daily, but those copies are on the same computer. Do this before anyone enters real records.

@@ -16,12 +16,15 @@ from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
 
 if __package__:
-    from . import app, connections, dataroot, importing, outbox, publishing, purchasing, receipts, tenancy, twostep
+    from . import app, billing, connections, contacts, dataroot, importing, mailing, outbox, publishing, purchasing, receipts, tenancy, twostep
 else:
     import app
+    import billing
     import connections
+    import contacts
     import dataroot
     import importing
+    import mailing
     import outbox
     import publishing
     import purchasing
@@ -46,13 +49,14 @@ class Stop(Exception):
 class Online:
     """WSGI application."""
 
-    def __init__(self, store, url="http://127.0.0.1:8766", open_signup=True, settings=lambda name: None, shared=None):
+    def __init__(self, store, url="http://127.0.0.1:8766", open_signup=True, settings=lambda name: None, shared=None, mail=None):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.netloc or parts.path.strip("/"):
             raise ValueError("LEDGER_URL must look like https://ledger.example.com")
         if parts.scheme == "http" and parts.hostname not in ("127.0.0.1", "localhost"):
             raise ValueError("LEDGER_URL must use https, except on this computer.")
         self.store, self.open_signup = store, open_signup
+        self.mail = mail  # A mailing.Mailer, or None.
         self.shared = shared  # What Purchasing Manager publishes, or None.
         self.publisher = shared and publishing.Publisher(shared.folder.parent / "ledger", shared.site)
         self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
@@ -259,6 +263,8 @@ class Online:
             raise Stop(404, "Not found.")
         if path in app.ACTIONS:
             return self.action(env, key, path, user, role)
+        if path == "/email-invoice":
+            return self.email_invoice(env, key, user, role)
         if path.startswith("/connect/"):
             return self.connect(env, key, path[9:], user, role)
         if path == "/history":
@@ -376,12 +382,39 @@ class Online:
                 self.share_bills(key, user)
             return reply
 
+    def email_invoice(self, env, key, user, role):
+        if role == "accountant":
+            raise Stop(403, "Your access to this company is read-only.")
+        if not self.mail:
+            raise ValueError("Email isn't set up on this server.")
+        path, data = "/email-invoice", self.fields(env, "document", "to", "message", "request_id")
+        to, note, token = tenancy.clean_email(data["to"]), contacts.optional(data, "message", 1000), app.field(data, "request_id", 64)
+        with closing(self.store.books(key, user, path)) as db:
+            if db.execute("SELECT 1 FROM emails WHERE request_id=?", (token,)).fetchone():
+                return True, 200, JSON  # The browser is repeating a request that already worked.
+            pdf, status, kind = app.act(db, "/invoice-pdf", data)
+            if status != 200:
+                return pdf, status, kind
+            invoice = billing.invoice(db, data["document"])
+            if invoice["void"]:
+                raise ValueError("This invoice is void.")
+            message = mailing.compose(self.mail.sender, billing.letterhead(db), invoice, to, note, pdf)
+        # Sending can take a while, so it doesn't hold the books. The limits stop one company using up the server's allowance.
+        try:
+            self.store.limit(("mail", self.mail.daily, 86400), (f"mail:{key}", 50, 86400))
+        except tenancy.Throttled:
+            raise tenancy.Throttled("This is the most Ledger can email in a day. Try again tomorrow, or download the PDF and send it yourself.") from None
+        self.mail.send(message)
+        with self.store.lock(key), closing(self.store.books(key, user, path)) as db, db:
+            db.execute("INSERT INTO emails(document,recipient,request_id) VALUES(?,?,?)", (data["document"], to, token))
+        return True, 201, JSON
+
     def books_page(self, member):
         # json.dumps quoting is not HTML quoting, so escape for the attribute.
         name = member["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
         page = (ROOT / "index.html").read_text(encoding="utf-8")
         page = page.replace('<html lang="en">', f'<html lang="en" data-company="{name}" data-role="{member["role"]}"'
-                            + (' data-orders="on">' if self.reads_orders(member["id"]) else ">"), 1)
+                            + (' data-orders="on"' if self.reads_orders(member["id"]) else "") + (' data-mail="on">' if self.mail else ">"), 1)
         page = page.replace('src="/', f'src="/c/{member["id"]}/')
         page = page.replace("</html>", f'<link rel="stylesheet" href="/online.css">\n'
                             f'<script defer src="/c/{member["id"]}/company.js"></script>\n</html>')
@@ -428,7 +461,7 @@ def main():
     setting = os.environ.get
     port = int(setting("PORT", "8766"))
     try:
-        folders, shared = storage(setting), shared_files(setting)
+        folders, shared, mail = storage(setting), shared_files(setting), mailing.configured(setting)
     except ValueError as error:
         sys.exit(str(error))
     store = tenancy.Store(*folders)
@@ -447,6 +480,12 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "connect-purchasing":
         print(f"{store.assign_purchasing(sys.argv[2])} now reads orders from Purchasing Manager.")
         return
+    if len(sys.argv) == 3 and sys.argv[1] == "test-email":
+        if not mail:
+            sys.exit("Email isn't set up. Add the LEDGER_MAIL settings first.")
+        mail.send(mailing.test(mail.sender, sys.argv[2]))
+        print(f"Sent a test email to {sys.argv[2]}. If it doesn't arrive, check the spam folder.")
+        return
     if len(sys.argv) == 2 and sys.argv[1] == "back-up":
         failures = store.back_up_due(age=0)
         for company, error in failures:
@@ -458,9 +497,9 @@ def main():
         print("Recovered from the newest backups. Start Ledger and check each company.")
         return
     if len(sys.argv) > 1:
-        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY | back-up | recover]")
+        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY | test-email ADDRESS | back-up | recover]")
     from waitress import serve
-    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared)
+    online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared, mail)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
     if shared:
         threading.Thread(target=share_forever, args=(online, threading.Event()), daemon=True).start()
