@@ -128,8 +128,13 @@ def scope(identity):
 
 def exchange(identity, payload, home=HOME):
     prefix = scope(identity)
+    app = {"Ledger": "Accounting", "Central": "Central Storage Backup"}.get(identity[0], identity[0])
     with LOCK:
         rows, status = sync(home, prefix)
+        for key, item in rows.items():
+            if not item.get("app"):
+                item["app"] = app
+                put(home / "Drafts" / key, item)
         if "slot" in payload:
             slot, value = payload["slot"], payload["entry"]
             if not isinstance(slot, str) or not re.fullmatch(SLOT, slot) or not isinstance(value, dict):
@@ -141,7 +146,7 @@ def exchange(identity, payload, home=HOME):
             name = prefix + slot + ".json"
             old = rows.get(name)
             if not old or old["time"] < value["time"]:
-                put(home / "Drafts" / name, value)
+                put(home / "Drafts" / name, dict(value, app=app))
                 _, status = sync(home, prefix)
             return {"status": status}
         return {"status": status, "entries": {k[len(prefix):-5]: v for k, v in rows.items()}}
