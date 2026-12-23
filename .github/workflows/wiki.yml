@@ -1,0 +1,38 @@
+name: Wiki
+# Makes the wiki from the guides in docs. docs/development.md says how to turn the wiki on.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "tools/build_wiki.py", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wiki
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/build_wiki.py "$RUNNER_TEMP/pages"
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          wiki="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git"
+          if ! git ls-remote "$wiki" > /dev/null 2> problem.txt; then
+            grep -qi "not found" problem.txt || { cat problem.txt; exit 1; }
+            echo "::notice::The wiki isn't turned on yet. See 'The wiki' in docs/development.md."
+            exit 0
+          fi
+          git clone --quiet --depth 1 "$wiki" "$RUNNER_TEMP/wiki"
+          cd "$RUNNER_TEMP/wiki"
+          git rm --quiet -r --ignore-unmatch .
+          cp "$RUNNER_TEMP"/pages/*.md .
+          git add --all
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="actions@github.com" commit --quiet -m "Update from ${GITHUB_SHA:0:7}"
+          git push --quiet
