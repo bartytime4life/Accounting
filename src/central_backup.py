@@ -15,7 +15,7 @@ def request_startup_backup():
             system = Path(os.environ["SystemRoot"]) / "System32"
             setup = Path(__file__).resolve().parents[1] / "Install-Backup.ps1"
             command = ([str(system / "WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile",
-                        "-ExecutionPolicy", "RemoteSigned", "-File", str(setup), "-StartBackup"]
+                        "-ExecutionPolicy", "Bypass", "-File", str(setup), "-StartBackup"]
                        if setup.is_file() else [str(system / "schtasks.exe"), "/Run", "/TN", "Central Storage Backup"])
             subprocess.run(command,
                            creationflags=subprocess.CREATE_NO_WINDOW, check=True,
