@@ -21,7 +21,7 @@
 .changes{padding:12px 0;border-top:1px solid #e7ebea}
 .changes summary{cursor:pointer;overflow-wrap:anywhere}
 .changes pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:#f1f6f4;padding:12px;border-radius:7px}
-[data-role=accountant] :is(#opening,#import,#post,#create,#roles,#newDoc,#newContact,#addRate,[data-toggle],#payTax,[data-pay],[data-settle],[data-void],[data-undo],[data-reverse],[data-edit],#importForm,#bankBody [data-do]){display:none!important}
+[data-role=accountant] :is(#opening,#import,#post,#create,#roles,#newDoc,#newContact,#addRate,[data-toggle],#payTax,[data-pay],[data-settle],[data-void],[data-undo],[data-reverse],[data-edit],[data-email],#importForm,#bankBody [data-do]){display:none!important}
 [data-role=accountant] #bankBody:has(#importForm)::before{content:"No statements to view. A bookkeeper or owner can import one."}
 @media(max-width:720px){.card{padding:16px}.card table{min-width:560px}}
 #partners{margin-top:14px}

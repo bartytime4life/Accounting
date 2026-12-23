@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, opening, purchasing, quantities, receipts, repeating, reversing, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, jobs, opening, purchasing, quantities, receipts, repeating, reversing, tax
+    import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -74,6 +74,7 @@ def initialize(db, accounts=STARTER, roles=None):
         billing.initialize_payments(db)
         quantities.initialize(db)
         jobs.initialize(db)
+        mailing.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
@@ -212,7 +213,8 @@ def snapshot(db):
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db),
-                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db))
+                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db),
+                    emails=mailing.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
