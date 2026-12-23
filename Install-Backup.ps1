@@ -3,14 +3,14 @@ param([switch]$StartBackup)
 $ErrorActionPreference = 'Stop'
 if ($env:CENTRAL_BACKUP_ON_START -eq '0' -or $env:CI -eq 'true') { return }
 $app = 'Accounting'
-$hash = 'a795fe84172a892aaef3c6f73c7bc86145a7f226181e6b90c9896288ca8ead19'
+$hash = '322f499d352f3cc326addd16495cec13390ffab56ca27e861930a29cca7df2e5'
 $taskName = 'Central Storage Backup'
 $parent = Split-Path -Parent $PSScriptRoot
 $account = [Security.Principal.WindowsIdentity]::GetCurrent()
 $mutex = [Threading.Mutex]::new($false, 'Local\BusinessCentralStorageSetup-' + $account.User.Value)
 $held = $false
 try {
-    try { $held = $mutex.WaitOne(360000) } catch [Threading.AbandonedMutexException] { $held = $true }
+    try { $held = $mutex.WaitOne(660000) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { throw 'Another backup setup is still busy. Retry Install.cmd.' }
 
     $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
@@ -54,6 +54,9 @@ try {
             throw "Incomplete backup app at $target. No files were overwritten."
         }
     }
+    . (Join-Path $PSScriptRoot 'Ensure-Node.ps1')
+    $node = Resolve-CentralNode
+    $env:Path = (Split-Path -Parent $node) + ';' + $env:Path
     . (Join-Path $PSScriptRoot 'Ensure-Python.ps1')
     $preferred = if ($task) { $action.Execute } else { '' }
     $python = Resolve-CentralPython -Preferred $preferred
