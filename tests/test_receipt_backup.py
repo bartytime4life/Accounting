@@ -20,7 +20,7 @@ class ReceiptBackup(unittest.TestCase):
         fast.start()
         self.addCleanup(fast.stop)
         self.store = tenancy.Store(self.root / "data", self.root / "copies")
-        user = dict(name="Test Owner", email="owner@example.invalid")
+        user = dict(name="Test Owner", email="owner@example.com")
         user["id"] = self.store.register(user["email"], user["name"], "Fictional books only")
         self.company = self.store.create_company(user, "Fictional Prairie Orchard")
         self.folder = self.store.backup_dir / self.company
