@@ -139,7 +139,15 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing td:nth-child(n+5),.billing th:nth-child(n+5){text-align:right}
 .billing small,#billingDialog small{display:block;color:#526664}
 .billing small.warning{color:#a1382a}
+#shipmentSearch{width:min(100%,280px)}
 .shipmentList td small{white-space:normal;overflow-wrap:anywhere}
+.shipmentList td span{display:inline-block;margin-bottom:4px}
+@media(min-width:801px){
+/* A long tracking number must not push the buttons into the status column. */
+.shipmentList td:nth-child(3) small{max-width:13em}
+.shipmentList td:nth-child(5){min-width:150px}
+.shipmentActions{min-width:145px}
+}
 .shipmentActions{display:grid;gap:8px;justify-items:end}
 .shipmentActions .link{max-width:145px;white-space:normal;text-align:right}
 .ages table{min-width:800px}
@@ -162,6 +170,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing .Partial,.billing .Billedearly,.billing .Partlyinvoiced,.billing .Cancelled{background:#fff0dc;color:#924f19}
 .billing .Open,.billing .Tobill,.billing .Toinvoice,.billing .Tocredit{background:#e8f1ff;color:#245991}
 #billingDialog{width:min(850px,96vw);overflow-wrap:anywhere}
+#billingDialog h2{text-wrap:balance}
 #billingDialog fieldset{margin:0;border:0;padding:0;min-width:0}
 .docFields,.docItem{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .docItem{grid-template-columns:2fr 2fr 85px 115px 38px;align-items:end;border-top:1px solid #dce4e2;padding-top:14px}
@@ -184,7 +193,6 @@ nav button{font-size:14px;padding:8px 2px}
 .shipmentList td:nth-child(n){min-width:0;width:auto;white-space:normal;padding:0;border:0}
 .shipmentList td:first-child{font-weight:600;color:#10594c}
 .shipmentList td:nth-child(5){grid-area:1/2}
-.shipmentList td span{display:inline-block}
 .shipmentList td[data-label],.shipmentList td:last-child{grid-column:1/-1}
 .shipmentList td[data-label]::before{content:attr(data-label) / "";display:block;color:#526664;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .shipmentList td:last-child:empty{display:none}
@@ -193,6 +201,10 @@ nav button{font-size:14px;padding:8px 2px}
 .shipmentActions .link{flex-basis:100%;max-width:none;text-align:center}
 }
 @media(max-width:500px){
+#shipmentSearch{width:100%}
+.billing .metrics{gap:8px;padding:12px}
+.billing .metrics div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;flex-basis:100%;min-width:0}
+.billing .metrics b{font-size:17px}
 .docFields{grid-template-columns:1fr}
 #creditItems .applyRow{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 0}
 #creditItems .tick{min-height:44px}
