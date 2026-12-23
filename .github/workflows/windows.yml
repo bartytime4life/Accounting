@@ -3,9 +3,9 @@ on:
   # Changes pushed straight to main need these checks too.
   push:
     branches: [main]
-    paths: &paths [src/**, tests/**, deploy/windows/**, "*.ps1", "*.cmd", CentralStorage.zip, requirements.txt, .github/workflows/windows.yml]
+    paths: [src/**, tests/**, deploy/windows/**, "*.ps1", "*.cmd", CentralStorage.zip, requirements.txt, .github/workflows/windows.yml]
+  # Required checks must report a result even for documentation-only pull requests.
   pull_request:
-    paths: *paths
 permissions:
   contents: read
 concurrency:
