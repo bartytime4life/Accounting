@@ -150,9 +150,7 @@ def save(db, route, obj, shared=None):
             db.execute("INSERT INTO accounts VALUES(?,?,?)", (code, name, kind))
             return
 
-        day = field(obj, "date", 10)
-        if date.fromisoformat(day).isoformat() != day:
-            raise ValueError("Use YYYY-MM-DD.")
+        day = billing.iso(field(obj, "date", 10))
         memo = field(obj, "description", 200)
         token = field(obj, "request_id", 64)
         rows = obj.get("lines")

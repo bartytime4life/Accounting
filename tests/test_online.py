@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from src import online, tenancy
+from src import app, online, tenancy
 
 URL = "http://127.0.0.1:8766"
 PASSWORD = "correct horse battery"
@@ -184,8 +184,8 @@ class Companies(OnlineTest):
         report = dict(title="Balance sheet", period="All dates", note="", headers=["Code", "Description", "Amount"],
                       rows=[dict(style="item", values=["1000", "Cash", "1.00"])])
         self.assertTrue(viewer.post(self.base + "/pdf", **report)[1].startswith(b"%PDF"))
-        for path in ("/entries", "/accounts", "/flows", "/documents", "/payments", "/bank", "/opening",
-                     "/contacts", "/tax-rates", "/void"):
+        # Every action not listed here must be refused, including ones added later.
+        for path in set(app.ACTIONS) - {"/pdf", "/invoice-pdf", "/statement-pdf", "/estimate-pdf", "/export"}:
             self.assertEqual(viewer.post(self.base + path, action="import")[0], 403, path)
         for browser in (clerk, viewer):
             for path in ("/team/invite", "/team/role", "/team/remove", "/team/cancel", "/backups/create", "/backups/restore"):

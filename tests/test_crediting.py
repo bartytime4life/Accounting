@@ -105,7 +105,7 @@ class Credits(unittest.TestCase):
         self.send("/documents", document())
         for items, more, message in [([], {}, "at least one"), ([(0, "0")], {}, "positive"), ([(2, "1")], {}, "once"), ([(-1, "1")], {}, "once"),
                                      ([(True, "1")], {}, "once"), ([(0, "1"), (0, "1")], {}, "once"), ([(0, "1.005")], {}, "decimal"),
-                                     ([(0, "1")], dict(date="2026-01-04"), "issue date"), ([(0, "1")], dict(date="2999-01-01"), "issue date"),
+                                     ([(0, "1")], dict(date="2026-01-04"), "issue date"), ([(0, "1")], dict(date="2099-01-01"), "issue date"),
                                      ([(0, "1")], dict(document=9), "Unknown")]:
             with self.subTest(items=items, more=more):
                 self.refused(items, message, **more)
