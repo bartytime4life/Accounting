@@ -22,6 +22,13 @@ function lineWarnings(line,quantity,price,money) {
   return notes
 }
 
+// What a bill is still waiting for, in words. waiting is null when Ledger could not ask.
+function deliveryNote(waiting) {
+  if (!waiting) return "Ledger can't check whether everything on this bill arrived."
+  return waiting.map(w => w.short === null ? `Order ${w.order} can't be read, so check whether “${w.description}” arrived.`
+    : `${w.short} of ${w.quantity} “${w.description}” ${w.ended ? 'never arrived, and the order has ended' : w.short === 1 ? "hasn't arrived" : "haven't arrived"}.`).join(' ')
+}
+
 // The list of orders. The billing screen handles the buttons.
 function orderList({escapeText:esc,money,table,shared,filter,query,readOnly}) {
   const problems = shared.problems.map(p => `<p class="warning">${esc(p)}</p>`).join('')
@@ -35,4 +42,4 @@ function orderList({escapeText:esc,money,table,shared,filter,query,readOnly}) {
   return problems+(body ? table(['Order','Vendor','Delivery due','Status','Ordered','Received','Billed',''],body)
     : `<p class="empty">${shared.orders.length ? 'No matching orders.' : 'No orders have been sent to vendors yet.'}</p>`)
 }
-if (typeof module !== 'undefined') module.exports = {orderSums,linesToBill,lineWarnings,orderList}
+if (typeof module !== 'undefined') module.exports = {orderSums,linesToBill,lineWarnings,deliveryNote,orderList}

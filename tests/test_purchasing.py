@@ -209,6 +209,74 @@ class Bills(unittest.TestCase):
         self.refused("Only a bill", items=[dict(line=1, description="W", code="4000", quantity="1", price="1")], kind="invoice")
         self.send((None, 1), order=None, shared=False)
 
+    def pay(self, *documents, status=201, shared=True, **change):
+        self.seq += 1
+        body = dict(dict(applies=[dict(document=d, amount=a) for d, a in documents], code="1000", date="2026-01-07", request_id=f"p{self.seq}"), **change)
+        before = list(self.db.iterdump())
+        reply = app.act(self.db, "/payments", body, self.shared if shared else None)
+        self.assertEqual(reply[1], status, reply[0])
+        if status != 201:
+            self.assertEqual(list(self.db.iterdump()), before)
+        return reply[0]
+
+    def memo(self):
+        return self.db.execute("SELECT memo FROM journal ORDER BY id DESC LIMIT 1").fetchone()[0]
+
+    def short(self):
+        return {d: [w["short"] for w in items] for d, items in purchasing.waiting(self.db, self.shared).items()}
+
+    def test_payment_waits_for_delivery(self):
+        self.send((1, 40), (2, 10))
+        self.send((1, 30))  # 50 of the 80 wheels arrived, and the first bill has 40 of them.
+        self.send((None, 1), order=None)
+        self.assertEqual(purchasing.orders(self.db, self.shared)["waiting"],
+                         {2: [dict(order="PO-1001", description="Wheel", quantity=30, short=20, ended=False)]})
+        self.assertIn("bill A2 is known to have arrived", self.pay((2, "1"), status=400))
+        self.assertIn("bill A2 is", self.pay((1, "1"), (2, "1"), status=400))
+        for early in (1, "true", None):
+            self.pay((2, "1"), status=400, early=early)
+        self.pay((1, "1"), (3, "1"))
+        self.pay((1, "1"), early=True)
+        self.assertNotIn("before delivery", self.memo())
+        self.pay((2, "1"), early=True)
+        self.assertEqual(self.memo(), "Payment · bill A2 · Rim · before delivery")
+        self.pay((1, "1"), (2, "1"), early=True)
+        self.assertEqual(self.memo(), "Payment · bills A1, A2 · Rim · before delivery")
+        self.shared["records"]["purchase_order"]["PO-1001"]["lines"][0]["received_qty"] = 70
+        self.assertEqual(self.short(), {})
+        self.pay((2, "1"))
+
+    def test_payment_does_not_wait_when_the_money_already_moved(self):
+        self.send((1, 60))
+        app.act(self.db, "/entries", dict(date="2026-01-07", description="Check", request_id="e", lines=[
+            dict(code="2000", debit="10", credit=""), dict(code="1000", debit="", credit="10")]))
+        entry = self.db.execute("SELECT max(id) FROM journal").fetchone()[0]
+        self.pay((1, "10"), existing=entry)
+        self.pay((1, "1"), shared=False)  # Not connected to Purchasing Manager.
+
+    def test_voids_and_credits_stop_the_wait(self):
+        self.send((1, 40))
+        self.send((1, 40))
+        self.assertEqual(self.short(), {2: [30]})
+        credit = lambda amount: app.act(self.db, "/credits", dict(document=2, date="2026-01-06", request_id=amount, items=[dict(item=0, amount=amount)]))
+        self.assertEqual(credit("740")[1], 201)
+        self.assertEqual(self.short(), {2: [1]})  # Worth 10.4 wheels, and 10 are there.
+        self.assertEqual(credit("10")[1], 201)
+        self.assertEqual(self.short(), {})
+        self.send((1, 40), order="PO-1005", status=400)
+        app.act(self.db, "/void", dict(document=1, date="2026-01-06", request_id="v"))
+        self.assertEqual(self.short(), {})
+
+    def test_an_order_that_ended_or_cannot_be_read(self):
+        self.send((1, 60))
+        order = self.shared["records"]["purchase_order"]["PO-1001"]
+        order["status"] = "closed_short"
+        self.assertTrue(purchasing.waiting(self.db, self.shared)[1][0]["ended"])
+        del self.shared["records"]["purchase_order"]["PO-1001"]
+        self.assertEqual(self.short(), {1: [None]})
+        self.pay((1, "1"), status=400)
+        self.pay((1, "1"), early=True)
+
     def test_older_books_are_upgraded(self):
         self.send((None, 1), order=None)
         self.db.executescript("DROP TABLE bill_orders; DROP INDEX contacts_vendor; ALTER TABLE contacts DROP COLUMN vendor")
@@ -237,6 +305,13 @@ class Online(OnlineTest):
         self.assertEqual(len(reader.get(self.base + "/purchasing")[1]["orders"]), 3)
         self.assertEqual(reader.post(self.base + "/documents", **bill((1, 1)))[0], 403)
         self.assertEqual(keeper.post(self.base + "/documents", **bill((1, 1))), (201, True))
+        pay = dict(applies=[dict(document=1, amount="1")], code="1000", date="2026-01-07", request_id="p1")
+        self.assertEqual(keeper.post(self.base + "/payments", **pay), (201, True))
+        self.assertEqual(keeper.post(self.base + "/documents", **bill((1, 60), number="A2", request_id="b2"))[0], 201)
+        self.assertEqual(list(reader.get(self.base + "/purchasing")[1]["waiting"]), ["3"])
+        pay.update(applies=[dict(document=3, amount="1")], request_id="p2")
+        self.assertIn("Pay before delivery", keeper.post(self.base + "/payments", **pay)[1])
+        self.assertEqual(keeper.post(self.base + "/payments", **pay, early=True), (201, True))
         self.assertEqual(self.owner.get(self.base + "/settings/data")[1]["purchasing"], dict(connected=True, available=False, site="prairie-test"))
         self.assertEqual(self.connect(False)[0], 200)
         self.assertEqual(self.owner.get(self.base + "/purchasing")[0], 404)

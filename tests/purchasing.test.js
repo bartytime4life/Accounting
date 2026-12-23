@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {orderSums,linesToBill,lineWarnings,orderList} = require('../src/purchasing.js')
+const {orderSums,linesToBill,lineWarnings,deliveryNote,orderList} = require('../src/purchasing.js')
 
 const line = change => ({line:1,item:'W',description:'Wheel',limit:80,received:50,billed:0,price:'2500',...change})
 const order = (...lines) => ({id:'PO-1001',party:'<b>Rim',due:'2027-01-25',lines})
@@ -36,4 +36,13 @@ test('lists orders that need a bill first, and escapes names', () => {
   assert.ok(!list('Not billed').includes('PO-1') && list('Not billed').includes('data-order="PO-3"'))
   assert.match(list('All','po-9'),/No matching orders/)
   assert.ok(!list('All','',true).includes('data-order'))
+})
+
+test('says what a bill is waiting for', () => {
+  const note = change => deliveryNote([{order:'PO-1001',description:'Wheel',quantity:30,short:20,ended:false,...change}])
+  assert.equal(note({}),"20 of 30 “Wheel” haven't arrived.")
+  assert.equal(note({short:1}),"1 of 30 “Wheel” hasn't arrived.")
+  assert.match(note({ended:true}),/never arrived, and the order has ended/)
+  assert.match(note({short:null}),/^Order PO-1001 can't be read/)
+  assert.match(deliveryNote(null),/can't check/)
 })

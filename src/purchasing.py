@@ -2,6 +2,8 @@
 bill item was for, and which vendor here is which vendor there."""
 # An order can be billed once it has been sent to the vendor.
 BILLABLE = ("issued", "in_transit", "partially_received", "received", "closed_short")
+# Nothing more will arrive on these.
+ENDED = ("closed_short", "cancelled", "rejected")
 
 if __package__:
     from . import quantities
@@ -57,7 +59,35 @@ def orders(db, shared):
             lines=[dict(line=l["line"], item=l["item"], description=str(l.get("description") or l["item"] or "Item")[:200],
                         limit=limit(order, l), received=l["received_qty"], price=str(l["price"]), billed=counts.get((key, l["line"]), 0))
                    for l in order["lines"]]))
-    return dict(orders=found, problems=shared["problems"])
+    return dict(orders=found, problems=shared["problems"], waiting=waiting(db, shared))
+
+
+def waiting(db, shared):
+    """What hasn't arrived yet on each bill for an order, by bill. What did arrive counts toward the oldest bill first.
+
+    Anything the vendor credited is no longer waited for. short is None when the order can't be read."""
+    totals, found = {}, {}
+    for r in db.execute("""SELECT o.*, i.description, i.quantity, i.quantity*i.price value,
+            (SELECT coalesce(sum(t.cents),0) FROM credit_items t JOIN credits c ON c.id=t.credit
+             WHERE c.document=o.document AND t.item=o.item) credited
+            FROM bill_orders o JOIN documents d ON d.id=o.document
+            JOIN (SELECT document, description, quantity, price, row_number() OVER (PARTITION BY document ORDER BY rowid)-1 item
+                  FROM document_items WHERE document IN (SELECT document FROM bill_orders)) i ON i.document=o.document AND i.item=o.item
+            WHERE d.void_entry IS NULL ORDER BY o.document,o.item"""):
+        left = r["value"] - r["credited"]
+        if left <= 0:
+            continue
+        quantity = -(-r["quantity"] * left // r["value"])  # Part of a unit still counts as one.
+        order = shared["records"]["purchase_order"].get(r["purchase_order"])
+        line = next((l for l in order["lines"] if l["line"] == r["line"]), None) if order else None
+        key = r["purchase_order"], r["line"]
+        totals[key] = totals.get(key, 0) + quantity
+        short = min(quantity, totals[key] - line["received_qty"]) if line else None
+        if short is None or short > 0:
+            found.setdefault(r["document"], []).append(dict(
+                order=r["purchase_order"], description=r["description"], quantity=quantity, short=short,
+                ended=bool(order) and order["status"] in ENDED))
+    return found
 
 
 def link(db, key, contact, obj, shared):

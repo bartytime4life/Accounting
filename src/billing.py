@@ -270,11 +270,13 @@ def save(db, route, obj, field, amount, post, shared=None):
                 raise ValueError("This estimate is missing or already became an invoice.")
         return
 
-    pay(db, obj, field, amount, post, cash)
+    pay(db, obj, field, amount, post, cash, shared)
 
 
-def pay(db, obj, field, amount, post, cash):
-    """Record one payment, or link one already in the journal, against one or more of a contact's documents."""
+def pay(db, obj, field, amount, post, cash, shared=None):
+    """Record one payment, or link one already in the journal, against one or more of a contact's documents.
+
+    With shared, a new payment for goods that haven't arrived needs early to be true."""
     applies = obj.get('applies') if isinstance(obj,dict) else None
     if applies is None:
         applies = [obj]  # A single document, with its amount beside the other fields.
@@ -332,13 +334,18 @@ def pay(db, obj, field, amount, post, cash):
         if value<=0 or value>doc['balance']:
             raise ValueError(f"Enter a positive amount no greater than the unpaid balance of {name}.")
     if existing is None:
+        waiting = purchasing.waiting(db, shared) if shared and not incoming else {}
+        held = [d['number'] for d in docs if d['id'] in waiting]
+        if held and obj.get('early') is not True:
+            raise ValueError(f"Not everything on bill {', '.join(held)} is known to have arrived. To pay anyway, reload and tick Pay before delivery.")
+        early = " · before delivery" if held else ""  # So the journal shows it was deliberate.
         signed = sum(values) if incoming else -sum(values)
         if len(docs) == 1:
-            memo = f"Payment · {docs[0]['kind']} {docs[0]['number']} · {docs[0]['party']}"
+            memo = f"Payment · {docs[0]['kind']} {docs[0]['number']} · {docs[0]['party']}{early}"
         else:
-            memo = f"Payment · {docs[0]['kind']}s {', '.join(d['number'] for d in docs)} · {docs[0]['name']}"
+            memo = f"Payment · {docs[0]['kind']}s {', '.join(d['number'] for d in docs)} · {docs[0]['name']}{early}"
             if len(memo) > 200:
-                memo = f"Payment · {len(docs)} {docs[0]['kind']}s · {docs[0]['name']}"
+                memo = f"Payment · {len(docs)} {docs[0]['kind']}s · {docs[0]['name']}{early}"
         existing = post(db,day,memo,field(obj,'request_id',64),{code:signed,control:-signed})
     db.executemany("INSERT INTO payments(id,document,code,cents,reference) VALUES(?,?,?,?,?)",
                    ((existing,doc['id'],code,value,ref) for doc,value in zip(docs,values)))

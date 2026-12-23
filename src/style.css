@@ -193,9 +193,11 @@ textarea{width:100%}
 .contacts td:first-child,.contacts td:nth-child(2){width:auto;color:inherit}
 .contacts td:nth-child(4),.contacts th:nth-child(4){text-align:right}
 .tick{display:flex;align-items:center;gap:8px}
+.tick input{flex:none}
 #billingDialog legend{padding:0;font-weight:600}
 .applyRow{display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:center;border-top:1px solid #dce4e2;padding:6px 0}
 #billingDialog .applyRow .tick{margin:0}
+#billingDialog .late{color:#a03d4d}
 #billingDialog .applyRow>input{text-align:right}
 #billingDialog .tick input,#billingDialog .taxBox input{width:auto;height:auto}
 .docItem .taxBox{display:flex;align-items:center;gap:8px;grid-column:1/-1;margin:-6px 0 14px}
