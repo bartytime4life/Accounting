@@ -36,6 +36,32 @@ test('points out differences from the sale', () => {
   assert.deepEqual(shippedWarnings(line({}),4,45000n,money),[])
   assert.match(shippedWarnings(line({invoiced:3}),2,40000n,money).join(' '),/^Only 1 shipped.*says \$450 each/)
   assert.match(shippedWarnings(line({price:null}),1,null,money)[0],/no price/)
+  assert.match(shippedWarnings(line({returned:1}),4,null,money)[0],/Only 3 left to invoice after returns/)
+})
+
+test('mixed shipments show both actions and disclose both outstanding quantities', () => {
+  const mixed = shipment({lines:[line({invoiced:4,returned:1}),line({line:2,sent:3})]})
+  const list = (filter,readOnly=false) => shipmentList({escapeText:String,table:(_,rows)=>rows,
+    shared:{problems:[],shipments:[mixed]},filter,query:'',readOnly})
+  for (const filter of ['Open','To credit','Partly invoiced']) {
+    const html = list(filter)
+    assert.match(html,/3 to invoice/)
+    assert.match(html,/1 to credit/)
+    assert.match(html,/Create invoice/)
+    assert.match(html,/Credit return/)
+    assert.match(html,/No invoice or credit needed/)
+    assert.doesNotMatch(html,/No credit needed/)
+  }
+  assert.doesNotMatch(list('All',true),/<button/)
+  assert.deepEqual(linesToInvoice(mixed).map(l=>[l.line,l.quantity]),[[2,3]])
+})
+
+test('a return conflict stays visible but cannot start an invoice, credit or close action', () => {
+  const held = shipment({problem:'Check return AV-0002 <fixture>'})
+  const html = shipmentList({escapeText:s=>String(s).replaceAll('<','&lt;'),table:(_,rows)=>rows,
+    shared:{problems:[],shipments:[held]},filter:'Open',query:'',readOnly:false})
+  assert.match(html,/Check return AV-0002 &lt;fixture>/)
+  assert.doesNotMatch(html,/<button|<fixture>/)
 })
 
 test('keeps a sale conflict visible on the shipment and while entering a price', () => {

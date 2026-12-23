@@ -114,7 +114,13 @@ Each customer gets a permanent number such as `CUS-0001`. The other apps use it 
 
 Ledger refuses to invoice more than was shipped. Voiding an invoice frees its units.
 
-When Shipping & Receiving records that a customer sent goods back, units not invoiced yet drop off the invoice. Units already invoiced show as **To credit**. **Credit return** opens the credit with those items and amounts filled in. A credit entered from the invoice itself doesn't count for the shipment.
+When Shipping & Receiving records that a customer sent goods back, units not invoiced yet drop off the invoice. Units already invoiced show as **To credit**. **Credit return** fills in each returned quantity at the original invoice price, up to the remaining amount on that item. A credit entered from the invoice itself doesn't count for the shipment.
+
+Ledger checks the quantities again when you post. If somebody else credited the return or the shipment changed while you had a form open, reload and check the remaining units. If a return is cancelled after you credited it, the affected units become available to invoice again. If Ledger can't read the shipping files, resolve the warning before posting a linked invoice or return credit.
+
+**Check returns** means a return refers to a different shipment line, item or sale, or the total sent back exceeds the quantity shipped. Correct the return in Shipping & Receiving and reload. Other shipments stay available.
+
+One shipment can have some items to invoice and others to credit. Both actions appear together. **No invoice or credit needed** closes both balances with one reason. If only one side needs a waiver, post the other first and then close the remaining balance.
 
 A shipment with no invoice after five days shows how long ago it left. Use **No invoice needed** or **No credit needed** for samples, replacements under warranty and the like. Give a reason. The shipment opens again if more comes back or the invoice is voided.
 

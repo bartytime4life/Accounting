@@ -241,7 +241,7 @@ def save(db, route, obj, field, amount, post, shared=None):
     if route == '/void':
         return void(db, obj, field, post)
     if route == '/credits':
-        return credit(db, obj, field, amount, post)
+        return credit(db, obj, field, amount, post, shared)
     accounts, cash = accounts_and_cash(db)
     if route == '/documents':
         kind = field(obj,'kind',8)
@@ -382,7 +382,7 @@ def void(db, obj, field, post):
     db.execute("UPDATE estimates SET document=NULL WHERE document=?",(key,))  # It can be invoiced again.
 
 
-def credit(db, obj, field, amount, post):
+def credit(db, obj, field, amount, post, shared=None):
     """Take amounts off an invoice or bill, with their sales tax.
 
     When that's more than what is still owed, the rest was already paid, so it goes back as a second entry
@@ -452,4 +452,4 @@ def credit(db, obj, field, amount, post):
                (entry, key, total, taxed, taxable, reason, refund, back, code))
     db.executemany("INSERT INTO credit_items VALUES(?,?,?)", ((entry, index, value) for index, value in chosen.items()))
     if obj.get("returned") is not None:
-        shipping.credit(db, entry, key, obj["returned"])
+        shipping.credit(db, entry, key, obj["returned"], shared)

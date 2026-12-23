@@ -52,7 +52,23 @@ function pastItems(books,kind,codes) {
   for (const i of docs.flatMap(d=>d.items.map(i=>({...i,taxable:!d.tax_rate || !!i.taxable})))) if (!found.has(key(i.description)) && codes.has(i.code)) found.set(key(i.description),i)
   return found
 }
-if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax}
+
+function creditLimit(left,price,returned) {
+  if (!returned) return left
+  const value=BigInt(price)*BigInt(returned)
+  return value<left?value:left
+}
+
+// The same suggestion applies on opening the form and after reselecting a line.
+function bindCreditRow({tick,box},suggested,returned,update) {
+  tick.onchange=()=>{box.value=tick.checked?suggested:'';update()}
+  box.oninput=()=>{tick.checked=!!box.value.trim();update()}
+  if (returned) {
+    tick.checked=true
+    box.value=suggested
+  }
+}
+if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,bindCreditRow}
 
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -130,7 +146,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <select id="orderFilter" aria-label="Order status">${['Not billed','To bill','Awaiting delivery','Billed early','Billed','All'].map(s=>option(s,s)).join('')}</select>
       <span>From Purchasing Manager</span></div>
       <div class="billFilters" id="shipmentFilters" hidden><input type="search" aria-label="Search shipments" placeholder="Search shipment or customer" id="shipmentSearch">
-      <select id="shipmentFilter" aria-label="Shipment status">${['Open','To invoice','Partly invoiced','To credit','Invoiced','Returned','Closed','Cancelled','All'].map(s=>option(s,s)).join('')}</select>
+      <select id="shipmentFilter" aria-label="Shipment status">${['Open','To invoice','Partly invoiced','To credit','Check returns','Invoiced','Returned','Closed','Cancelled','All'].map(s=>option(s,s)).join('')}</select>
       <span>From Shipping &amp; Receiving</span></div><div id="docList"></div>`
     function balances() {
       const groups=ageBalances(docs,today)
@@ -452,11 +468,15 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     // Takes amounts off an invoice or bill. Anything already paid beyond the new balance goes back as a refund.
     // returned is what came back on a shipment: the units of each item, and which returns they were.
     function credit(d,returned) {
-      const left=d.items.map((i,n)=>itemAmount(i)-d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((n,c)=>n+BigInt(c.cents),0n))
+      const back=new Map(returned?.items.map(r=>[r.item,r.quantity]))
+      const left=d.items.map((i,n)=>{
+        const used=d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((sum,c)=>sum+BigInt(c.cents),0n)
+        return creditLimit(itemAmount(i)-used,i.price,back.get(n))
+      })
       const accounts=books.accounts.filter(a=>['Revenue','Expense'].includes(a.kind))
       panel('Credit '+kind+' '+d.number,`<p><b>${esc(d.party)}</b> · ${money(d.balance)} unpaid · ${money(d.paid)} paid</p>
         <fieldset id="creditItems"><legend>What to credit${d.tax_rate?', before sales tax':''}</legend>${returned?.items.every(r=>!left[r.item])?'<p>These items were already credited in full. Close this and choose No credit needed on the shipment.</p>':''}${d.items.map((i,n)=>left[n]?`<div class="applyRow" data-item="${n}">
-          <label class="tick"><input type="checkbox"><span>${esc(i.description)}<small>${money(left[n])} left to credit${i.taxable?' · Taxable':''}</small></span></label>
+          <label class="tick"><input type="checkbox"><span>${esc(i.description)}<small>${back.has(n)?`${back.get(n)} returned · `:''}${money(left[n])} left to credit${i.taxable?' · Taxable':''}</small></span></label>
           <input aria-label="Credit for ${esc(i.description)}" inputmode="decimal" maxlength="13" placeholder="0.00"></div>`:'').join('')}</fieldset>
         ${d.opening?`<label>Account<select name="account" required><option value="">Select account</option>${accountOptions(accounts)}</select><small>This came from before Ledger, so choose what the credit is for.</small></label>`:''}
         <p class="billTotal" id="creditTotal" aria-live="polite"></p>
@@ -467,8 +487,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       'Post credit',fields=>{
         const items=rows.filter(r=>r.tick.checked).map(r=>({item:r.item,amount:r.box.value.trim()}))
         if (!items.length) throw Error('Choose at least one item to credit.')
-        const back=returned?.items.filter(r=>items.some(i=>i.item===r.item))
-        return ['credits',{document:d.id,...fields,items,...(back?.length && {returned:back})}]
+        const units=returned?.items.filter(r=>items.some(i=>i.item===r.item))
+        return ['credits',{document:d.id,...fields,items,...(units?.length && {returned:units})}]
       })
       const rows=[...el('creditItems').querySelectorAll('.applyRow')].map(row=>({item:Number(row.dataset.item),tick:row.querySelector('[type=checkbox]'),box:row.querySelector('[inputmode]')}))
       function update() {
@@ -481,16 +501,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('creditTotal').textContent=chosen.some(c=>c.value===null)?'Enter an amount for each item you chose.':
           `Credit ${money(total)}${tax?` with ${money(tax)} sales tax`:''} · ${refund?`Refund ${money(refund)}`:`New balance ${money(d.balance-total)}`}`
       }
-      for (const {item,tick,box} of rows) {
-        tick.onchange=()=>{box.value=tick.checked?decimal(left[item]):'';update()}
-        box.oninput=()=>{tick.checked=!!box.value.trim();update()}
-        const back=returned?.items.find(r=>r.item===item)
-        if (back) {
-          const value=BigInt(d.items[item].price)*BigInt(back.quantity)
-          tick.checked=true
-          box.value=decimal(value<left[item]?value:left[item])
-        }
-      }
+      for (const row of rows) bindCreditRow(row,decimal(left[row.item]),back.has(row.item),update)
       update()
     }
 
@@ -581,8 +592,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       }
       if (b.dataset.closeShipment) {
         const s=shared.shipments.find(s=>s.id===b.dataset.closeShipment)
-        panel(s.to_credit?'No credit needed':'No invoice needed',`<p>Close shipment <b>${esc(s.id)}</b> with ${s.to_credit?`${s.to_credit} returned and not credited`:`${s.to_invoice} not invoiced`}. It opens again if those numbers change.</p>
-          <label>Reason<input name="reason" maxlength="200" required></label>`,'Close shipment',fields=>['shipments/close',{shipment:s.id,...fields}])
+        panel(closeShipmentLabel(s),`<p>Close shipment <b>${esc(s.id)}</b> with ${shipmentBalances(s)}. It opens again if those numbers change.</p>
+          <label>Reason<input name="reason" maxlength="200" required></label>`,'Close shipment',fields=>['shipments/close',{
+            shipment:s.id,to_invoice:s.to_invoice,to_credit:s.to_credit,...fields}])
       }
       const {invoice:accepted,revise,decline,reopen,estimatePdf}=b.dataset, estimate=id=>books.estimates.find(e=>e.id===Number(id))
       if (accepted) newDoc(false,estimate(accepted))

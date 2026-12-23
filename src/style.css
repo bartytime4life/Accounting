@@ -138,6 +138,9 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing td:nth-child(3),.billing td:nth-child(n+5),#billingDialog th,#billingDialog td:nth-last-child(-n+2){white-space:nowrap}
 .billing td:nth-child(n+5),.billing th:nth-child(n+5){text-align:right}
 .billing small,#billingDialog small{display:block;color:#526664}
+.billing small.warning{color:#a1382a}
+.shipmentActions{display:grid;gap:8px;justify-items:end}
+.shipmentActions .link{max-width:145px;white-space:normal;text-align:right}
 .ages table{min-width:800px}
 .ages td:nth-child(n+2),.ages th:nth-child(n+2){width:auto;text-align:right;white-space:nowrap}
 .ages th:nth-child(n+2){white-space:normal;overflow-wrap:normal}
@@ -154,7 +157,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 #docFilters[hidden],#orderFilters[hidden]{display:none}
 .billing .Paid,.billing .Billed{background:#def4e9;color:#126245}
 .billing .Invoiced{background:#def4e9;color:#126245}
-.billing .Overdue{background:#ffeef1;color:#a03d4d}
+.billing .Overdue,.billing .Checkreturns{background:#ffeef1;color:#a03d4d}
 .billing .Partial,.billing .Billedearly,.billing .Partlyinvoiced,.billing .Cancelled{background:#fff0dc;color:#924f19}
 .billing .Open,.billing .Tobill,.billing .Toinvoice,.billing .Tocredit{background:#e8f1ff;color:#245991}
 #billingDialog{width:min(850px,96vw);overflow-wrap:anywhere}
