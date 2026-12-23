@@ -53,7 +53,8 @@ SHEETS = (
     ("estimate-items", "What each estimate lists", """SELECT estimate "Estimate", description "Description", code "Account code", quantity "Quantity",
         price "$Unit price", quantity*price "$Amount", CASE WHEN taxable THEN 'Yes' ELSE '' END "Taxable" FROM estimate_items ORDER BY estimate,rowid"""),
     ("contacts", "Customers and vendors", """SELECT name "Name", kind "Kind", email "Email", phone "Phone", address "Address",
-        coalesce(terms,'') "Payment terms (days)", CASE WHEN exempt THEN 'Yes' ELSE '' END "Tax exempt", CASE WHEN active THEN 'Yes' ELSE '' END "Active",
+        coalesce(terms,'') "Payment terms (days)", CASE WHEN exempt THEN 'Yes' ELSE '' END "Tax exempt",
+        CASE WHEN contractor THEN 'Yes' ELSE '' END "1099 contractor", CASE WHEN active THEN 'Yes' ELSE '' END "Active",
         coalesce(vendor,'') "Purchasing Manager number" FROM contacts ORDER BY kind,name,id"""),
     ("tax-rates", "Sales tax rates", """SELECT name "Name", rate/10000.0 "Percent", CASE WHEN active THEN 'Yes' ELSE '' END "Active"
         FROM tax_rates ORDER BY id"""),
