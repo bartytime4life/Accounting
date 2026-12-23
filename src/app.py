@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, tax
+    import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -77,6 +77,7 @@ def initialize(db, accounts=STARTER, roles=None):
         mailing.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
+        shipping.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
             db.executemany("INSERT INTO accounts VALUES(?,?,?)", accounts)
             db.executemany("INSERT INTO flow_roles VALUES(?,?)", (roles or {}).items())
@@ -212,7 +213,7 @@ def snapshot(db):
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
-                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db),
+                    contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db),
                     reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db),
                     emails=mailing.rows(db))
 
@@ -231,7 +232,8 @@ def body_limit(path):
 def act(db, path, body, shared=None):
     """Run one action. Returns the response data, status and content type.
 
-    shared is what Purchasing Manager has published, for a bill entered from one of its orders or a payment."""
+    shared is what Purchasing Manager has published, for a bill entered from one of its orders or a payment.
+    For an invoice entered from a shipment it is what Shipping & Receiving and Production Demand Desk have published."""
     kind = "application/json"
     try:
         if path == "/bank":
@@ -318,6 +320,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/jobs.js": ("jobs.js", "text/javascript"),
                  "/receipts.js": ("receipts.js", "text/javascript"),
                  "/estimating.js": ("estimating.js", "text/javascript"),
+                 "/shipping.js": ("shipping.js", "text/javascript"),
                  "/purchasing.js": ("purchasing.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),

@@ -1,5 +1,5 @@
-"""Shares the bills for Purchasing Manager's orders, as described in docs/alignment/outbox.md, so it can show
-which orders are billed and paid. Only bills for its orders are shared.
+"""Shares records with the other apps, as described in docs/alignment/outbox.md: the bills for Purchasing Manager's
+orders, so it can show which are billed and paid, and customers, which sharing.py supplies. Only bills for its orders are shared.
 
 The files are the only record of what was shared, so a restored or replaced set of books can't disagree with them:
 whatever differs is published as a new version.
@@ -21,8 +21,9 @@ else:
     import quantities
     from outbox import need, whole
 
-SPEC = "0.2.1"
+SPEC = "0.2.2"
 KIND = "vendor_invoice"
+PREFIXES = {KIND: "VI", "customer": "CUS"}
 CURRENCY = "USD"
 
 
@@ -53,42 +54,48 @@ def bills(db, company, shared):
     return found
 
 
+def numbered(found, last):
+    """The bills to share by number. A bill these books no longer have, for example after a restore, is withdrawn."""
+    ids, number = {record["key"]: key for key, (_, record) in last.items()}, max((int(key[3:]) for key in last), default=0)
+    changed = {}
+    for key, record in found.items():
+        if key not in ids:
+            number += 1
+        changed[ids.get(key) or f"VI-{number:04d}"] = record
+    return changed | {name: dict(record, status="void") for name, (_, record) in last.items() if record["key"] not in found}
+
+
 class Publisher:
     """Adds files to one folder. Only one Ledger may write to it."""
 
     def __init__(self, folder, site):
         self.folder, self.site = Path(folder), site
-        self.guard, self.seen, self.error = threading.Lock(), {}, None
+        self.guard, self.seen, self.errors = threading.Lock(), {}, {}  # The problem with each kind, if any.
 
     def share(self, found, by):
-        """Publish what changed. A problem is kept in error for Settings, and the next call tries again."""
+        self.publish(KIND, lambda last: numbered(found, last), by)
+
+    def publish(self, kind, records, by):
+        """Publish what changed. records takes the newest version of each shared before and returns all of them by number.
+        A problem is kept in errors for Settings, and the next call tries again."""
         with self.guard:
             try:
-                self.write(found, by)
-                self.error = None
+                self.write(kind, records, by)
+                self.errors[kind] = None
             except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
-                self.error = str(error) if isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError)) \
+                self.errors[kind] = str(error) if isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError)) \
                     else "The shared folder could not be read or written."
 
-    def write(self, found, by):
+    def write(self, kind, records, by):
         files, last = self.load()
-        ids = {record["key"]: key for key, (_, record) in last.items()}
-        number, changed = max((int(key[3:]) for key in last), default=0), []
-        for key, record in found.items():
-            name = ids.get(key)
-            if name is None:
-                number += 1
-                name = f"VI-{number:04d}"
-            changed.append((name, record))
-        # A bill these books no longer have, for example after a restore, is withdrawn.
-        changed += [(name, dict(record, status="void")) for name, (_, record) in last.items() if record["key"] not in found]
+        last = last[kind]
         at, rows = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"), []
-        for name, record in changed:
+        for name, record in records(last).items():
             rev, old = last.get(name, (0, None))
             record = {k: v for k, v in record.items() if k not in ("id", "updated_at", "updated_by")}
             if old is not None and record == {k: v for k, v in old.items() if k not in ("id", "updated_at", "updated_by")}:
                 continue
-            rows.append(dict(spec=SPEC, site=self.site, module="ledger", type=KIND, id=name, rev=rev + 1, at=at, by=by,
+            rows.append(dict(spec=SPEC, site=self.site, module="ledger", type=kind, id=name, rev=rev + 1, at=at, by=by,
                              record=dict(record, id=name, updated_at=at, updated_by=by)))
         if not rows and files is not None:
             return
@@ -96,7 +103,7 @@ class Publisher:
         self.folder.mkdir(parents=True, exist_ok=True)
         if rows:
             content = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode()
-            name = f"ledger.{KIND}.{len(files) + 1:06d}.jsonl"
+            name = f"ledger.{kind}.{sum(f['name'].startswith(f'ledger.{kind}.') for f in files) + 1:06d}.jsonl"
             self.place(name, content)  # Replaces a file that was never listed, if Ledger stopped between the two steps.
             files = [*files, dict(name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest(), records=len(rows))]
         self.place("manifest.json", json.dumps(dict(spec=SPEC, site=self.site, module="ledger", files=files), indent=1).encode())
@@ -111,21 +118,24 @@ class Publisher:
         os.replace(partial, self.folder / name)
 
     def load(self):
-        """The files listed so far, or None before the first, and the newest version of each bill in them."""
+        """The files listed so far, or None before the first, and the newest version of each record in them, by kind."""
         try:
             data = json.loads((self.folder / "manifest.json").read_text(encoding="utf-8"))
         except FileNotFoundError:
-            need(not any(self.folder.glob("ledger.*.000002.jsonl")), "manifest.json is missing from the shared Ledger folder. Put it back, or rename the folder to start again.")
-            return None, {}
+            need(len(list(self.folder.glob("ledger.*.jsonl"))) < 2, "manifest.json is missing from the shared Ledger folder. Put it back, or rename the folder to start again.")
+            return None, {kind: {} for kind in PREFIXES}
         need(data["module"] == "ledger" and data["site"] == self.site, "The shared Ledger folder belongs to another site.")
-        last = {}
-        for n, entry in enumerate(data["files"], 1):
+        last, count = {kind: {} for kind in PREFIXES}, dict.fromkeys(PREFIXES, 0)
+        for entry in data["files"]:
             name = entry["name"]
-            need(name == f"ledger.{KIND}.{n:06d}.jsonl", "The shared Ledger folder lists a file this version doesn't know.")
+            kind = name.split(".")[1]
+            need(kind in PREFIXES, "The shared Ledger folder lists a file this version doesn't know.")
+            count[kind] += 1
+            need(name == f"ledger.{kind}.{count[kind]:06d}.jsonl", "The shared Ledger folder lists a file this version doesn't know.")
             for row in self.rows(name, entry):
-                need(re.fullmatch(r"VI-[0-9]{4,9}", row["id"], re.ASCII) and whole(row["rev"]), f"{name} holds a bill with no valid number.")
-                if row["rev"] > last.get(row["id"], (0,))[0]:
-                    last[row["id"]] = row["rev"], row["record"]
+                need(re.fullmatch(PREFIXES[kind] + "-[0-9]{4,9}", row["id"], re.ASCII) and whole(row["rev"]), f"{name} holds a record with no valid number.")
+                if row["rev"] > last[kind].get(row["id"], (0,))[0]:
+                    last[kind][row["id"]] = row["rev"], row["record"]
         return data["files"], last
 
     def rows(self, name, entry):

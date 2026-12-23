@@ -98,6 +98,20 @@ Ledger is where vendor bills and payments are kept. It shares the bills for thes
 
 Ledger only reads Purchasing Manager's files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
 
+### Invoices for shipments from Shipping & Receiving
+
+With the online edition, [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and Production Demand Desk on one computer, Ledger can create invoices from what was shipped.
+
+1. Give the apps the same shared folder, as above.
+2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-shipping COMPANY`.
+3. **Invoices → Shipments** lists what left and how much of it is on an invoice. Choose **Create invoice**. The form starts with the units not invoiced yet and the price of the sale. Check it, choose the account and sales tax, and post.
+
+Sharing puts the name, address, payment terms and active status of every customer in `outbox/ledger` in that folder, so anyone who can open the folder can read them. Emails, phone numbers and balances are not shared. **Stop sharing** ends new updates, but what was shared stays in the folder.
+
+Each customer gets a permanent number such as `CUS-0001`. The other apps use it instead of the name, so a customer can be renamed at any time. Numbers are never given to someone else, even after a backup is restored.
+
+Ledger refuses to invoice more than was shipped. Voiding an invoice frees its units, but a credit doesn't. If a shipment is cancelled after it was invoiced, the list says so and you void the invoice. If the shared folder can't be written, bookkeeping continues and Settings says why.
+
 ### Receipts
 
 Open a bill or invoice and choose a file under **Attach receipts**. PDF, JPEG and PNG files up to 3 MB work, with up to 20 on each bill or invoice and 2 GB for each company. Large photos are made smaller first. Click a file to view it. Everyone with access to the company can view files, and accountants can't change them.
@@ -179,7 +193,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 | `LEDGER_URL` | Public address. Must be `https://` unless on this computer | `http://127.0.0.1:8766` |
 | `LEDGER_DATA` | Folder for sign-ins and books. Needs a persistent disk | `data/online` |
 | `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups` inside `LEDGER_DATA` |
-| `LEDGER_DATA_ROOT` | Folder shared with Purchasing Manager and the Production Demand Desk. Books go in `ledger` inside it and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | none |
+| `LEDGER_DATA_ROOT` | Folder shared with Purchasing Manager, Production Demand Desk and Shipping & Receiving. Books go in `ledger` inside it and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | none |
 | `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
 | `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
 | `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](docs/connections.md) | none |

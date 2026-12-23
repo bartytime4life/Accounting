@@ -23,6 +23,7 @@ else:
     import starters
     import twostep
 
+APPS = dict(purchasing="Purchasing Manager", shipping="Shipping & Receiving")  # Each has a table of the same name.
 ROLES = ("owner", "bookkeeper", "accountant")
 SESSION_SECONDS = 14 * 86400
 INVITE_SECONDS = 7 * 86400
@@ -138,6 +139,8 @@ class Store:
                 CREATE TABLE IF NOT EXISTS attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key,at);
                 CREATE TABLE IF NOT EXISTS purchasing(
+                    id INTEGER PRIMARY KEY CHECK(id=1), company TEXT NOT NULL REFERENCES companies(id));
+                CREATE TABLE IF NOT EXISTS shipping(
                     id INTEGER PRIMARY KEY CHECK(id=1), company TEXT NOT NULL REFERENCES companies(id));
             """)
             db.execute("""CREATE TABLE IF NOT EXISTS recovery_codes(
@@ -436,46 +439,46 @@ class Store:
         self.note(company, user, "/team/role" if role else "/team/remove",
                   old=f"{row['email']} · {row['role']}", new=role and f"{row['email']} · {role}")
 
-    # Purchasing Manager. Its files belong to one business, so one company reads them.
+    # The other apps: purchasing or shipping. Their files belong to one business, so one company uses them.
 
-    def purchasing(self, company):
-        """Whether this company reads them, and whether its owner may choose to."""
+    def linked(self, app, company):
+        """Whether this company uses that app's files, and whether its owner may choose to."""
         with closing(self.directory()) as db:
-            return self.purchasing_state(db, company)
+            return self.link_state(db, app, company)
 
-    def purchasing_company(self):
-        """The company that reads them, if any."""
+    def linked_company(self, app):
+        """The company that uses that app's files, if any."""
         with closing(self.directory()) as db:
-            row = db.execute("SELECT company FROM purchasing").fetchone()
+            row = db.execute(f"SELECT company FROM {app}").fetchone()
             return row and row["company"]
 
-    def purchasing_state(self, db, company):
-        row = db.execute("SELECT company FROM purchasing").fetchone()
+    def link_state(self, db, app, company):
+        row = db.execute(f"SELECT company FROM {app}").fetchone()
         only = db.execute("SELECT count(*) FROM companies").fetchone()[0] == 1
         return dict(connected=bool(row) and row["company"] == company, available=not row and only)
 
-    def connect_purchasing(self, company, user, on):
+    def connect_app(self, app, company, user, on):
         """With several companies, the owner of one could read another's orders, so then only the server operator chooses."""
         with self.change() as db:
             self.require_owner(db, company, user)
-            state = self.purchasing_state(db, company)
+            state = self.link_state(db, app, company)
             if on and not state["connected"]:
                 if not state["available"]:
-                    raise ValueError("This Ledger has more than one company. Whoever runs it chooses which one reads Purchasing Manager.")
-                db.execute("INSERT INTO purchasing VALUES(1,?)", (company,))
+                    raise ValueError(f"This Ledger has more than one company. Whoever runs it chooses which one reads {APPS[app]}.")
+                db.execute(f"INSERT INTO {app} VALUES(1,?)", (company,))
             elif not on and state["connected"]:
-                db.execute("DELETE FROM purchasing")
-        self.note(company, user, "/purchasing/connect", new="On" if on else "Off")
+                db.execute(f"DELETE FROM {app}")
+        self.note(company, user, f"/{app}/connect", new="On" if on else "Off")
 
-    def assign_purchasing(self, name):
+    def assign_app(self, app, name):
         """For the server operator. Takes a company's name, or the code in its web address when names repeat."""
         with self.change() as db:
             found = db.execute("SELECT id,name FROM companies WHERE id=?1 OR name=?1 COLLATE NOCASE", (name,)).fetchall()
             if len(found) != 1:
                 raise ValueError("Several companies have that name. Use the code after /c/ in the company's web address." if found
                                  else "No company has that name.")
-            db.execute("INSERT OR REPLACE INTO purchasing VALUES(1,?)", (found[0]["id"],))
-        self.note(found[0]["id"], dict(id=0, name="Ledger", email="server operator"), "/purchasing/connect", new="On")
+            db.execute(f"INSERT OR REPLACE INTO {app} VALUES(1,?)", (found[0]["id"],))
+        self.note(found[0]["id"], dict(id=0, name="Ledger", email="server operator"), f"/{app}/connect", new="On")
         return found[0]["name"]
 
     # Books

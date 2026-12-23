@@ -5,12 +5,13 @@ import re
 from datetime import date
 
 if __package__:
-    from . import contacts, jobs, purchasing, quantities, tax
+    from . import contacts, jobs, purchasing, quantities, shipping, tax
 else:
     import contacts
     import jobs
     import purchasing
     import quantities
+    import shipping
     import tax
 
 
@@ -265,6 +266,10 @@ def save(db, route, obj, field, amount, post, shared=None):
             if invoice:
                 raise ValueError("Only a bill can be for an order.")
             purchasing.link(db, key, contact, obj, shared)
+        if obj.get('shipment') is not None:
+            if not invoice:
+                raise ValueError("Only an invoice can be for a shipment.")
+            shipping.link(db, key, contact, obj, shared)
         if obj.get('estimate') is not None:
             source = obj['estimate']
             if not invoice or type(source) is not int or not 0 < source < 2**63 or not db.execute(

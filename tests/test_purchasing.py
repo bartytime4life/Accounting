@@ -326,16 +326,16 @@ class Online(OnlineTest):
         for browser, path in ((other, base), (self.owner, self.base)):
             status, message = browser.post(path + "/purchasing/connect", on=True)
             self.assertEqual((status, "more than one company" in message), (400, True))
-        self.assertEqual(self.store.assign_purchasing(self.company), 'Acme "&" <Co>')
+        self.assertEqual(self.store.assign_app("purchasing", self.company), 'Acme "&" <Co>')
         self.assertEqual(self.owner.get(self.base + "/purchasing")[0], 200)
         self.assertEqual(other.get(base + "/purchasing")[0], 404)
         self.assertEqual(other.get(self.base + "/purchasing")[0], 404)
         self.assertEqual(other.post(base + "/purchasing/connect", on=False)[0], 200)
         self.assertEqual(self.owner.get(self.base + "/purchasing")[0], 200)
-        self.store.assign_purchasing("other")
+        self.store.assign_app("purchasing", "other")
         self.assertEqual(self.owner.get(self.base + "/purchasing")[0], 404)
         with self.assertRaisesRegex(ValueError, "No company"):
-            self.store.assign_purchasing("missing")
+            self.store.assign_app("purchasing", "missing")
 
     def test_without_shared_files_nothing_is_offered(self):
         self.site.shared = None

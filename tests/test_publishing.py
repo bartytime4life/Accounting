@@ -48,7 +48,7 @@ class Publishing(unittest.TestCase):
 
     def share(self, company="c"):
         self.box.share(publishing.bills(self.db, company, self.shared), "u-1")
-        return self.box.error
+        return self.box.errors["vendor_invoice"]
 
     def shared_bills(self):
         self.assertIsNone(self.share())
@@ -56,6 +56,19 @@ class Publishing(unittest.TestCase):
 
     def status(self):
         return {key: record["status"] for key, record in self.shared_bills().items()}
+
+    def test_customers_share_the_folder_with_bills(self):
+        self.send("/documents", **bill((1, 5)))
+        shop = {"CUS-0001": dict(status="active", name="Shop", address="", terms_days=None)}
+        self.box.publish("customer", lambda last: shop, "u-1")
+        self.assertIsNone(self.share())
+        self.box.publish("customer", lambda last: {"CUS-0001": dict(shop["CUS-0001"], name="Shop 2")}, "u-1")
+        manifest = json.loads((self.folder / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual([f["name"] for f in manifest["files"]],
+                         ["ledger.customer.000001.jsonl", "ledger.vendor_invoice.000001.jsonl", "ledger.customer.000002.jsonl"])
+        again = publishing.Publisher(self.folder, "prairie-test")
+        again.publish("customer", lambda last: {key: record for key, (_, record) in last.items()}, "u-1")
+        self.assertEqual((again.errors, len(json.loads((self.folder / "manifest.json").read_text())["files"])), ({"customer": None}, 3))
 
     def test_follows_the_spec(self):
         body = bill((1, 60))

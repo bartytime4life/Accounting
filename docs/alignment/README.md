@@ -1,6 +1,6 @@
 # Alignment spec
 
-Version 0.2.1. Status: proposed. Modules implement it in stages; `data-root.md` is the first part in use.
+Version 0.2.2. Status: proposed. Modules implement it in stages; `data-root.md` is the first part in use.
 
 This folder is the shared contract between four modules that work as one system:
 

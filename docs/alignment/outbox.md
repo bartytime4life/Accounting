@@ -1,6 +1,6 @@
 # Outbox
 
-Version 0.2.1. How records travel between modules.
+Version 0.2.2. How records travel between modules.
 
 ## Where
 

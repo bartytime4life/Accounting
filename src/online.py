@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
 
 if __package__:
-    from . import app, billing, connections, contacts, dataroot, importing, mailing, outbox, publishing, purchasing, receipts, tenancy, twostep
+    from . import app, billing, connections, contacts, dataroot, importing, mailing, outbox, publishing, purchasing, receipts, sharing, shipping, tenancy, twostep
 else:
     import app
     import billing
@@ -29,6 +29,8 @@ else:
     import publishing
     import purchasing
     import receipts
+    import sharing
+    import shipping
     import tenancy
     import twostep
 
@@ -58,6 +60,8 @@ class Online:
         self.store, self.open_signup = store, open_signup
         self.mail = mail  # A mailing.Mailer, or None.
         self.shared = shared  # What Purchasing Manager publishes, or None.
+        # What Shipping & Receiving and Production Demand Desk publish beside it.
+        self.boxes = [outbox.Outbox(shared.folder.parent / name, shared.site, name) for name in ("shipping", "desk")] if shared else []
         self.publisher = shared and publishing.Publisher(shared.folder.parent / "ledger", shared.site)
         self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
         self.secure = parts.scheme == "https"
@@ -232,7 +236,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member)
-            if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.file("online.html")
@@ -251,8 +255,17 @@ class Online:
                 shared = self.shared.read()
                 with closing(store.books(key, user, path)) as db:
                     return purchasing.orders(db, shared), 200, JSON
+            if path == "/shipping":
+                if not self.reads_shipments(key):
+                    raise Stop(404, "This company isn't connected to Shipping & Receiving.")
+                self.share_customers(key, user)
+                shared = self.sent()
+                with closing(store.books(key, user, path)) as db:
+                    return shipping.shipments(db, shared), 200, JSON
             if path == "/settings/data":
-                return dict(member, me=user["id"], **store.team(key), purchasing=self.shared and dict(store.purchasing(key), site=self.shared.site, error=self.publisher.error),
+                return dict(member, me=user["id"], **store.team(key),
+                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=self.publisher.errors.get("vendor_invoice")),
+                            shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
                             backups=store.backups(key) if role == "owner" else []), 200, JSON
             if path.startswith("/backups/") and role == "owner":
                 name = path[9:]
@@ -270,7 +283,7 @@ class Online:
         if path == "/history":
             return store.history(key, user, self.fields(env, "before")["before"]), 200, JSON
         if path not in ("/team/invite", "/team/cancel", "/team/role", "/team/remove", "/team/two-step",
-                        "/backups/create", "/backups/restore", "/purchasing/connect"):
+                        "/backups/create", "/backups/restore", "/purchasing/connect", "/shipping/connect"):
             raise Stop(404, "Not found.")
         if role != "owner":
             raise Stop(403, "Only an owner can do that.")
@@ -293,23 +306,39 @@ class Online:
         elif path == "/purchasing/connect":
             if not self.shared:
                 raise ValueError("This Ledger has no folder shared with Purchasing Manager.")
-            store.connect_purchasing(key, user, data["on"] is True)
+            store.connect_app("purchasing", key, user, data["on"] is True)
             self.share_bills(key, user)
+        elif path == "/shipping/connect":
+            if not self.shared:
+                raise ValueError("This Ledger has no folder shared with Shipping & Receiving.")
+            store.connect_app("shipping", key, user, data["on"] is True)
+            self.share_customers(key, user)
         elif path == "/backups/create":
             name = store.back_up(key, "manual")
             store.note(key, user, path, new=name)
         else:
             name = store.restore(key, user, data["name"])
             self.share_bills(key, user)
+            self.share_customers(key, user)
             return name, 200, JSON
         return True, 200, JSON
 
     def reads_orders(self, key):
-        return bool(self.shared) and self.store.purchasing(key)["connected"]
+        return bool(self.shared) and self.store.linked("purchasing", key)["connected"]
+
+    # Shipping & Receiving sends to Ledger's customers, and Ledger invoices what it sent.
+
+    def reads_shipments(self, key):
+        return bool(self.shared) and self.store.linked("shipping", key)["connected"]
+
+    def sent(self):
+        found = [box.read() for box in self.boxes]
+        return dict(records={kind: rows for one in found for kind, rows in one["records"].items()},
+                    problems=[problem for one in found for problem in one["problems"]] + ([self.publisher.errors["customer"]] if self.publisher.errors.get("customer") else []))
 
     def share_bills(self, key=None, user=None):
         """Tell Purchasing Manager about bills that changed. Runs after each action, and every minute for new deliveries."""
-        key = key or self.store.purchasing_company()
+        key = key or self.store.linked_company("purchasing")
         if not key or not self.reads_orders(key):
             return
         who = user or dict(id=0, name="Ledger", email="automatic")
@@ -317,8 +346,21 @@ class Online:
             with self.store.lock(key), closing(self.store.books(key, who, "/publish")) as db:
                 self.publisher.share(publishing.bills(db, key, self.shared.read()), f"u-{user['id']}" if user else "ledger")
         except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
-            self.publisher.error = "The bills could not be read."
+            self.publisher.errors["vendor_invoice"] = "The bills could not be read."
             print(f"Bills were not shared: {error}", file=sys.stderr, flush=True)
+
+    def share_customers(self, key=None, user=None):
+        """Tell the other apps about customers that changed, for the company connected to Shipping & Receiving."""
+        key = key or self.store.linked_company("shipping")
+        if not key or not self.reads_shipments(key):
+            return
+        who = user or dict(id=0, name="Ledger", email="automatic")
+        try:
+            with self.store.lock(key), closing(self.store.books(key, who, "/shipping/numbers")) as db:
+                self.publisher.publish("customer", lambda last: sharing.customers(db, last), f"u-{user['id']}" if user else "ledger")
+        except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
+            self.publisher.errors["customer"] = "The customers could not be read."
+            print(f"Customers were not shared: {error}", file=sys.stderr, flush=True)
 
     def connect(self, env, key, step, user, role):
         if role == "accountant":
@@ -376,10 +418,12 @@ class Online:
             allow(self.store.membership(user["id"], key)["role"])
             ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
                                                   or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
+            sent = isinstance(data, dict) and path == "/documents" and data.get("shipment") is not None and self.reads_shipments(key)
             with closing(self.store.books(key, user, label[:40])) as db:
-                reply = app.act(db, path, data, self.shared.read() if ordered else None)
+                reply = app.act(db, path, data, self.shared.read() if ordered else self.sent() if sent else None)
             if reply[1] < 300:
                 self.share_bills(key, user)
+                self.share_customers(key, user)  # Any action can add or change one.
             return reply
 
     def email_invoice(self, env, key, user, role):
@@ -414,7 +458,8 @@ class Online:
         name = member["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
         page = (ROOT / "index.html").read_text(encoding="utf-8")
         page = page.replace('<html lang="en">', f'<html lang="en" data-company="{name}" data-role="{member["role"]}"'
-                            + (' data-orders="on"' if self.reads_orders(member["id"]) else "") + (' data-mail="on">' if self.mail else ">"), 1)
+                            + (' data-orders="on"' if self.reads_orders(member["id"]) else "")
+                            + (' data-shipments="on"' if self.reads_shipments(member["id"]) else "") + (' data-mail="on">' if self.mail else ">"), 1)
         page = page.replace('src="/', f'src="/c/{member["id"]}/')
         page = page.replace("</html>", f'<link rel="stylesheet" href="/online.css">\n'
                             f'<script defer src="/c/{member["id"]}/company.js"></script>\n</html>')
@@ -439,20 +484,21 @@ def storage(setting, default=ROOT.parent / "data" / "online"):
 
 
 def shared_files(setting):
-    """What Purchasing Manager publishes in the shared data root. None without one, or before it has a site.json."""
+    """What the other apps publish in the shared data root. None without one, or before it has a site.json."""
     root = setting("LEDGER_DATA_ROOT")
     try:
         site = root and dataroot.locate(root, "ledger", "directory.sqlite3")[2]
     except ValueError as error:
         if not setting("LEDGER_DATA"):
             raise
-        site = print(f"Orders from Purchasing Manager are off. {error}", file=sys.stderr, flush=True)
+        site = print(f"Shared files are off. {error}", file=sys.stderr, flush=True)
     return outbox.Outbox(Path(root) / "outbox" / "purchasing", site["site"]) if site else None
 
 
 def share_forever(online, stop, every=60):
     while True:
         online.share_bills()
+        online.share_customers()
         if stop.wait(every):
             return
 
@@ -478,7 +524,10 @@ def main():
         print("Two-step sign-in is off for that account, and it was signed out everywhere.")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "connect-purchasing":
-        print(f"{store.assign_purchasing(sys.argv[2])} now reads orders from Purchasing Manager.")
+        print(f"{store.assign_app('purchasing', sys.argv[2])} now reads orders from Purchasing Manager.")
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "connect-shipping":
+        print(f"{store.assign_app('shipping', sys.argv[2])} now shares its customers with Shipping & Receiving and reads its shipments.")
         return
     if len(sys.argv) == 3 and sys.argv[1] == "test-email":
         if not mail:
@@ -497,7 +546,7 @@ def main():
         print("Recovered from the newest backups. Start Ledger and check each company.")
         return
     if len(sys.argv) > 1:
-        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY | test-email ADDRESS | back-up | recover]")
+        sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY | connect-shipping COMPANY | test-email ADDRESS | back-up | recover]")
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared, mail)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
