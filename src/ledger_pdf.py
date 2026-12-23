@@ -42,7 +42,8 @@ def number(value):
 
 def render_pdf(data):
     if not isinstance(data, dict) or data.get('title') not in (
-            'Trial balance', 'Income statement', 'Balance sheet', 'Cash flow statement'):
+            'Trial balance', 'Income statement', 'Balance sheet', 'Cash flow statement',
+            'Receivables aging', 'Payables aging'):
         raise ValueError('Invalid report.')
     trial = data['title'] == 'Trial balance'
     headers = ['Code', 'Description'] + (['Debit', 'Credit'] if trial else ['Amount'])
@@ -73,7 +74,8 @@ def render_pdf(data):
         text(40, 28, 'Ledger    /    Financial reports', size=9)
         text(572, 28, f'Page {pdf.getPageNumber()}', size=9, right=True)
         band(674, 24, '#173437')
-        for x, label in zip([49, 110]+edges, headers):
+        labels = ['', 'Document / days past due', 'Amount'] if data['title'].endswith('aging') else headers
+        for x, label in zip([49, 110]+edges, labels):
             text(x, 658, label.upper(), 'Bold', 9, '#ffffff', x in edges)
         return 650
 

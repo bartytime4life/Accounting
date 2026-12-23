@@ -157,3 +157,16 @@ nav button{font-size:14px;padding:8px 2px}
 .billing td:nth-child(2){min-width:130px}
 }
 @media(max-width:500px){.docFields{grid-template-columns:1fr}}
+
+.billingTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;border-bottom:1px solid #dce4e2}
+.billingTabs button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:10px;color:#526664}
+.billingTabs [aria-pressed=true]{border-color:#087455;color:#085941;background:#edf6f2}
+#billingBody .billTop+.billFilters{margin:18px 0;align-items:end}
+#billingBody .billFilters label{margin:0}
+#billingBody button:disabled{opacity:.5;cursor:default}
+#billingBody .link{text-align:left;overflow-wrap:anywhere;white-space:normal}
+#contacts td:first-child,#agingReport td:first-child{min-width:125px;max-width:230px}
+#contacts td:nth-child(2){overflow-wrap:anywhere}
+#agingReport td:not(:first-child),#agingReport th:not(:first-child){width:auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#billingDialog textarea{font:inherit;resize:vertical;border:1px solid #d4dddc;border-radius:7px;padding:10px}
+.contactAddress{white-space:pre-line}

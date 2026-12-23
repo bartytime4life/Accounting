@@ -12,7 +12,13 @@ def initialize(db):
             due TEXT NOT NULL, total INTEGER NOT NULL CHECK(total>0)
         );
         CREATE UNIQUE INDEX IF NOT EXISTS invoice_no ON documents(number) WHERE kind='invoice';
-        CREATE UNIQUE INDEX IF NOT EXISTS vendor_no ON documents(party,number) WHERE kind='bill';
+        CREATE TABLE IF NOT EXISTS contacts(
+            id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('invoice','bill')),
+            name TEXT NOT NULL COLLATE NOCASE, email TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '',
+            terms INTEGER CHECK(terms BETWEEN 0 AND 3650), archived INTEGER NOT NULL DEFAULT 0,
+            UNIQUE(kind,name)
+        );
         CREATE TABLE IF NOT EXISTS document_items(
             document INTEGER NOT NULL REFERENCES documents(id), description TEXT NOT NULL,
             code TEXT NOT NULL REFERENCES accounts(code), quantity INTEGER NOT NULL CHECK(quantity>0),
@@ -25,6 +31,50 @@ def initialize(db):
             reference TEXT COLLATE NOCASE, UNIQUE(document,reference)
         );
     """)
+
+    # Preserve the original party on each document even after a contact is renamed.
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if 'contact_id' not in {r[1] for r in db.execute("PRAGMA table_info(documents)")}:
+            db.execute("ALTER TABLE documents ADD COLUMN contact_id INTEGER REFERENCES contacts(id)")
+        db.execute("""INSERT OR IGNORE INTO contacts(kind,name)
+                      SELECT kind,party FROM documents WHERE contact_id IS NULL ORDER BY id""")
+        db.execute("""UPDATE documents SET contact_id=(SELECT c.id FROM contacts c
+                      WHERE c.kind=documents.kind AND c.name=documents.party) WHERE contact_id IS NULL""")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS bill_number ON documents(contact_id,number) WHERE kind='bill'")
+        db.execute("DROP INDEX IF EXISTS vendor_no")
+
+
+def save_contact(db, obj, field):
+    kind = field(obj, 'kind', 8)
+    if kind not in ('invoice','bill'):
+        raise ValueError("Invalid contact type.")
+    key = obj.get('id')
+    if key is not None and (type(key) is not int or not 0 < key < 2**63 or not db.execute(
+            "SELECT 1 FROM contacts WHERE id=? AND kind=?", (key,kind)).fetchone()):
+        raise ValueError("Unknown contact.")
+    if 'archived' in obj:
+        if key is None or type(obj['archived']) is not bool:
+            raise ValueError("Choose a contact to archive or restore.")
+        db.execute("UPDATE contacts SET archived=? WHERE id=?", (obj['archived'],key))
+        return
+    name = field(obj,'name',100)
+    values = [name]
+    for attr, limit in [('email',254),('phone',50),('address',500)]:
+        value = obj.get(attr,'')
+        if not isinstance(value,str) or len(value)>limit:
+            raise ValueError(f"Check {attr}.")
+        values.append(value.strip())
+    if values[1] and not re.fullmatch(r'[^@\s]+@[^@\s]+',values[1]):
+        raise ValueError("Check the email address.")
+    terms = obj.get('terms','')
+    if not isinstance(terms,str) or (terms and (not re.fullmatch('[0-9]{1,4}',terms) or int(terms)>3650)):
+        raise ValueError("Payment terms must be between 0 and 3650 days.")
+    values.append(int(terms) if terms else None)
+    if key is None:
+        db.execute("INSERT INTO contacts(name,email,phone,address,terms,kind) VALUES(?,?,?,?,?,?)", (*values,kind))
+    else:
+        db.execute("UPDATE contacts SET name=?,email=?,phone=?,address=?,terms=? WHERE id=?", (*values,key))
 
 
 def documents(db):
@@ -45,6 +95,8 @@ def iso(value):
 
 
 def save(db, route, obj, field, amount, post):
+    if route == '/contacts':
+        return save_contact(db,obj,field)
     accounts = {r['code']:r for r in db.execute("""
         SELECT a.code,a.kind,coalesce(f.role,case when a.code in ('1000','1010')
         then 'Cash' else 'Review' end) role FROM accounts a LEFT JOIN flow_roles f ON f.code=a.code
@@ -57,6 +109,13 @@ def save(db, route, obj, field, amount, post):
             raise ValueError("Choose an invoice or bill.")
         invoice = kind == 'invoice'
         number, party = field(obj,'number',40), field(obj,'party',100)
+        contact = db.execute("SELECT * FROM contacts WHERE kind=? AND name=?", (kind,party)).fetchone()
+        if contact and contact['archived']:
+            raise ValueError("Restore the archived contact before adding documents.")
+        if contact:
+            contact_id, party = contact['id'], contact['name']
+        else:
+            contact_id = db.execute("INSERT INTO contacts(kind,name) VALUES(?,?)", (kind,party)).lastrowid
         issued, due = iso(field(obj,'date',10)), iso(field(obj,'due',10))
         if due < issued:
             raise ValueError("Due date cannot precede the issue date.")
@@ -82,7 +141,8 @@ def save(db, route, obj, field, amount, post):
             saved.append((desc,code,int(qty),price))
         lines['1100' if invoice else '2000'] = total if invoice else -total
         key = post(db,issued,f"{kind.title()} {number} · {party}",field(obj,'request_id',64),lines)
-        db.execute("INSERT INTO documents VALUES(?,?,?,?,?,?)",(key,kind,number,party,due,total))
+        db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact_id)
+                      VALUES(?,?,?,?,?,?,?)""",(key,kind,number,party,due,total,contact_id))
         db.executemany("INSERT INTO document_items VALUES(?,?,?,?,?)",((key,*item) for item in saved))
         return
 

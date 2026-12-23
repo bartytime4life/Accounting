@@ -50,6 +50,14 @@ Select **PDF** or **CSV** on the trial balance, balance sheet, income statement 
 - Select a number to view items, payments and linked journal entries. Totals include all posted documents and payments, independent of the list filters. A remaining balance is overdue after the due date. A partly paid overdue document appears in both Overdue and Partial filters. A warning shows any net difference from the control account, including manual journal activity.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
 
+## Customers, vendors and aging
+
+- Open **Invoices → Customers** or **Bills → Vendors** to add, search, edit or archive a contact. Select a name to see document history and outstanding balances. Archived contacts remain in reports and can receive payments on existing documents. Restore a contact before creating more documents.
+- Email, phone, address and payment terms are optional. Terms are calendar days from the issue date, with 0 meaning due on issue. Selecting a saved name fills the due date unless you have already overridden it. Posting a new name creates a contact automatically. The first startup links existing documents by name separately for customers and vendors. Renaming preserves the original document name. Reports group by contact ID and display the current name.
+- Open **Invoices → A/R aging** or **Bills → A/P aging** and select an as-of date. The report includes documents issued by that date less payments dated on or before it. Current includes items due on or after that date. Overdue buckets cover 1–30, 31–60, 61–90 and 91+ calendar days after the due date.
+- Select a name for the underlying open invoices or bills and a document number for its journal posting. Compare the total to 1100 or 2000 at the same cutoff. Manual postings can cause a difference. Check for payments already posted before recording a new one.
+- PDF downloads include totals by age and open items by contact. CSV downloads contain a row per document with its bucket and a final total. Filter to item rows when summing the CSV.
+
 ## Bank reconciliation
 
 1. Open **Reconcile**, choose the bank asset account and enter the statement dates and opening and ending balances. Use one complete statement per period. The next statement must start on the following day and carry forward the ending balance.
@@ -66,4 +74,4 @@ The server listens only on 127.0.0.1. There is no user authentication, database 
 
 ## Tests
 
-Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. Tests create temporary databases separate from your books. Run `node --test tests/reports.test.js tests/flow.test.js` with Node.js 20+ to check statement calculations and date boundaries.
+Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. Tests create temporary databases separate from your books. Run `node --test tests/reports.test.js tests/flow.test.js tests/aging.test.js` with Node.js 20+ to check statement calculations and date boundaries.

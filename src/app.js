@@ -186,10 +186,8 @@ function startLedger() {
   }
 
   let download
-  async function exportReport(format) {
-    if (!download) return
-    const data = download
-    const period = periods[page]
+  async function exportReport(format,data=download,period=periods[page]) {
+    if (!data) return
     const filename = [data.title.toLowerCase().replaceAll(' ','-'),period.start,period.end].filter(Boolean).join('_')
     $('#status').textContent = ''
     try {
@@ -252,7 +250,7 @@ function startLedger() {
     otherLine.children[0].focus()
     update()
   }})
-  const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
+  const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,exportReport,
     showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
   function render() {
     $('#exports').hidden = true

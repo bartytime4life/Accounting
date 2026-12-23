@@ -1,4 +1,4 @@
-function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
+function createBillingPanel({escapeText:esc,money,decimal,table,load,exportReport,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
   const el=id=>document.getElementById(id)
   const option=(v,text)=>`<option value="${v}">${esc(text)}</option>`
@@ -7,9 +7,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
   const dateString=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
   const journal=(id,label)=>`<button type="button" class="link" data-entry="${id}">${esc(label)}</button>`
 
+  const views = {}
   return function display(view,books,kind) {
     const invoice=kind==='invoice', party=invoice?'Customer':'Vendor'
     const title=invoice?'Invoice':'Bill', control=invoice?'1100':'2000'
+    const state=views[kind] ??= {section:'records',activity:'Active'}
+    const contacts=books.contacts.filter(c=>c.kind===kind)
     const today=dateString(new Date())
     const cash=books.accounts.filter(a=>a.kind==='Asset' && a.role==='Cash' && a.code!=='1100')
     const categories=books.accounts.filter(a=>invoice?a.kind==='Revenue':
@@ -30,30 +33,146 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const root=document.createElement('div')
     root.className='billing'
     view.replaceChildren(root)
-    root.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
-      <button class="primary" id="newDoc">+ New ${kind}</button></div>
-      <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
-      <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
-      <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
-      ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
-      <div class="billFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
-      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid'].map(s=>option(s,s)).join('')}</select>
-      <span>All dates · USD</span></div><div id="docList"></div>`
-    function list() {
-      const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
-      const visible=docs.filter(d=>(d.number+' '+d.party).toLowerCase().includes(q) &&
-        (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
-      const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
-        <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
-        <td><span class="${d.status}">${d.status}</span></td><td>${money(BigInt(d.total))}</td>
-        <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
-        <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
-      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
-        `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
+    root.innerHTML=`<div class="billingTabs">
+      <button data-section="records">${title} list</button>
+      <button data-section="contacts">${party}s</button>
+      <button data-section="aging">${invoice?'A/R':'A/P'} aging</button>
+      </div><div id="billingBody"></div>`
+    const body=el('billingBody')
+    function show() {
+      root.querySelectorAll('[data-section]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.section===state.section))
+      if (state.section==='contacts') directory()
+      else if (state.section==='aging') aging()
+      else records()
     }
-    el('docSearch').oninput=el('docFilter').onchange=list
-    list()
+    function records() {
+      body.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
+        <button class="primary" id="newDoc">+ New ${kind}</button></div>
+        <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
+        <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
+        <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
+        ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
+        <div class="billFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
+        <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid'].map(s=>option(s,s)).join('')}</select>
+        <span>All dates · USD</span></div><div id="docList"></div>`
+      function list() {
+        const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
+        const visible=docs.filter(d=>(d.number+' '+d.party+' '+contacts.find(c=>c.id===d.contact_id)?.name).toLowerCase().includes(q) &&
+          (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
+        const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
+          <td>${esc(d.party)}<small>Issued ${d.day}</small></td><td>${d.due}</td>
+          <td><span class="${d.status}">${d.status}</span></td><td>${money(BigInt(d.total))}</td>
+          <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
+          <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
+        el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
+          `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
+      }
+      el('docSearch').oninput=el('docFilter').onchange=list
+      el('newDoc').onclick=newDoc
+      list()
 
+    }
+
+    function editContact(c={}) {
+      panel(c.id?'Edit '+party.toLowerCase():'New '+party.toLowerCase(),`<div class="docFields">
+        <label>${party} name<input name="name" maxlength="100" required value="${esc(c.name||'')}"></label>
+        <label>Payment terms in days<input name="terms" type="number" min="0" max="3650" placeholder="Enter dates manually" value="${c.terms??''}"></label>
+        <label>Email<input type="email" name="email" maxlength="254" value="${esc(c.email||'')}"></label>
+        <label>Phone<input type="tel" name="phone" maxlength="50" value="${esc(c.phone||'')}"></label></div>
+        <label>Address<textarea name="address" maxlength="500" rows="3">${esc(c.address||'')}</textarea></label>
+        <small>Terms fill the due date on new documents. Changes preserve posted records.</small>`,
+        'Save '+party.toLowerCase(),fields=>['/contacts',{kind,id:c.id,...fields}])
+    }
+
+    function contactHistory(c) {
+      const rows=docs.filter(d=>d.contact_id===c.id).map(d=>`<tr>
+        <td><button type="button" class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
+        <td>${d.due}</td><td>${d.status}</td><td>${money(BigInt(d.total))}</td>
+        <td>${money(d.paid)}</td><td>${money(d.balance)}</td></tr>`).join('')
+      panel(c.name,`<p class="contactAddress">${esc([c.email,c.phone,c.address].filter(Boolean).join('\n'))}</p>
+        <p>${c.terms===null?'No default terms':'Payment due in '+c.terms+' days'} · ${c.archived?'Archived':'Active'}</p>
+        ${rows?table([title,'Due','Status','Total','Paid','Balance'],rows):'<p>No documents yet.</p>'}
+        <footer><button type="button" data-edit="${c.id}">Edit</button>
+        <button type="button" data-archive="${c.id}">${c.archived?'Restore':'Archive'}</button></footer>`)
+    }
+
+    function directory() {
+      body.innerHTML=`<div class="billTop"><h2>${party}s</h2>
+        <button class="primary" id="newContact">+ New ${party.toLowerCase()}</button></div>
+        <div class="billFilters"><input type="search" aria-label="Search contacts" id="contactSearch" placeholder="Search name, email or phone">
+        <select id="activity" aria-label="Contact status"><option>Active</option><option>Archived</option><option>All</option></select>
+        <span>Balances · All dates</span></div><div id="contacts"></div>`
+      el('activity').value=state.activity
+      function refresh() {
+        state.activity=el('activity').value
+        const q=el('contactSearch').value.toLowerCase().trim()
+        const rows=contacts.filter(c=>(state.activity==='All'||state.activity===(c.archived?'Archived':'Active')) &&
+          [c.name,c.email,c.phone].join(' ').toLowerCase().includes(q)).map(c=>{
+          const items=docs.filter(d=>d.contact_id===c.id)
+          return `<tr><td><button class="link" data-contact="${c.id}">${esc(c.name)}</button>${c.archived?'<small>Archived</small>':''}</td>
+            <td>${esc(c.email)}<small>${esc(c.phone)}</small></td><td>${c.terms===null?'—':c.terms+' days'}</td>
+            <td>${items.length}</td><td>${money(sum(items.filter(d=>d.late)))}</td><td>${money(sum(items))}</td>
+            <td><button data-edit="${c.id}">Edit</button></td></tr>`
+        }).join('')
+        el('contacts').innerHTML=rows?table([party,'Contact','Terms',title+'s','Overdue','Outstanding',''],rows):
+          `<p class="empty">No ${party.toLowerCase()}s to show.</p>`
+      }
+      el('newContact').onclick=()=>editContact()
+      el('activity').onchange=el('contactSearch').oninput=refresh
+      refresh()
+    }
+
+    function aging() {
+      body.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'} aging</h2>
+        <div class="actions"><button id="agingPDF">↓ PDF</button><button id="agingCSV">↓ CSV</button></div></div>
+        <div class="billFilters"><label>As of<input type="date" id="agingDate" required max="9999-12-31" value="${state.date||today}"></label>
+        <button id="ageToday">Today</button><button id="ageMonth">Last month end</button>
+        <span>USD · Days past due</span></div><div id="agingReport"></div>`
+      function refresh() {
+        const date=el('agingDate')
+        const target=el('agingReport')
+        el('agingPDF').disabled=el('agingCSV').disabled=!date.validity.valid
+        if (!date.validity.valid) {
+          target.innerHTML='<p role="alert">Choose a valid reporting date.</p>'
+          return
+        }
+        state.date=date.value
+        const snapshot=agingReport(books,kind,state.date)
+        const {groups,buckets,totals,balance,difference,code,ledger}=snapshot
+        const cells=values=>values.map(v=>`<td>${v?money(v):'—'}</td>`).join('')
+        const rows=groups.map(g=>`<tr><td><button class="link" data-group="${g.contact.id}">${esc(g.contact.name)}</button>
+          <small>${g.items.length} open</small></td>${cells(g.amounts)}<td>${money(g.balance)}</td></tr>`).join('')
+        const totalRow=`<tr class="total"><td>Total</td>${cells(totals)}<td>${money(balance)}</td></tr>`
+        target.innerHTML=`<div class="metrics"><div><span>Outstanding</span><b>${money(balance)}</b></div>
+          <div><span>Current</span><b>${money(totals[0])}</b></div><div><span>Past due</span><b>${money(balance-totals[0])}</b></div></div>
+          ${!groups.length?'<p>No open items on this date.</p>':''}
+          ${table([party,...buckets,'Total'],rows+totalRow)}
+          <p class="${difference?'warning':''}">Account ${code} · ${signed(ledger)} · Difference ${signed(difference)}.
+          ${difference?'Review unlinked payments and manual postings.':'Balances agree.'}</p>
+          <small>Current includes items due on the selected date. Select a name to review individual balances.</small>`
+        target.onclick=e=>{
+          const id=Number(e.target.closest('[data-group]')?.dataset.group)
+          if (!id) return
+          const g=groups.find(g=>g.contact.id===id)
+          const detail=g.items.map(d=>`<tr><td>${journal(d.id,d.number)}</td><td>${d.due}</td>
+            <td>${d.days||'Current'}</td><td>${money(BigInt(d.total))}</td><td>${money(d.paid)}</td><td>${money(d.balance)}</td></tr>`).join('')
+          panel(g.contact.name,`<p>As of ${snapshot.asOf} · Select a number to see its journal entry.</p>
+            ${table([title,'Due','Days late','Original','Paid','Balance'],detail)}
+            <p class="billTotal">Outstanding ${money(g.balance)}</p>`)
+        }
+        for (const format of ['csv','pdf']) {
+          el('aging'+format.toUpperCase()).onclick=()=>exportReport(format,agingExport(snapshot,format,decimal),{end:snapshot.asOf})
+        }
+      }
+      el('agingDate').onchange=refresh
+      el('ageToday').onclick=()=>{el('agingDate').value=today;refresh()}
+      el('ageMonth').onclick=()=>{
+        const now=new Date()
+        el('agingDate').value=dateString(new Date(now.getFullYear(),now.getMonth(),0))
+        refresh()
+      }
+      refresh()
+    }
     function panel(heading,body,submit,send) {
       dialog.innerHTML=`<div class="bar"><h2>${esc(heading)}</h2><button type="button" id="dismissBill" aria-label="Close">×</button></div>
         <form id="billForm">${body}<p role="alert" id="billError"></p>
@@ -82,7 +201,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     function newDoc() {
-      const parties=[...new Set(docs.map(d=>d.party))]
+      const parties=contacts.filter(c=>!c.archived).map(c=>c.name)
       panel('New '+kind,`<div class="docFields">
         <label>${party}<input name="party" maxlength="100" required list="parties"></label>
         <datalist id="parties">${parties.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
@@ -96,6 +215,20 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         description:row.querySelector('input').value,code:row.querySelector('select').value,
         quantity:row.querySelector('.qty').value,price:row.querySelector('.price').value.trim()
       }))}])
+      const fields=el('billForm').elements
+      let suggested=''
+      function suggestDue() {
+        const c=contacts.find(c=>c.name.toLowerCase()===fields.party.value.trim().toLowerCase())
+        if (fields.due.value && fields.due.value!==suggested) return
+        let due=''
+        if (c && c.terms!==null && fields.date.value) {
+          const day=new Date(fields.date.value+'T00:00:00Z')
+          day.setUTCDate(day.getUTCDate()+c.terms)
+          if (day.getUTCFullYear()<=9999) due=day.toISOString().slice(0,10)
+        }
+        fields.due.value=suggested=due
+      }
+      fields.party.oninput=fields.date.onchange=suggestDue
       function update() {
         let total=0n
         for (const row of el('items').children) {
@@ -168,11 +301,24 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         el('saveBill').textContent=link?'Link payment':'Record payment'
       }
     }
-    el('newDoc').onclick=newDoc
+    show()
     root.onclick=dialog.onclick=e=>{
       const b=e.target.closest('button')
       if (!b) return
-      const {detail,pay,entry}=b.dataset
+      const {detail,pay,entry,section,edit,contact,archive}=b.dataset
+      if (section) {
+        state.section=section
+        show()
+        return
+      }
+      if (edit || contact || archive) {
+        const c=contacts.find(c=>c.id===Number(edit||contact||archive))
+        if (contact) return contactHistory(c)
+        if (edit) return editContact(c)
+        const action=c.archived?'Restore':'Archive'
+        return panel(action+' '+c.name,'<p>Existing documents, payments and aging balances remain available.</p>',
+          action,()=>['/contacts',{kind,id:c.id,archived:!c.archived}])
+      }
       if (entry && dialog.contains(b)) {
         dialog.close()
         showEntry(entry)

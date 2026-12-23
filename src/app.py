@@ -84,7 +84,7 @@ def amount(raw):
 
 def save(db, route, obj):
     with db:
-        if route in ("/documents", "/payments"):
+        if route in ("/documents", "/payments", "/contacts"):
             db.execute("BEGIN IMMEDIATE")
             return billing.save(db, route, obj, field, amount, post)
         if route == "/flows":
@@ -164,7 +164,8 @@ def snapshot(db):
         for a in accounts:
             a["balance"] = str(a["balance"])
         return dict(accounts=accounts, entries=list(entries.values()), types=TYPES,
-                    documents=billing.documents(db))
+                    documents=billing.documents(db),
+                    contacts=[dict(r) for r in db.execute("SELECT * FROM contacts ORDER BY name,id")])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -188,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/billing.js": ("billing.js", "text/javascript"),
+        files = {"/aging.js": ("aging.js", "text/javascript"), "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if self.path not in files:
@@ -199,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
-        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments"):
+        if self.path not in ("/accounts", "/entries", "/flows", "/pdf", "/bank", "/documents", "/payments", "/contacts"):
             return self.reply("Unknown action.", 404)
         try:
             size = int(self.headers.get("Content-Length", "0"))
@@ -211,7 +212,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(bank.request(db, body))
             if self.path == "/pdf":
                 try:
-                    from ledger_pdf import render_pdf
+                    if __package__:
+                        from .ledger_pdf import render_pdf
+                    else:
+                        from ledger_pdf import render_pdf
                 except ImportError:
                     return self.reply("Install requirements.txt and run Ledger in its virtual environment.", 503)
                 return self.reply(render_pdf(body), mime="application/pdf")
@@ -220,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, csv.Error) as error:
             return self.reply(str(error), 400)
         except sqlite3.IntegrityError:
+            if self.path == "/contacts":
+                return self.reply("That name already exists. Check archived contacts too.", 409)
             if self.path in ("/documents", "/payments"):
                 return self.reply("Duplicate document number, payment reference or posting. Refresh and verify.", 409)
             return self.reply("Check for a duplicate account, repeated submission or unknown account.", 409)
