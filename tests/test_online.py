@@ -224,7 +224,7 @@ class Companies(OnlineTest):
         self.assertIn('data-company="Acme &quot;&amp;&quot; &lt;Co>" data-role="owner"', page)
         self.assertIn(f'src="{self.base}/company.js"', page)
         self.assertIn("</span></div></header>", page)
-        for name in ("app", "bank", "billing", "opening", "contacts", "tax", "company"):
+        for name in ("app", "charts", "pictures", "bank", "billing", "opening", "contacts", "tax", "company"):
             self.assertEqual(self.owner.get(f"{self.base}/{name}.js")[0], 200)
             self.assertIn(f'src="{self.base}/{name}.js"', page)
 

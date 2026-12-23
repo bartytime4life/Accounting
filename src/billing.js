@@ -15,6 +15,11 @@ function ageBalances(docs,today) {
   return [...groups.values()].sort((a,b)=>a.total<b.total?1:a.total>b.total?-1:0)
 }
 
+// Everyone's balances together, by how late they are, and as a bar with its legend.
+const ageTotals=groups=>ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
+const ageBar=(amounts,scale)=>splitBar(amounts.map((value,i)=>({value,color:'age'+i})),scale)
+const ageLegend=(amounts,labels,money)=>`<ul class="legend">${amounts.map((n,i)=>n>0n?`<li><i class="key age${i}"></i><span>${labels[i]}</span><b>${money(n)}</b></li>`:'').join('')}</ul>`
+
 // What was paid, less refunds, what was credited, and what is still owed.
 function documentSums(d) {
   const sum=(list,key)=>list.reduce((n,x)=>n+BigInt(x[key]),0n)
@@ -79,7 +84,7 @@ function bindCreditRow({tick,box},suggested,returned,update) {
     box.value=suggested
   }
 }
-if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
+if (typeof module!=='undefined') module.exports={pastItems,ageBalances,ageTotals,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
 
 function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -126,6 +131,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     const overdue=open.filter(d=>d.late)
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
+    const owing=ageTotals(ageBalances(open,today))
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today,kind})
     const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates',...(shipping?{4:'Shipments'}:{})}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
     views[5]=invoice?'A/R aging':'A/P aging'
@@ -147,6 +153,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
+      ${open.length?`<div class="howLate">${ageBar(owing)}${ageLegend(owing,ages.map(([label])=>label),money)}</div>`:''}
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
       ${!readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?`1 repeating ${kind} is`:`${repeating.ready.length} repeating ${kind}s are`} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
       <div class="actions" id="docViews">${Object.entries(views).map(([i,label])=>
@@ -177,7 +184,8 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
           el('aging'+format.toUpperCase()).onclick=()=>exportReport(format,agingExport(r,format,decimal),{end:r.asOf})
         }
         const cells=amounts=>amounts.map(n=>`<td>${n?signed(n):'–'}</td>`).join('')
-        const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}</summary>
+        const most=r.groups.reduce((n,g)=>g.balance>n?g.balance:n,1n)
+        const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}${ageBar(g.amounts,Number(g.balance)/Number(most))}</summary>
           ${g.items.map(d=>`<p>${esc(d.number)} · Due ${d.due} · ${signed(d.balance)}</p>`).join('')}
           </details></td>${cells(g.amounts)}<td>${signed(g.balance)}</td></tr>`).join('')
         results.innerHTML=`<p>Days past due · ${r.asOf} · USD</p><div class="ages">${table([party,...r.buckets,'Outstanding'],
@@ -190,9 +198,9 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     function balances() {
       const groups=ageBalances(docs,today)
       const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
-      const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button>${emailed('statement',g.contact)}</td>${cells(g.amounts,g.total)}
+      const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button>${emailed('statement',g.contact)}${ageBar(g.amounts,Number(g.total)/Number(groups[0].total))}</td>${cells(g.amounts,g.total)}
         <td><div class="actions"><button data-settle="${g.contact}">${invoice?'Receive':'Record payment'}</button>${invoice?`<button data-statement="${g.contact}">↓ Statement</button>${mail?`<button data-email="${g.contact}" data-email-kind="statement">Email</button>`:''}`:''}</div></td></tr>`).join('')
-      const total=ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
+      const total=ageTotals(groups)
       el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',''],
         rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`)}</div><p id="listError" role="alert"></p>`:
         `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`

@@ -234,29 +234,41 @@ function startLedger() {
     return 'From '+format(period.start)+(period.end ? ' through '+format(period.end) : ' onward')
   }
 
-  function statement(rows,trial=false) {
+  // whole adds a column with each amount as a share of it.
+  function statement(rows,trial=false,whole=0n) {
     const signed = n => n < 0n ? '('+money(-n)+')' : money(n)
+    // Room for a closing parenthesis keeps the digits lined up.
+    const cell = n => (n < 0n ? '<td>' : '<td class="plus'+(n ? '' : ' zero')+'">')+signed(n)+'</td>'
+    let color = 'net'
+    const share = (n,style) => '<td class="share">'+(style === 'item' && n > 0n ? '<svg aria-hidden="true"><rect class="'+color+'" width="'+Math.min(100,Number(n)/Number(whole)*100)+'%" height="100%" rx="3"/></svg>' : '')+(n ? percentOf(n,whole) : '')+'</td>'
     const body = rows.map(({style,label,code,amount,credit,entry}) => {
-      if (style === 'group') return '<tr class="group"><th colspan="2">'+escapeText(label)+'</th></tr>'
+      if (style === 'group') {
+        color = label === 'Expenses' ? 'expense' : 'income'
+        return '<tr class="group"><th colspan="'+(whole ? 3 : 2)+'">'+escapeText(label)+'</th></tr>'
+      }
       let text = escapeText(label)
       if (code && !trial) text = '<small>'+code+'</small>'+text
       const attr = entry ? 'data-entry="'+entry+'"' : code ? 'data-code="'+code+'"' : style === 'earnings' ? 'id="earnings"' : ''
       if (attr) text = '<button type="button" class="link" '+attr+'>'+text+'</button>'
-      if (trial) return '<tr class="'+style+'"><td>'+code+'</td><td>'+text+'</td><td>'+signed(amount)+'</td><td>'+signed(credit)+'</td></tr>'
-      return '<tr class="'+style+'"><th scope="row">'+text+'</th><td>'+signed(amount)+'</td></tr>'
+      if (trial) return '<tr class="'+style+'"><td>'+code+'</td><td>'+text+'</td>'+cell(amount)+cell(credit)+'</tr>'
+      return '<tr class="'+style+'"><th scope="row">'+text+'</th>'+(whole ? share(amount,style) : '')+cell(amount)+'</tr>'
     }).join('')
     return trial ? table(['Code','Account','Debit','Credit'],body)
-      : '<table class="statement"><tbody>'+body+'</tbody></table>'
+      : '<table class="statement">'+(whole ? '<thead><tr><th scope="col">Account</th><th scope="col">Share of revenue</th><th scope="col">Amount</th></tr></thead>' : '')+'<tbody>'+body+'</tbody></table>'
   }
 
   function columnTable(heads,rows,by) {
     const signed = n => n < 0n ? '('+money(-n)+')' : n ? money(n) : '—'
+    // Work on no job is often most of the total, so it and the total stay out of the columns or the rest would hardly show.
+    const drawn = heads.length-(by === 'job' ? 1 : 0), [revenue,expenses] = rows.filter(r => r.style === 'subtotal').map(r => r.amounts.slice(0,drawn))
+    const most = [...revenue,...expenses].reduce((a,b) => a > b ? a : b,1n)
+    const bars = '<tr class="bars" aria-hidden="true"><th></th>'+revenue.map((n,i) => '<td>'+twinColumns([{value:n,color:'income'},{value:expenses[i],color:'expense'}],most)+'</td>').join('')+'<td></td>'.repeat(heads.length+1-drawn)+'</tr>'
     const body = rows.map(({style,label,code,amounts}) => style === 'group'
       ? '<tr class="group"><th scope="rowgroup">'+label+'</th><td colspan="'+(heads.length+1)+'"></td></tr>'
       : '<tr class="'+style+'"><th scope="row">'+(code ? '<button type="button" class="link" data-code="'+code+'">'+escapeText(label)+'</button>' : label)+'</th>'
         + amounts.map(n => '<td>'+signed(n)+'</td>').join('')+'</tr>').join('')
     return '<div class="scroll" tabindex="0" role="region" aria-label="Income statement by '+by+'"><table class="statement months"><thead><tr><th scope="col">Account</th>'
-      + [...heads,'Total'].map(h => '<th scope="col">'+escapeText(h)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+      + [...heads,'Total'].map(h => '<th scope="col">'+escapeText(h)+'</th>').join('')+'</tr></thead><tbody>'+bars+body+'</tbody></table></div>'
   }
 
   let download
@@ -267,7 +279,7 @@ function startLedger() {
     try {
       let blob
       if (format === 'pdf') {
-        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,business:books.letterhead?.name || document.documentElement.dataset.company || ''})})
         if (!response.ok) throw Error(await response.json())
         blob = await response.blob()
       } else blob = new Blob(['\uFEFF',csvText(data)],{type:'text/csv;charset=utf-8'})
@@ -426,15 +438,29 @@ function startLedger() {
   $('#opening').onclick = () => openOpening()
   const openImport = createImportPanel({escapeText,money,decimal,load,getBooks:()=>books,openOpening})
   $('#import').onclick = () => openImport()
-  const homePanel = createHomePanel({escapeText,money,go(to) {
+  const pictures = createPictures({money,open(period) {
+    periods[4] = period
+    render()
+  }})
+  // period is a named one or its dates. view, filter and detail say what to show on the Invoices and Bills pages.
+  const homePanel = createHomePanel({escapeText,money,go(to,{period,columns,view,filter,detail}={}) {
     if (to === 'import' || to === 'opening') return $('#'+to).click()
+    if (period) periods[to] = typeof period === 'string' ? presetDates(period) : {preset:'Custom',...period}
+    if (columns !== undefined) $('#columns').value = columns
     document.querySelector('nav [data-page="'+to+'"]').click()
+    if (view !== undefined) $('#docViews [data-view="'+view+'"]').click()
+    if (filter) {
+      $('#docFilter').value = filter
+      $('#docFilter').onchange()
+    }
+    if (detail) $('#docList [data-detail="'+detail+'"]').click()
   }})
   function render() {
     $('#exports').hidden = true
     download = null
     $('#roles').hidden = page !== 5
     $('#closeBooks').hidden = page !== 1 || !['owner',undefined].includes(document.documentElement.dataset.role)
+    $('#view').parentElement.classList.toggle('bare', page === 11)
     document.querySelectorAll('nav button').forEach(button => {
       const current = Number(button.dataset.page) === page
       button.classList.toggle('active', current)
@@ -512,7 +538,8 @@ function startLedger() {
         rows:rows.map(r => ({style:r.style,values:[r.code,r.label,...(r.amounts?.map(decimal) ?? Array(heads.length+1).fill(''))]}))}
       $('#exports').hidden = false
       $('#pdf').hidden = true // Too many columns for the page.
-      $('#view').innerHTML = columnTable(heads,rows,by)
+      $('#view').innerHTML = '<div class="summary"></div>'+columnTable(heads,rows,by)
+      pictures.income($('.summary'),books,period,report,false)
       return
     }
     if (page >= 2) {
@@ -530,8 +557,15 @@ function startLedger() {
       if (page === 3 && !report.difference) note = 'Assets equal liabilities plus equity.'
       download = exportData(page === 5 ? 'Cash flow statement' : $('h1').textContent,describe(period),rows,note)
       $('#exports').hidden = false
-      $('#view').innerHTML = (flow ? '<p class="flowNote">'+escapeText(note)+'</p>' : '') +
-        statement(rows,page === 2) + (page === 3 ? '<p class="check">'+note+'</p>' : '')
+      const draw = page > 2 && report.entries.length > 0
+      $('#view').innerHTML = (draw ? '<div class="summary"></div>' : '') + (flow ? '<p class="flowNote">'+escapeText(note)+'</p>' : '') +
+        statement(rows,page === 2,page === 4 && report.totals.Revenue > 0n ? report.totals.Revenue : 0n) + (page === 3 ? '<p class="check">'+note+'</p>' : '')
+      if (draw) {
+        const box = $('.summary')
+        if (page === 3) pictures.balance(box,report)
+        else if (page === 4) pictures.income(box,books,period,report)
+        else pictures.cash(box,flow)
+      }
       return
     }
     if (page === 1) {

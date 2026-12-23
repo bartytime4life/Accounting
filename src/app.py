@@ -338,6 +338,8 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
         files = {"/help": ("help.html", "text/html"), "/help.css": ("help.css", "text/css"), "/help.js": ("help.js", "text/javascript"),
+                 "/charts.js": ("charts.js", "text/javascript"),
+                 "/pictures.js": ("pictures.js", "text/javascript"),
                  "/importing.js": ("importing.js", "text/javascript"),
                  "/contacts.js": ("contacts.js", "text/javascript"),
                  "/tax.js": ("tax.js", "text/javascript"),
