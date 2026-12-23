@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "note": "Required fields of each record in an outbox file. Modules may add fields; readers ignore fields they do not know.",
   "common": ["id", "status", "updated_at", "updated_by"],
   "records": {
@@ -14,6 +14,11 @@
     "purchase_order_line": ["line", "item", "qty", "price", "currency", "mr", "received_qty"],
     "receipt": ["purchase_order", "received_date", "received_by", "lines"],
     "receipt_line": ["po_line", "item", "qty", "bin"],
+    "arrival": ["kind", "purchase_order", "shipment", "arrived_date", "carrier", "tracking", "lines"],
+    "arrival_line": ["line", "po_line", "item", "qty", "damaged_qty", "lot", "serials"],
+    "shipment": ["kind", "customer", "vendor", "ship_to", "shipped_date", "carrier", "tracking", "lines"],
+    "shipment_line": ["line", "demand_signal", "item", "qty", "stock_module"],
+    "customer": ["name", "address", "terms_days"],
     "account": ["code", "name", "kind"],
     "item_account": ["item", "account"],
     "budget": ["account", "period_start", "period_end", "amount", "currency"],
@@ -22,5 +27,9 @@
     "match_result": ["vendor_invoice", "line", "ordered_qty", "received_qty", "invoiced_qty", "ordered_price", "invoiced_price", "result"],
     "payment": ["vendor_invoice", "amount", "currency", "account", "payment_date", "proposed_by", "approved_by"],
     "ledger_posting": ["posting_date", "memo", "lines", "approved_by", "references"]
+  },
+  "optional": {
+    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference"],
+    "receipt": ["arrival"]
   }
 }

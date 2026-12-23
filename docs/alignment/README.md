@@ -1,16 +1,17 @@
 # Alignment spec
 
-Version 0.2.0. Status: proposed. Modules implement it in stages; `data-root.md` is the first part in use.
+Version 0.2.1. Status: proposed. Modules implement it in stages; `data-root.md` is the first part in use.
 
-This folder is the shared contract between three modules that work as one system:
+This folder is the shared contract between four modules that work as one system:
 
 | Module | Repository | Product name |
 | --- | --- | --- |
 | purchasing | `bartytime4life/purchasing-manager` | Purchasing Manager |
 | ledger | `bartytime4life/Accounting` | Ledger |
 | desk | `bartytime4life/production-demand-desk` | Production Demand Desk |
+| shipping | `bartytime4life/bartytime4life-Shipping---Receiving` | Shipping & Receiving |
 
-The same files, byte for byte, live at `docs/alignment/` in all three repositories.
+The same files, byte for byte, live at `docs/alignment/` in all four repositories.
 
 ## Files
 
@@ -35,9 +36,9 @@ The same files, byte for byte, live at `docs/alignment/` in all three repositori
 1. Edit the files in one repository.
 2. Raise the version in this file, in each JSON file and in `CHECKSUMS.json`.
 3. Recalculate `CHECKSUMS.json`. Checksums are taken with line endings as LF.
-4. Copy the whole folder to the other two repositories in the same round of pull requests.
+4. Copy the whole folder to the other three repositories in the same round of pull requests.
 
-Each repository has a test that fails when a file no longer matches `CHECKSUMS.json`. A test in one repository cannot see the other two. The copies are the same when the `set` value in `CHECKSUMS.json` is the same in all three.
+Each repository has a test that fails when a file no longer matches `CHECKSUMS.json`. A test in one repository cannot see the others. The copies are the same when the `set` value in `CHECKSUMS.json` is the same in all four.
 
 ## Rules that hold everywhere
 

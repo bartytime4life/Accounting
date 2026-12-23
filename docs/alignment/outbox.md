@@ -1,6 +1,6 @@
 # Outbox
 
-Version 0.2.0. How records travel between modules.
+Version 0.2.1. How records travel between modules.
 
 ## Where
 
@@ -10,9 +10,10 @@ Each module writes to its own folder under the site's data root and to no other:
 <data root>/outbox/desk/
 <data root>/outbox/purchasing/
 <data root>/outbox/ledger/
+<data root>/outbox/shipping/
 ```
 
-A module reads the other two folders and never writes, renames or deletes anything in them.
+A module reads the other folders and never writes, renames or deletes anything in them.
 
 ## Files
 

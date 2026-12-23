@@ -1,15 +1,16 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "roles": {
     "planner": { "desk": "edit plans and raise requirements", "purchasing": "Planner", "ledger": null },
     "requester": { "desk": null, "purchasing": "Requester", "ledger": null },
     "buyer": { "desk": "read", "purchasing": "Buyer", "ledger": null },
-    "receiver": { "desk": "read", "purchasing": "Receiver", "ledger": null },
+    "receiver": { "desk": "read", "purchasing": "Receiver", "ledger": null, "shipping": "Receiver" },
+    "shipper": { "desk": "read", "purchasing": null, "ledger": null, "shipping": "Shipper" },
     "purchase_approver": { "desk": null, "purchasing": "Approver", "ledger": null },
     "payables_clerk": { "desk": null, "purchasing": "Viewer", "ledger": "bookkeeper" },
     "payment_approver": { "desk": null, "purchasing": "Viewer", "ledger": "payment approver (new)" },
     "outside_accountant": { "desk": null, "purchasing": "Viewer", "ledger": "accountant" },
-    "site_admin": { "desk": "settings", "purchasing": "Admin (users and settings only)", "ledger": "owner" }
+    "site_admin": { "desk": "settings", "purchasing": "Admin (users and settings only)", "ledger": "owner", "shipping": "Admin" }
   },
   "controls": [
     "The person who requested a purchase cannot approve the payment of its invoice.",

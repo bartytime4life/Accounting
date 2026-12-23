@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "schedule": "nightly at 02:00 site time, and on demand",
   "rules": [
-    "The job reads the three outboxes and changes no business record.",
+    "The job reads the four outboxes and changes no business record.",
     "An exception stays open until the data agrees or a named human closes it with a reason."
   ],
-  "defaults": { "receipt_without_invoice_days": 10, "quantity_tolerance": 0, "price_tolerance_percent": 1, "price_tolerance_minor_units": 500 },
+  "defaults": { "receipt_without_invoice_days": 10, "arrival_without_receipt_days": 2, "shipment_without_invoice_days": 5, "quantity_tolerance": 0, "price_tolerance_percent": 1, "price_tolerance_minor_units": 500 },
   "checks": {
     "R01": { "finds": "Purchase order line with no material requirement and no not-for-production mark", "resolver": "buyer" },
     "R02": { "finds": "Material requirement open past its release date with no requisition", "resolver": "buyer" },
@@ -20,6 +20,10 @@
     "R11": { "finds": "Outbox batch missing, out of sequence, altered, or failing its checksum", "resolver": "site_admin" },
     "R12": { "finds": "Accounts payable control account different from the sum of unpaid vendor invoices", "resolver": "payables_clerk" },
     "R13": { "finds": "Stock value in purchasing different from the inventory account in Ledger", "resolver": "payables_clerk" },
-    "R14": { "finds": "Requester of a purchase also approved its payment, or sole-operator mode was on", "resolver": "site_admin" }
+    "R14": { "finds": "Requester of a purchase also approved its payment, or sole-operator mode was on", "resolver": "site_admin" },
+    "R15": { "finds": "Arrival older than the allowed days with no receipt", "resolver": "receiver" },
+    "R16": { "finds": "Receipt quantity different from its arrival", "resolver": "receiver" },
+    "R17": { "finds": "Shipment older than the allowed days with no customer invoice", "resolver": "payables_clerk" },
+    "R18": { "finds": "More units shipped than the demand signal asked for", "resolver": "shipper" }
   }
 }

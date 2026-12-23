@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "format": "^[a-z]+(_[a-z]+)*$",
   "records": {
     "demand_signal": ["draft", "confirmed", "fulfilled", "cancelled"],
@@ -7,6 +7,9 @@
     "requisition": ["requested", "approved", "sourcing", "converted", "rejected", "withdrawn"],
     "purchase_order": ["draft", "pending_approval", "issued", "in_transit", "partially_received", "received", "closed_short", "rejected", "cancelled"],
     "receipt": ["posted", "reversed"],
+    "arrival": ["recorded", "cancelled"],
+    "shipment": ["draft", "packed", "shipped", "delivered", "cancelled"],
+    "customer": ["active", "inactive"],
     "vendor_invoice": ["draft", "awaiting_delivery", "on_hold", "matched", "approved", "partially_paid", "paid", "void"],
     "payment": ["proposed", "approved", "recorded", "reconciled", "void"],
     "ledger_posting": ["proposed", "posted", "reversed"],
