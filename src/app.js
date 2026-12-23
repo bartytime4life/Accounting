@@ -142,6 +142,40 @@ function financialRows(page, report, flow) {
   return rows
 }
 
+// The income statement with a column for each month, then the total. A first or last month may be part of one.
+function monthlyIncome(books, start='', end='') {
+  const {entries,accounts} = buildReport(books,start,end), months = []
+  if (entries.length) {
+    const days = entries.map(e => e.day).sort(), last = (end || days.at(-1)).slice(0,7)
+    let [y,m] = (start || days[0]).slice(0,7).split('-').map(Number)
+    // Stop at 60 so a mistyped year can't draw thousands of columns.
+    for (let month; months.length <= 60 && (month = String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')) <= last; m === 12 ? (y++, m = 1) : m++) months.push(month)
+  }
+  if (months.length > 60) return {months,rows:null}
+  const at = new Map(months.map((month,i) => [month,i])), blank = () => Array(months.length+1).fill(0n)
+  const sums = new Map(accounts.filter(a => a.kind === 'Revenue' || a.kind === 'Expense').map(a => [a.code,blank()]))
+  for (const e of entries) for (const l of e.lines) {
+    const sum = sums.get(l.code)
+    if (!sum) continue
+    sum[at.get(e.day.slice(0,7))] += BigInt(l.cents)
+    sum[months.length] += BigInt(l.cents)
+  }
+  const rows = [], net = blank()
+  for (const [kind,label] of [['Revenue','Revenue'],['Expense','Expenses']]) {
+    const total = blank()
+    rows.push({style:'group',label,code:'',amounts:null})
+    for (const a of accounts) {
+      if (a.kind !== kind || !sums.get(a.code).some(Boolean)) continue
+      const amounts = sums.get(a.code).map(n => kind === 'Revenue' ? -n : n)
+      amounts.forEach((n,i) => { total[i] += n; net[i] += kind === 'Revenue' ? n : -n })
+      rows.push({style:'item',label:a.name,code:a.code,amounts})
+    }
+    rows.push({style:'subtotal',label:'Total '+label.toLowerCase(),code:'',amounts:total})
+  }
+  rows.push({style:'total',label:'Net income',code:'',amounts:net})
+  return {months,rows}
+}
+
 function exportData(title,period,rows,note='') {
   const trial = title === 'Trial balance'
   const headers = ['Code','Description',...(trial ? ['Debit','Credit'] : ['Amount'])]
@@ -168,7 +202,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, exportData, csvText, entryText, searchWords}
+if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, monthlyIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -198,6 +232,17 @@ function startLedger() {
     }).join('')
     return trial ? table(['Code','Account','Debit','Credit'],body)
       : '<table class="statement"><tbody>'+body+'</tbody></table>'
+  }
+
+  function monthTable({months,rows}) {
+    const signed = n => n < 0n ? '('+money(-n)+')' : n ? money(n) : '—'
+    const heads = months.map(m => new Date(m+'-01T00:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'short',timeZone:'UTC'}))
+    const body = rows.map(({style,label,code,amounts}) => style === 'group'
+      ? '<tr class="group"><th scope="rowgroup">'+label+'</th><td colspan="'+(months.length+1)+'"></td></tr>'
+      : '<tr class="'+style+'"><th scope="row">'+(code ? '<button type="button" class="link" data-code="'+code+'">'+escapeText(label)+'</button>' : label)+'</th>'
+        + amounts.map(n => '<td>'+signed(n)+'</td>').join('')+'</tr>').join('')
+    return '<div class="scroll" tabindex="0" role="region" aria-label="Income statement by month"><table class="statement months"><thead><tr><th scope="col">Account</th>'
+      + [...heads,'Total'].map(h => '<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
   }
 
   let download
@@ -331,6 +376,8 @@ function startLedger() {
     const period = periods[page]
     $('#dates').hidden = !period
     $('#findLabel').hidden = page !== 1
+    $('#columnsLabel').hidden = page !== 4
+    $('#pdf').hidden = false
     $('#post').hidden = page >= 7
     if (page === 11) {
       report = buildReport(books)
@@ -374,6 +421,19 @@ function startLedger() {
       download = exportData('Sales tax report',describe(period),rows,taxNote)
       $('#exports').hidden = false
       taxPanel($('#view'), books, period, statement(rows))
+      return
+    }
+    if (page === 4 && $('#columns').value) {
+      const monthly = monthlyIncome(books,period.start,period.end)
+      if (!monthly.months.length || !monthly.rows) {
+        $('#view').innerHTML = '<p class="empty">'+(monthly.rows ? 'No entries in this period.' : 'Choose a period of five years or less to see it by month.')+'</p>'
+        return
+      }
+      download = {title:'Income statement by month',period:describe(period),note:'',headers:['Code','Description',...monthly.months,'Total'],
+        rows:monthly.rows.map(r => ({style:r.style,values:[r.code,r.label,...(r.amounts?.map(decimal) ?? Array(monthly.months.length+1).fill(''))]}))}
+      $('#exports').hidden = false
+      $('#pdf').hidden = true // Too many columns for the page.
+      $('#view').innerHTML = monthTable(monthly)
       return
     }
     if (page >= 2) {
@@ -569,6 +629,7 @@ function startLedger() {
   document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
     if (books) { page = Number(button.dataset.page); render() }
   })
+  $('#columns').onchange = render
   $('#preset').onchange = event => {
     const value = event.target.value
     if (value === 'Custom') periods[page].preset = value
