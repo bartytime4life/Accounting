@@ -93,7 +93,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     const overdue=open.filter(d=>d.late)
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
-    const repeating=createRepeating({escapeText:esc,money,table,panel,books,today})
+    const repeating=createRepeating({escapeText:esc,money,table,panel,books,today,kind})
     if (tab===(invoice?3:2)) tab=0
     const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates'}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
     shared=null
@@ -101,12 +101,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     root.className='billing'
     view.replaceChildren(root)
     root.innerHTML=`<div class="billTop"><h2>${invoice?'Accounts receivable':'Accounts payable'}</h2>
-      <div class="actions">${invoice && !readOnly?`<button id="repeating">Repeating${books.repeats.length?' · '+books.repeats.length:''}</button><button id="letterhead">Business details</button>`:''}<button class="primary" id="newDoc">+ New ${kind}</button></div></div>
+      <div class="actions">${readOnly?'':`<button id="repeating">Repeating${repeating.count?' · '+repeating.count:''}</button>`}${invoice && !readOnly?`<button id="letterhead">Business details</button>`:''}<button class="primary" id="newDoc">+ New ${kind}</button></div></div>
       <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
-      ${invoice && !readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?'1 repeating invoice is':repeating.ready.length+' repeating invoices are'} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
+      ${!readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?`1 repeating ${kind} is`:`${repeating.ready.length} repeating ${kind}s are`} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
       <div class="actions" id="docViews">${Object.entries(views).map(([i,label])=>
         `<button data-view="${i}" aria-pressed="${Number(i)===tab}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
@@ -332,7 +332,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
         ${fileSection(filesOf(d.id),readOnly,esc)}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
-        ${invoice && !readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
+        ${!readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!readOnly && !d.void_entry && d.credited<BigInt(d.total)?`<button type="button" data-credit="${d.id}">Credit or refund</button>`:''}
         ${!d.void_entry && !d.payments.length && !d.credits.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)

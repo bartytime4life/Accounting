@@ -100,11 +100,11 @@ Open a bill or invoice and choose a file under **Attach receipts**. PDF, JPEG an
 
 **Remove** takes a file off the bill, but the file itself stays in Ledger's folder so that restoring a backup still works. Backups keep one copy of each file. A backup downloaded from Settings holds the books without the files, so use **Export** to get those.
 
-### Repeating invoices
+### Repeating invoices and bills
 
-1. Open an invoice and choose **Repeat**. Pick how often, the next date, when payment is due and an optional last date. The copy keeps the items, prices and sales tax rate. A schedule for the 31st uses the last day of shorter months.
-2. When one is due, **Invoices** shows that it's ready. Choose **Review**, check the suggested numbers and dates, and post them together. If one can't be posted, none are. Nothing posts on its own.
-3. Choose **Repeating** to see every schedule, skip the next invoice or stop. After a long gap, each review shows one invoice per schedule until it catches up. To change what an invoice bills, stop it, post a new one and repeat that.
+1. Open an invoice, or a bill such as rent, and choose **Repeat**. Pick how often, the next date, when payment is due and an optional last date. The copy keeps the items, prices and sales tax rate. A schedule for the 31st uses the last day of shorter months.
+2. When one is due, **Home** and the **Invoices** or **Bills** page show that it's ready. Choose **Review**, check the suggested numbers and dates, and post them together. A bill's date stands in for its number until you enter the vendor's. If one can't be posted, none are. Nothing posts on its own.
+3. Choose **Repeating** to see every schedule, skip the next one or stop. After a long gap, each review shows one per schedule until it catches up. To change what one covers, stop it, post a new one and repeat that.
 
 ### Estimates
 
