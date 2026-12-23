@@ -100,7 +100,7 @@ Ledger only reads Purchasing Manager's files. It refuses a file that is missing,
 
 ### Invoices for shipments from Shipping & Receiving
 
-With the online edition, [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and Production Demand Desk on one computer, Ledger can create invoices from what was shipped.
+With the online edition, Shipping & Receiving and Production Demand Desk on one computer, Ledger can create invoices from what was shipped.
 
 1. Give the apps the same shared folder, as above.
 2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-shipping COMPANY`.

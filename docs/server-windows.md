@@ -13,7 +13,7 @@ These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 an
 ## Set it up
 
 1. Add a DNS **A** record pointing your chosen name to your public IP address.
-2. On the server, open the [repository](https://github.com/bartytime4life/Accounting), choose **Code → Download ZIP**, and extract it.
+2. On the server, open Ledger's repository page, choose **Code → Download ZIP**, and extract it.
 3. Right-click **Start**, open **Terminal (Admin)** or **PowerShell (Admin)**, and go to the extracted folder. Change the path to match yours.
 
    ```powershell
