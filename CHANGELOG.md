@@ -18,6 +18,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 - **Help** is built into both editions. It opens at the topic for the page you're on, and works offline.
 - `Demo.cmd` opens Ledger on two years of made-up books, with orders and shipments from the other apps.
+- The [tour](docs/tour.md) starts with one sale you can watch from start to finish, and there is a [two-page overview](docs/ledger-overview.pdf) to print or send.
 - New guides cover installing, uninstalling, the Business Suite, how Ledger works, security, backups, troubleshooting and what has been tested.
 - **Bills** opens again for a company with an unpaid bill for a Purchasing Manager order ([#61](https://github.com/bartytime4life/Accounting/pull/61)).
 

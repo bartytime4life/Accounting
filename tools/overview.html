@@ -1,0 +1,101 @@
+<!-- Two pages about Ledger to print or send. overview.py puts the pictures in and makes docs/ledger-overview.pdf. -->
+<title>Ledger: know where your money is</title>
+<style>
+@page{size:8.5in 11in;margin:0}
+*{box-sizing:border-box;margin:0}
+body{width:816px;font:12.5px/1.5 Inter,sans-serif;color:#132f33;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+section{position:relative;width:816px;height:1056px;overflow:hidden;break-after:page}
+section:last-child{break-after:auto}
+h1{font-size:55px;line-height:1.04;font-weight:750;letter-spacing:-2.3px}
+h2{font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-.7px}
+h3{font-size:14px;line-height:1.35;font-weight:650;letter-spacing:-.15px}
+p,li{color:#4a6266}
+b{font-weight:650;color:#132f33}
+a{color:inherit;text-decoration:none}
+.ico{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#dcf3e8;color:#087455}
+.ico svg{width:19px;height:19px}
+.brand{display:flex;align-items:center;gap:11px;font-size:21px;font-weight:700;letter-spacing:-.5px}
+.brand svg{width:34px;height:34px}
+.dark{position:absolute;left:0;right:0;color:#fff;background:linear-gradient(118deg,#0a2629 0%,#0e3536 46%,#0d4438 100%)}
+.dark p{color:#c4e3d7}
+.lines{position:absolute;inset:0;background:repeating-linear-gradient(#fff 0 1px,transparent 1px 32px);opacity:.035}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 30px}
+.three h3{margin:9px 0 3px}
+
+.hero{top:0;height:640px}
+.glow{position:absolute;inset:0;background:radial-gradient(520px 380px at 86% 8%,rgba(157,227,195,.24),transparent 70%)}
+.hero .brand{position:absolute;left:48px;top:44px}
+.hero h1{position:absolute;left:46px;top:112px;white-space:nowrap}
+.hero p{position:absolute;left:48px;top:184px;font-size:18px;line-height:1.5;white-space:nowrap}
+.desk,.phone{position:absolute;display:block}
+.desk{left:48px;top:262px;width:650px;border-radius:10px;box-shadow:0 0 0 1px rgba(19,47,51,.16),0 22px 50px rgba(2,17,18,.34)}
+.phone{left:604px;top:330px;width:166px;border-radius:19px;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 20px 44px rgba(2,17,18,.42)}
+.why{position:absolute;left:48px;right:48px;top:748px}
+.why h3{font-size:16px}
+.why p{font-size:13.2px}
+.facts{position:absolute;left:48px;right:48px;bottom:44px;height:92px;padding:0 26px;border:1px solid #d8e5e0;border-radius:16px;background:#f3f8f6;display:flex;justify-content:space-between;align-items:center}
+.facts div{display:flex;gap:11px;align-items:center;font-size:12.5px;line-height:1.35;font-weight:550;white-space:nowrap}
+.facts strong{font-size:35px;line-height:1;font-weight:750;letter-spacing:-1.6px;color:#087455}
+.facts i{width:1px;height:44px;background:#d3e0db}
+
+.two{padding:44px 48px 0}
+.does{margin-top:26px;gap:25px 30px}
+.does .item{display:grid;grid-template-columns:34px 1fr;gap:11px}
+.does h3{margin:0 0 2px}
+.does p{font-size:12px;line-height:1.48}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:36px}
+.shots img{display:block;width:100%;border-radius:8px;box-shadow:0 0 0 1px #d3e0db,0 8px 22px rgba(19,47,51,.12)}
+.shots p{margin-top:9px;font-size:12px}
+.fit{display:grid;grid-template-columns:1fr 1fr 1fr;gap:30px;margin-top:32px;padding-top:26px;border-top:1px solid #d8e5e0}
+.fit ul{padding:0;list-style:none;margin-top:5px}
+.fit li{position:relative;padding-left:15px;font-size:12px;line-height:1.48;margin-bottom:3px}
+.fit li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%;background:#16956f}
+.fit .no li::before{background:#e29a3c}
+.fit p{margin-top:5px;font-size:12px;line-height:1.48}
+.foot{bottom:0;height:138px}
+.foot .words{position:absolute;left:48px;top:27px;width:560px}
+.foot h3{font-size:19px;letter-spacing:-.4px}
+.foot p{margin-top:4px;font-size:13px}
+.foot a{color:#9de3c3;font-weight:600}
+.foot .qr{position:absolute;right:48px;top:20px;width:98px;height:98px;border-radius:10px;background:#fff;padding:9px}
+.foot .qr svg{display:block;width:80px;height:80px}
+</style>
+<section>
+<div class="dark hero"><div class="lines"></div><div class="glow"></div>
+<div class="brand">{mark}Ledger</div>
+<h1>Know where your money is.</h1>
+<p>Accounting for small businesses that runs on your own computer.<br>Invoices, bills, bank statements, sales tax, budgets and reports.</p>
+</div>
+<img class="desk" src="{desk}" alt="Ledger's Home page. Cash, what customers owe, what is owed to vendors and this month's profit, above a chart of income and expenses for each month">
+<img class="phone" src="{phone}" alt="The same page on a phone">
+<div class="why three">
+<div><span class="ico">{eye}</span><h3>See where you stand</h3><p>Cash, what you're owed, what you owe and this month's profit, on one page with what needs doing next.</p></div>
+<div><span class="ico">{book-open}</span><h3>Proper books, plain words</h3><p>You enter invoices, bills and payments. Ledger does the double-entry bookkeeping, so every report agrees.</p></div>
+<div><span class="ico">{lock}</span><h3>Yours, on your computer</h3><p>The program and the books stay on your own computer or server. No cloud service, no ads and no tracking.</p></div>
+</div>
+<div class="facts"><div><strong>10</strong>programs you can<br>move in from</div><i></i><div><strong>7</strong>business apps that<br>work together</div><i></i><div><strong>300+</strong>tests on<br>every change</div><i></i><div><strong>0</strong>trackers, ads or<br>cloud accounts</div></div>
+</section>
+<section class="two">
+<h2>What it does for you</h2>
+<div class="does three">
+<div class="item"><span class="ico">{receipt-text}</span><div><h3>Get paid</h3><p>Estimates, invoices and statements as clean PDFs. Late ones stand out.</p></div></div>
+<div class="item"><span class="ico">{calendar-check}</span><div><h3>Pay on time</h3><p>See which bills are due next. Regular ones, such as rent, can repeat.</p></div></div>
+<div class="item"><span class="ico">{landmark}</span><div><h3>Match the bank</h3><p>Import a statement. Ledger suggests where each line belongs, and you decide.</p></div></div>
+<div class="item"><span class="ico">{chart-column}</span><div><h3>Understand the numbers</h3><p>Profit, cash flow and balance sheet, with charts. Compare months, jobs and last year.</p></div></div>
+<div class="item"><span class="ico">{briefcase}</span><div><h3>Price the next job better</h3><p>What each job brought in, what it cost and what was left.</p></div></div>
+<div class="item"><span class="ico">{target}</span><div><h3>Stay on budget</h3><p>What you've used, next to how far into the year you are.</p></div></div>
+<div class="item"><span class="ico">{percent}</span><div><h3>Be ready for tax time</h3><p>Sales tax by rate, contractor totals for 1099s, and months that stay closed.</p></div></div>
+<div class="item"><span class="ico">{users}</span><div><h3>Work together</h3><p>Owners, bookkeepers and read-only accountants, and a history of who changed what.</p></div></div>
+<div class="item"><span class="ico">{waypoints}</span><div><h3>Type things once</h3><p>Purchase orders fill in bills, and shipments fill in invoices, from the other business apps.</p></div></div>
+</div>
+<div class="shots">
+<div><img src="{income}" alt="The income statement, with revenue, expenses, net income and margin above a chart of each month"><p><b>Profit, month by month.</b> Select any account to see the entries behind the number.</p></div>
+<div><img src="{papers}" alt="An invoice and a customer statement made by Ledger, with the business's name and how to pay"><p><b>What your customers see.</b> Your name, your terms and how to pay you.</p></div>
+</div>
+<div class="fit">
+<div><h3>It fits if you</h3><ul><li>Run a small business or nonprofit in the United States</li><li>Want books an accountant can check</li><li>Would rather keep your own records</li></ul></div>
+<div class="no"><h3>It doesn't fit yet if you need</h3><ul><li>Currencies other than US dollars</li><li>Payroll, stock counts, time tracking or tax filing</li><li>A live link to your bank. You import its files instead</li></ul></div>
+<div><h3>What has been tested</h3><p>The bookkeeping, sign-in, backups and Windows setup, on every change. Files from real banks, a real email service and direct connections to other programs haven't been tried in real life yet.</p></div>
+</div>
+<div class="dark foot"><div class="lines"></div><div class="words">{contact}</div><div class="qr">{qr}</div></div>
+</section>

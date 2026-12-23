@@ -4,7 +4,7 @@ Everything about choosing, running and using Ledger, in plain words.
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="images/icons/eye.svg" width="40" height="40" alt=""><br><b>Look around</b><br>Decide whether Ledger suits you before you install anything.<br><br><a href="tour.md">Tour in pictures</a><br><a href="install.md#try-the-demo">Try the demo</a><br><a href="faq.md">Questions and answers</a></td>
+<td width="33%" valign="top"><img src="images/icons/eye.svg" width="40" height="40" alt=""><br><b>Look around</b><br>Decide whether Ledger suits you before you install anything.<br><br><a href="tour.md">Tour in pictures</a><br><a href="ledger-overview.pdf">Two pages to print or send</a><br><a href="install.md#try-the-demo">Try the demo</a><br><a href="faq.md">Questions and answers</a></td>
 <td width="33%" valign="top"><img src="images/icons/download.svg" width="40" height="40" alt=""><br><b>Set it up</b><br>On one computer, with the other apps, or on a server.<br><br><a href="install.md">Install</a><br><a href="install.md#keep-it-up-to-date">Update it</a><br><a href="install.md#move-to-another-computer">Move to another computer</a><br><a href="uninstall.md">Uninstall</a></td>
 <td width="33%" valign="top"><img src="images/icons/book-open.svg" width="40" height="40" alt=""><br><b>Learn it</b><br>From the first sign-in to the first closed month.<br><br><a href="help/getting-started.md">Getting started</a><br><a href="help/moving-in.md">Moving in from other software</a><br><a href="help/words.md">Bookkeeping words</a></td>
 </tr>

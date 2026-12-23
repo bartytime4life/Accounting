@@ -93,6 +93,8 @@ The guides in `docs` are the one place where words live. The help inside Ledger 
 | Anything in `docs/help` | `python tools/build_help.py` | `src/help.html` |
 | A drawing in `tools/pictures` | `python tools/pictures/draw.py NAME` | `docs/images/NAME-light.svg` and `-dark.svg` |
 | How a page of Ledger looks | `python tools/shoot.py NAME` | `docs/images/app/NAME.webp`. `banner` makes the banner and the picture for shared links |
+| The Invoices, Reconcile or Home page | `python tools/film.py` | The moving tour, `docs/images/app/sale.webp` |
+| `tools/overview.html`, or the pictures in it | `python tools/overview.py` | `docs/ledger-overview.pdf`. The top of the script shows how to make a copy with your own name and phone number |
 | Any guide | Nothing | The wiki, by itself, once the change is on `main` |
 
 The top of each script says what it needs. The tests fail when the help page is out of date, a link or picture is missing, or a guide names a button that Ledger doesn't have.

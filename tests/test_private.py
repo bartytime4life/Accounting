@@ -12,6 +12,8 @@ EMAIL = re.compile(r"[\w.%+-]+@((?:[\w-]+\.)+[A-Za-z]{2,})")
 MADE_UP = {"example.com", "ledger.example.com", "your-domain.com", "acme.com", "birch.com", "b.com", "d.com", "y.com", "github.com"}
 # Pictures are read for what they say about themselves. Their dots could spell anything.
 PICTURES = {".webp", ".jpg", ".png"}
+# These are squeezed, so what looks like an address in them is chance.
+SQUEEZED = {".pdf", ".woff2"}
 BOOKS = {".sqlite3", ".sqlite", ".db", ".qfx", ".qbo", ".ofx", ".zip", ".pem", ".key", ".log"}
 SECRET = re.compile(r"^(\w*(?:PASSWORD|SECRET|KEY|_ID|_USER))=(.*)$", re.M)
 
@@ -48,17 +50,23 @@ def parts(path):
 
 class PrivateTest(unittest.TestCase):
     def test_pictures_say_nothing_about_who_made_them(self):
-        plain = {".webp": {"VP8", "VP8L", "VP8X", "ALPH"}, ".png": {"IHDR", "PLTE", "tRNS", "IDAT", "IEND"},
+        plain = {".webp": {"VP8", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF"}, ".png": {"IHDR", "PLTE", "tRNS", "IDAT", "IEND"},
                  ".jpg": {"E0", "DB", "C0", "C2", "C4", "DD"}}
         for path in tracked():
             if path.suffix in PICTURES:
                 with self.subTest(file=path.name):
                     self.assertLessEqual(parts(path), plain[path.suffix], "Save it without its details.")
 
+    def test_documents_name_no_author(self):
+        for path in tracked():
+            if path.suffix == ".pdf":
+                with self.subTest(file=path.name):
+                    self.assertNotIn(b"/Author", path.read_bytes())
+
     def test_no_real_email_addresses(self):
         for path in tracked():
             # check_installer scans every decompressed source file.
-            if path == ROOT / "CentralStorage.zip" or path.suffix in PICTURES:
+            if path == ROOT / "CentralStorage.zip" or path.suffix in PICTURES | SQUEEZED:
                 continue
             for match in EMAIL.finditer(path.read_text("utf-8", errors="ignore")):
                 with self.subTest(file=path.name):

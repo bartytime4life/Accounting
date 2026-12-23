@@ -81,7 +81,7 @@ def build():
         f"{shown('docs/images/banner.webp')}\n\n"
         f"Ledger keeps the books of a small business on its own computer or server. **[Take the tour]({address('Tour of Ledger')})**, "
         f"**[try the demo]({address('Install Ledger')}#try-the-demo)** or **[install it]({address('Install Ledger')})**.\n\n"
-        f"{shown('docs/images/facts-light.svg')}\n\n{made['Home.md'].rstrip()}\n\n## Every page\n\n{topics}\n")
+        f"{shown('docs/images/facts-light.svg')}\n\n{shown('docs/images/app/sale.webp')}\n\n{made['Home.md'].rstrip()}\n\n## Every page\n\n{topics}\n")
     made["_Sidebar.md"] = f"**[Ledger]({WIKI})**\n" + "".join(
         f"\n**{group}**\n\n" + "".join(f"- [{title}]({address(title)})\n" for _, title in pages) for group, pages in PAGES)
     made["_Footer.md"] = (f"Made from [the guides in the repository]({FILES}docs/README.md), so change them there. "

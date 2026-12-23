@@ -1,8 +1,15 @@
 # A tour of Ledger
 
-Every picture here is Ledger itself, showing two years of made-up books for a furniture maker, Fernhill Joinery. To click around in the same books, [open the demo](install.md#try-the-demo).
+Every picture here is Ledger itself, showing two years of made-up books for a furniture maker, Fernhill Joinery. To click around in the same books, [open the demo](install.md#try-the-demo). To show someone else, print or send the [two-page overview](ledger-overview.pdf).
 
-[Home](#start-the-day-on-home) · [Get paid](#get-paid) · [Pay bills](#pay-what-you-owe) · [The bank](#match-the-bank) · [Reports](#see-how-youre-doing) · [Jobs and budgets](#know-what-each-job-earns) · [Tax time](#be-ready-at-tax-time) · [Other apps](#let-the-other-apps-do-the-typing) · [People](#share-the-work-safely) · [Moving in](#start-with-what-you-have)
+[One sale](#one-sale-start-to-finish) · [Home](#start-the-day-on-home) · [Get paid](#get-paid) · [Pay bills](#pay-what-you-owe) · [The bank](#match-the-bank) · [Reports](#see-how-youre-doing) · [Jobs and budgets](#know-what-each-job-earns) · [Tax time](#be-ready-at-tax-time) · [Other apps](#let-the-other-apps-do-the-typing) · [People](#share-the-work-safely) · [Moving in](#start-with-what-you-have)
+
+## One sale, start to finish
+
+<p><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/app/home.webp">
+  <img alt="One sale in Ledger, start to finish. A person writes an invoice, sees its PDF, records the payment, sorts the last five bank transactions until the difference is zero, and opens November from the chart on Home" src="images/app/sale.webp">
+</picture></p>
 
 ## Start the day on Home
 

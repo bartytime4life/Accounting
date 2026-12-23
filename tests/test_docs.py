@@ -70,7 +70,7 @@ class GuidesTest(unittest.TestCase):
         self.assertEqual({p.name for p in found - used}, {"social.jpg"}, "A picture that no guide shows.")
         for path in found:
             with self.subTest(picture=path.name):
-                self.assertLess(path.stat().st_size, 250_000, "Pictures go to every computer, so keep them small.")
+                self.assertLess(path.stat().st_size, 1_500_000 if path.name == "sale.webp" else 250_000, "Pictures go to every computer, so keep them small.")
                 if path.suffix == ".svg":
                     self.assertNotRegex(path.read_text("utf-8"), r"<script|<foreignObject|\bon\w+=|href=\"(?!#|data:image/)")
 

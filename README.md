@@ -42,6 +42,11 @@ Ledger keeps the books of a small business: invoices, bills, bank statements, sa
 
 ## See it
 
+<p><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/app/home.webp">
+  <img alt="One sale in Ledger, start to finish. A person writes an invoice, sees its PDF, records the payment, sorts the last five bank transactions until the difference is zero, and opens November from the chart on Home" src="docs/images/app/sale.webp">
+</picture></p>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/app/income.webp" alt="The income statement, with revenue, expenses, net income and margin above a chart of each month"><b>Profit, month by month.</b> Select any account to see the entries behind the number.</td>
@@ -57,7 +62,7 @@ Ledger keeps the books of a small business: invoices, bills, bank statements, sa
 </tr>
 </table>
 
-These are real pages with the made-up books from the demo. **[Take the whole tour](docs/tour.md)**, or [open the demo](docs/install.md#try-the-demo) and click around in it yourself.
+These are real pages with the made-up books from the demo. **[Take the whole tour](docs/tour.md)**, or [open the demo](docs/install.md#try-the-demo) and click around in it yourself. To show someone else, print or send the [two-page overview](docs/ledger-overview.pdf).
 
 ## How it works
 
@@ -132,7 +137,7 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 
 | To | Read |
 | --- | --- |
-| **Start** | [Install](docs/install.md) · [Getting started](docs/help/getting-started.md) · [Tour in pictures](docs/tour.md) · [Questions and answers](docs/faq.md) |
+| **Start** | [Install](docs/install.md) · [Getting started](docs/help/getting-started.md) · [Tour in pictures](docs/tour.md) · [Two-page overview](docs/ledger-overview.pdf) · [Questions and answers](docs/faq.md) |
 | **Use it** | [Help, 20 short guides](docs/help/README.md), also under **Help** inside Ledger |
 | **Understand it** | [How it works](docs/how-it-works.md) · [The suite](docs/suite.md) · [Security](docs/security.md) · [Backups](docs/backups.md) · [Status](docs/status.md) |
 | **Run it for others** | [Windows server](docs/server-windows.md) · [Linux server](docs/server.md) · [Email](docs/email.md) · [Connections](docs/connections.md) |

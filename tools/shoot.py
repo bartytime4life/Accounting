@@ -53,12 +53,16 @@ def sort(page):
     page.wait_for_selector("dialog[open] .sortRow")
 
 
+def next_number(page):
+    """The number that follows the newest invoice."""
+    return "INV-" + str(1 + page.evaluate("""async () => Math.max(...(await (await fetch('books')).json()).documents.map(d => Number(d.number.match(/^INV-(\\d+)$/)?.[1] || 0)))"""))
+
+
 def new_invoice(page):
     go(page, "Invoices")
-    last = page.evaluate("""async () => Math.max(...(await (await fetch('books')).json()).documents.map(d => Number(d.number.match(/^INV-(\\d+)$/)?.[1] || 0)))""")
     page.click('button:text-is("+ New invoice")')
     page.fill("dialog[open] [name=party]", "Willow Creek Clinic")
-    page.fill("dialog[open] [name=number]", f"INV-{last + 1}")
+    page.fill("dialog[open] [name=number]", next_number(page))
     page.select_option("dialog[open] [name=tax_rate]", index=1)
     page.click("#addItem")
     for row, (what, code, count, price) in enumerate((("Reception desk, white oak", "4000", "1", "6480.00"), ("Installation labor, hours", "4100", "8", "95.00"))):
