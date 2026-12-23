@@ -101,7 +101,7 @@ function reset() {
 }
 
 function signOut() {
-  who.insertAdjacentHTML('beforeend','<button id="out">Sign out</button>')
+  who.insertAdjacentHTML('beforeend','<a href="/help#people" target="_blank">Help</a><button id="out">Sign out</button>')
   who.querySelector('#out').onclick = async () => {
     try {
       await call('/auth/logout',{})

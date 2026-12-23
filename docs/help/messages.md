@@ -1,0 +1,24 @@
+# Messages and what to do
+
+| Message | What to do |
+| --- | --- |
+| **Unable to refresh books. Check the server and reload before posting.** | Ledger isn't answering. On your own computer, start it again. Otherwise check your internet connection, then reload |
+| **Save unconfirmed. Reload and check before retrying.** | The connection dropped while saving. Reload and look for the entry before you enter it again |
+| **Your session has ended. Sign in again.** | You were signed out, after 14 days or because your password changed. Sign in |
+| **Too many attempts. Wait 15 minutes and try again.** | Too many wrong passwords or codes. Wait, or use a reset link |
+| **Your access to this company is read-only.** | You are an accountant here. Ask an owner to change your role if you need to record things |
+| **Only an owner can close or reopen the books.** | Ask an owner |
+| **Difference** on a statement preview | The transactions don't fit the balances. Check the two balances and dates you typed, then the file |
+| **None of the transactions in this file are within the statement dates.** | Check the dates, and whether the file puts the month or the day first |
+| **Possible duplicate** | Two rows look the same. Tick the box if both are real, such as two identical purchases on one day |
+| **Prior cleared postings must equal the opening balance.** | On the first statement, choose **Mark as opening** for what the bank had already processed |
+| Account 1100 **differs from tracked balances** | Something was posted to the account by hand. Link the payment under **Payment source**, or reverse the entry |
+| **Books closed through** a date | That period is finished. Use a later date, or have an owner reopen it |
+
+## If Ledger won't open or start
+
+See [Troubleshooting](../troubleshooting.md) for installing, starting, updating and signing in.
+
+## Get more help
+
+Contact the person who set you up with Ledger. Tell them the page you were on, what you were doing and the exact message. Don't send passwords, recovery codes or bank files.

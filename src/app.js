@@ -438,7 +438,10 @@ function startLedger() {
     document.querySelectorAll('nav button').forEach(button => {
       const current = Number(button.dataset.page) === page
       button.classList.toggle('active', current)
-      if (current) $('h1').textContent = button.textContent
+      if (current) {
+        $('h1').textContent = button.textContent
+        $('#help').hash = button.textContent.toLowerCase().replaceAll(' ','-') // Help opens at the topic for this page.
+      }
     })
     $('#filters').hidden = page !== 0
     $('#exportBooks').hidden = $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0

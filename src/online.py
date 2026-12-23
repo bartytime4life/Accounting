@@ -193,8 +193,10 @@ class Online:
                 raise Stop(403, "Invalid request.")
         elif method != "GET":
             raise Stop(404, "Not found.")
-        if method == "GET" and path in ("/style.css", "/online.css", "/online.js"):
+        if method == "GET" and path in ("/style.css", "/online.css", "/online.js", "/help.css", "/help.js"):
             return self.file(path[1:])
+        if method == "GET" and path == "/help":
+            return self.file("help.html")
         if method == "GET" and path in ("/login", "/signup", "/invite", "/forgot", "/reset"):
             return self.sign_in_page()
         user = self.store.session_user(self.token(env))

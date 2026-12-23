@@ -7,6 +7,8 @@ header{background:#132f33;color:white}
 header .bar{min-height:74px}
 strong{font-size:22px;letter-spacing:-.6px}
 header span,#count{font-size:13px;color:#b8cecd}
+header span a{margin-left:12px;color:white;font-weight:600;text-decoration:none}
+header span a:hover{text-decoration:underline}
 button,input,select,textarea{font:inherit;border:1px solid #d4dddc;background:white;border-radius:7px;color:inherit;padding:9px 14px;min-width:0}
 button{font-weight:600;cursor:pointer}
 button:hover{background:#e5f3ec}
