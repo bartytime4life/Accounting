@@ -43,10 +43,10 @@ class Guard:
                 self.pages[token] = 'loading'
             return body
 
-    def control(self, path, method, site):
+    def control(self, path, method, site, page_id=None):
         if not self.initial:
             return None
-        match = re.fullmatch(r'/_suite/([a-f0-9-]{36})/(client\.js|idle|editing|locked|closed)', path)
+        match = re.fullmatch(r'/_suite/([a-f0-9-]{36})/(client\.js|idle|editing|locked|closed|resume)', path)
         if not match:
             return None
         token, action = match.groups()
@@ -55,6 +55,9 @@ class Guard:
         if action == 'client.js':
             return self.client, 200, 'text/javascript'
         with self.lock:
+            if action == 'resume' and page_id == token:
+                self.pages[token] = 'editing'
+                return b'resumed', 200, 'text/plain'
             if token not in self.pages:
                 return b'restarted', 200, 'text/plain'
             if action == 'closed':

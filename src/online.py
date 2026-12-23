@@ -183,7 +183,8 @@ class Online:
         if env.get("HTTP_HOST") != self.host:
             raise Stop(403, "Unknown address.")
         if hasattr(self, "guard") and path.startswith("/_suite/") and env.get("HTTP_ORIGIN", self.origin) == self.origin:
-            result = self.guard.control(path, method, env.get("HTTP_SEC_FETCH_SITE"))
+            result = self.guard.control(path, method, env.get("HTTP_SEC_FETCH_SITE"),
+                                        env.get("HTTP_X_SUITE_PAGE"))
             if result:
                 return result
         if method == "POST":

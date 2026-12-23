@@ -1,63 +1,87 @@
-// One registration per rendered page. Never transmit or store form values.
+// Keep each draft inside its own tab. Only readiness crosses the network.
 (() => {
   const base = new URL('.', document.currentScript.src);
-  let dirty = false, locked = false, closed = false, dialog, noted = false;
+  const id = base.pathname.split('/').at(-2);
+  let dirty = false, locked = false, closed = false, composing = false, dialog, draft;
   function changed(event) {
     if (!locked && !dialog?.contains(event.target)) dirty = true;
   }
-  for (const name of ['input', 'change', 'compositionstart', 'paste', 'drop', 'pointerdown', 'keydown'])
+  for (const name of ['input','change','compositionstart','paste','drop','pointerdown','keydown'])
     window.addEventListener(name, changed, true);
+  window.addEventListener('compositionstart', () => composing = true, true);
+  window.addEventListener('compositionend', () => composing = false, true);
 
-  function message(text, modal) {
-    dialog?.remove();
-    dialog = document.createElement('dialog');
-    dialog.setAttribute('role', 'status');
-    dialog.textContent = text + ' ';
-    dialog.addEventListener('cancel', e => e.preventDefault());
-    document.body.prepend(dialog);
-    if (modal) dialog.showModal();
-    else {
-      const ready = document.createElement('button');
-      ready.type = 'button';
-      ready.textContent = 'I saved my work';
-      ready.onclick = event => {
-        if (!event.isTrusted) return;
-        dirty = false;
-        noted = false;
-        dialog.remove();
-      };
-      dialog.append(ready);
-      dialog.show();
+  // The document outlives the process. Keep the actual controls, selected files,
+  // listeners and in-memory editor models together, including partially typed numbers.
+  function capture() {
+    const focus = document.activeElement;
+    const fields = [];
+    for (const node of document.querySelectorAll('input, textarea, select')) {
+      if (['hidden','file','password','button','submit','reset'].includes(node.type) ||
+          /password|secret|token|one-time-code|api.?key|cc-/i.test([node.name,node.id,node.autocomplete].join(' '))) continue;
+      if (node.validity.badInput) continue;
+      if (node.multiple && node.options) {
+        for (const option of node.options) fields.push([option, 'selected', option.selected]);
+      } else {
+        const key = ['checkbox','radio'].includes(node.type) ? 'checked' : 'value';
+        fields.push([node, key, node[key]]);
+      }
+    }
+    return {fields, focus, start:focus?.selectionStart, end:focus?.selectionEnd};
+  }
+  function restore() {
+    // Never replay clicks, change events or submissions. Never match by position
+    // against newly rendered rows belonging to a different record.
+    for (const [node, key, value] of draft.fields) {
+      if (node.isConnected && node[key] !== value) node[key] = value;
+    }
+    const {focus, start, end} = draft;
+    if (focus?.isConnected) {
+      focus.focus({preventScroll:true});
+      if (start != null) focus.setSelectionRange(start, end);
     }
   }
-
+  function unlock() {
+    dialog?.remove();
+    locked = false;
+    if (draft) restore();
+    draft = null;
+  }
+  async function send(action) {
+    const response = await fetch(new URL(action, base), {
+      method:'POST', cache:'no-store', credentials:'same-origin', redirect:'error',
+      headers:{'X-Suite-Page':id}
+    });
+    return response.ok ? response.text() : '';
+  }
   async function poll() {
     if (closed) return;
-    let delay = 3000;
+    let delay = 2000;
     try {
-      const action = dirty ? 'editing' : locked ? 'locked' : 'idle';
-      const response = await fetch(new URL(action, base), {
-        method: 'POST', cache: 'no-store', credentials: 'same-origin', redirect: 'error'
-      });
-      const status = await response.text();
-      if (closed || !response.ok) return;
+      const ready = () => document.readyState === 'complete' && !composing && !window.suiteEditor?.busy();
+      const status = await send(locked ? 'locked' : ready() ? 'idle' : 'editing');
+      if (closed) return;
       if (status === 'restarted') {
-        if (!dirty && locked) { closed = true; location.reload(); }
+        if (locked && !draft) { closed = true; location.reload(); return; }
+        if (await send('resume') !== 'resumed' || closed) return;
+        unlock();
+        window.dispatchEvent(new Event('suite-reconnected'));
         return;
       }
-      if (status === 'running' || !document.body || document.readyState !== 'complete') return;
-      delay = 1000;
-      if (dirty && (!noted || !dialog?.isConnected)) {
-        noted = true;
-        message('Update ready. Save your changes here, then confirm or close this tab. You may need to sign in to the app again.', false);
-      } else if (!dirty && status === 'prepare' && !locked) {
-        message('Applying an update. This page will reopen automatically.', true);
+      if (status === 'prepare' && !locked && ready()) {
+        // A failed capture must never acknowledge the update.
+        draft = dirty || document.querySelector('dialog[open],input:focus,textarea:focus,select:focus') ? capture() : null;
+        dialog = document.createElement('dialog');
+        dialog.textContent = 'Applying update. Your work will reopen automatically.';
+        dialog.addEventListener('cancel', e => e.preventDefault());
+        document.body.prepend(dialog);
+        dialog.showModal();
         locked = true;
-      } else if (locked && status === 'waiting') {
-        locked = false;
-        dialog?.remove();
+        delay = 500;
+      } else if (locked && (status === 'waiting' || status === 'running')) {
+        unlock();
       }
-    } catch { /* Keep the document intact through the server handoff. */ }
+    } catch { /* Keep the document intact and retry during server handoff. */ }
     finally { if (!closed) setTimeout(poll, delay); }
   }
   window.addEventListener('pagehide', event => {

@@ -318,7 +318,8 @@ class Handler(BaseHTTPRequestHandler):
     def restart_control(self):
         guard = getattr(self.server, "guard", None)
         if guard and self.allowed():
-            result = guard.control(self.path, self.command, self.headers.get("Sec-Fetch-Site"))
+            result = guard.control(self.path, self.command, self.headers.get("Sec-Fetch-Site"),
+                                   self.headers.get("X-Suite-Page"))
             if result:
                 self.reply(*result)
                 return True
