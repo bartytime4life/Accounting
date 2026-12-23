@@ -14,6 +14,10 @@ python -m venv .venv
 
 Open [Ledger](http://127.0.0.1:8765/). Use Ctrl+C in that terminal to stop the server.
 
+## Home
+
+**Home** opens first. It shows cash, what customers owe you, what you owe vendors and this month's profit, then what needs doing: bank transactions to sort, repeating invoices to post, and overdue invoices and bills. Select a figure to see the page behind it. New books show the first steps instead.
+
 ## Record and review transactions
 
 1. Review the 14 starter accounts. Use **Add account** for a unique name and a 3–8 digit code.

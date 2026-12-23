@@ -45,6 +45,7 @@ class Sorting(Books):
         invoice, bill = self.document("invoice", "101", "500"), self.document("bill", "B1", "80", "Oak")
         self.load(("01/05/2026", "SHELL OIL 5744 AUSTIN TX", -40.25), ("01/06/2026", "Mobile deposit", 500), ("01/07/2026", "CHECK 1044", -80),
                   ("01/08/2026", "Owner draw", -100))
+        self.assertEqual(app.snapshot(self.db)["bank"], [dict(code="1000", waiting=4)])
         waiting = self.bank("waiting")
         self.assertEqual([(r["code"], r["document"]) for r in waiting], [(None, None), (None, invoice), (None, bill), (None, None)])
         self.bank("sort", items=[dict(row=1, code="6100"), dict(row=2, document=invoice), dict(row=3, document=bill), dict(row=4, code="3100")])
@@ -52,6 +53,7 @@ class Sorting(Books):
         self.assertTrue(state["ready"])
         self.bank("finish")
         books = app.snapshot(self.db)
+        self.assertEqual(books["bank"], [])
         self.assertEqual({d["number"]: [p["cents"] for p in d["payments"]] for d in books["documents"]}, {"101": ["50000"], "B1": ["8000"]})
         self.assertEqual({a["code"]: a["balance"] for a in books["accounts"] if a["code"] in ("1100", "2000", "4100", "6100", "3100")},
                          {"1100": "0", "2000": "0", "4100": "-50000", "6100": "12025", "3100": "10000"})

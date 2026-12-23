@@ -110,6 +110,12 @@ def detail(db, s):
                 deposits=str(deposits), payments=str(payments), gap=str(gap), cleared=str(base+cleared))
 
 
+def waiting(db):
+    """How many transactions on each unfinished statement still need an entry."""
+    return [dict(r) for r in db.execute("""SELECT s.code, count(*) waiting FROM bank_rows b JOIN statements s ON s.id=b.statement
+        WHERE s.finished IS NULL AND b.entry IS NULL GROUP BY s.code ORDER BY s.code""")]
+
+
 def request(db, data, field=None, amount=None, post=None):
     if not isinstance(data, dict):
         raise ValueError("Invalid statement request.")
