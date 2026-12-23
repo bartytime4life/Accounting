@@ -1,4 +1,4 @@
-"""Repeating invoices. A schedule says what to bill and when. A person posts each invoice once it's ready."""
+"""Repeating invoices and bills. A schedule says what to copy and when. A person posts each one once it's ready."""
 from calendar import monthrange
 from datetime import date, timedelta
 
@@ -9,7 +9,7 @@ else:
     import quantities
     import tax
 
-# Months or days between invoices. The browser has the same list.
+# Months or days between them. The browser has the same list.
 EVERY = {"week": (0, 7), "2 weeks": (0, 14), "month": (1, 0), "quarter": (3, 0), "year": (12, 0)}
 
 
@@ -26,6 +26,8 @@ def initialize(db):
             price INTEGER NOT NULL, taxable INTEGER NOT NULL
         );
     """)
+    if "kind" not in {r["name"] for r in db.execute("PRAGMA table_info(repeats)")}:
+        db.execute("ALTER TABLE repeats ADD COLUMN kind TEXT NOT NULL DEFAULT 'invoice'")
 
 
 def after(current, every, day):
@@ -47,7 +49,7 @@ def rows(db):
     for r in repeats.values():
         total = sum(quantities.amount(i) for i in r["items"])
         taxed = tax.amount(sum(quantities.amount(i) for i in r["items"] if i["taxable"]), r["rate"]) if r["rate"] else 0
-        result.append(dict(id=r["id"], contact=r["contact"], party=r["party"], every=r["every"], next=r["next"],
+        result.append(dict(id=r["id"], kind=r["kind"], contact=r["contact"], party=r["party"], every=r["every"], next=r["next"],
                            last=r["last"], terms=r["terms"], description=r["items"][0]["description"], total=str(total + taxed)))
     return result
 
@@ -73,7 +75,7 @@ def find(db, obj, field):
     repeat = db.execute("""SELECT r.*, c.name party FROM repeats r JOIN contacts c ON c.id=r.contact WHERE r.id=?""",
                         (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
     if not repeat or repeat["next"] != field(obj, "next", 10):
-        raise ValueError("This repeating invoice has changed or was already posted. Refresh and check.")
+        raise ValueError("This has changed or was already posted. Refresh and check.")
     return repeat
 
 
@@ -86,14 +88,14 @@ def advance(db, repeat):
 
 
 def start(db, obj, field):
-    """Repeat an invoice that was already posted."""
+    """Repeat an invoice or bill that was already posted."""
     key, every, terms = obj.get("document"), obj.get("every"), obj.get("terms")
-    doc = db.execute("SELECT d.*, j.day FROM documents d JOIN journal j ON j.id=d.id WHERE d.id=? AND d.kind='invoice'",
+    doc = db.execute("SELECT d.*, j.day FROM documents d JOIN journal j ON j.id=d.id WHERE d.id=?",
                      (key,)).fetchone() if type(key) is int and 0 < key < 2**63 else None
     if not doc or doc["void_entry"]:
-        raise ValueError("Choose an invoice that isn't void.")
+        raise ValueError("Choose an invoice or bill that isn't void.")
     if db.execute("SELECT 1 FROM opening_entries WHERE entry=?", (key,)).fetchone():
-        raise ValueError("This invoice came from opening balances. Post a new one and repeat that.")
+        raise ValueError(f"This {doc['kind']} came from opening balances. Post a new one and repeat that.")
     if not isinstance(every, str) or every not in EVERY:
         raise ValueError("Choose how often to repeat.")
     if type(terms) is not int or not 0 <= terms <= 365:
@@ -101,38 +103,39 @@ def start(db, obj, field):
     first = billing.iso(field(obj, "next", 10))
     last = billing.iso(field(obj, "last", 10)) if obj.get("last") else None
     if not doc["day"] < first < "2100" or (last and not first <= last < "2100"):
-        raise ValueError("Start after this invoice's date, and end on or after the start.")
+        raise ValueError(f"Start after this {doc['kind']}'s date, and end on or after the start.")
     rate = None
     if doc["tax_rate"]:
         rate = db.execute("SELECT id FROM tax_rates WHERE active AND name=? AND rate=?", (doc["tax_name"], doc["tax_rate"])).fetchone()
         if not rate:
             raise ValueError("This invoice's sales tax rate is turned off. Post a new one with a current rate and repeat that.")
-    repeat = db.execute("INSERT INTO repeats(contact,every,day,next,last,terms,tax_rate) VALUES(?,?,?,?,?,?,?)",
-                        (doc["contact"], every, int(first[8:]), first, last, terms, rate and rate["id"])).lastrowid
+    repeat = db.execute("INSERT INTO repeats(contact,every,day,next,last,terms,tax_rate,kind) VALUES(?,?,?,?,?,?,?,?)",
+                        (doc["contact"], every, int(first[8:]), first, last, terms, rate and rate["id"], doc["kind"])).lastrowid
     db.execute("""INSERT INTO repeat_items(repeat,description,code,quantity,price,taxable,per) SELECT ?,description,code,quantity,price,taxable,per
                   FROM document_items WHERE document=? ORDER BY rowid""", (repeat, key))
 
 
 def post_ready(db, obj, field, amount, post):
-    """Post the chosen invoices together. If one can't be posted, none are."""
+    """Post the chosen invoices or bills together. If one can't be posted, none are."""
     chosen, token = obj.get("invoices"), field(obj, "request_id", 50)
     if not isinstance(chosen, list) or not 1 <= len(chosen) <= 200:
-        raise ValueError("Choose 1–200 invoices to post.")
+        raise ValueError("Choose 1–200 to post.")
     # A day of room, because the browser may be in a later time zone than the server.
     limit = (date.today() + timedelta(days=1)).isoformat()
     for i, item in enumerate(chosen):
         repeat = find(db, item, field)
+        kind = repeat["kind"]
         try:
             day, number = billing.iso(field(item, "date", 10)), field(item, "number", 40)
             if repeat["next"] > limit or day > limit:
-                raise ValueError("This invoice isn't ready to post yet.")
-            if db.execute("SELECT 1 FROM documents WHERE kind='invoice' AND number=?", (number,)).fetchone():
-                raise ValueError(f"Invoice number {number} is already used.")
+                raise ValueError(f"This {kind} isn't ready to post yet.")
+            if db.execute("SELECT 1 FROM documents WHERE kind=?1 AND number=?2 AND (?1='invoice' OR contact=?3)", (kind, number, repeat["contact"])).fetchone():
+                raise ValueError(f"{kind.title()} number {number} is already used.")
             items = [dict(description=r["description"], code=r["code"], quantity=quantities.show(r),
                           price=f"{r['price'] // 100}.{r['price'] % 100:02d}", taxable=bool(r["taxable"]))
                      for r in db.execute("SELECT * FROM repeat_items WHERE repeat=? ORDER BY rowid", (repeat["id"],))]
             billing.save(db, "/documents", dict(
-                kind="invoice", number=number, party=repeat["party"], date=day, items=items, tax_rate=repeat["tax_rate"],
+                kind=kind, number=number, party=repeat["party"], date=day, items=items, tax_rate=repeat["tax_rate"],
                 due=(date.fromisoformat(day) + timedelta(days=repeat["terms"])).isoformat(), request_id=f"{token}-{i}"),
                 field, amount, post)
         except ValueError as error:

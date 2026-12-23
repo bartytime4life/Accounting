@@ -106,11 +106,33 @@ class Repeating(unittest.TestCase):
         self.refused(self.post((1, soon, "102")), "isn't ready")
         self.refused(self.post(), "1–200")
         self.send("/documents", invoice(kind="bill", number="B", request_id="b", items=[dict(description="x", code="6000", quantity="1", price="1")]))
-        self.refused(dict(self.begin, document=2), "void")
         self.send("/void", dict(document=1, date="2026-02-01", request_id="v"))
         self.refused(self.begin, "void")
         for body in ([], None, "x"):
             self.refused(body, "Unknown")
+
+    def test_a_bill_repeats_with_its_own_numbers(self):
+        def bill(party, number):
+            self.send("/documents", dict(kind="bill", number=number, party=party, request_id=number, date="2026-01-31", due="2026-02-10",
+                                         items=[dict(description="Rent", code="6000", quantity="1", price="900")]))
+            return self.db.execute("SELECT max(id) FROM documents").fetchone()[0]
+        rent = bill("Landlord", "JAN")
+        bill("Other", "FEB")
+        self.send("/repeats", dict(self.begin, document=rent))
+        found = app.snapshot(self.db)["repeats"][0]
+        self.assertEqual((found["kind"], found["party"], found["total"]), ("bill", "Landlord", "90000"))
+        self.refused(self.post((1, found["next"], "jan")), "Bill number jan is already used")
+        self.send("/repeats", self.post((1, found["next"], "FEB")))  # Another vendor's number doesn't matter.
+        copy = app.snapshot(self.db)["documents"][-1]
+        self.assertEqual((copy["kind"], copy["party"], copy["number"], copy["day"]), ("bill", "Landlord", "FEB", found["next"]))
+        for _ in range(2):
+            app.initialize(self.db)
+
+    def test_schedules_from_before_bills_are_invoices(self):
+        self.send("/repeats", self.begin)
+        self.db.execute("ALTER TABLE repeats DROP COLUMN kind")
+        app.initialize(self.db)
+        self.assertEqual(app.snapshot(self.db)["repeats"][0]["kind"], "invoice")
 
 
 class Access(OnlineTest):

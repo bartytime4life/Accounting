@@ -15,7 +15,7 @@ function homeSummary(books,today) {
   const owed = books.accounts.filter(a => a.kind === 'Liability' && a.code !== '2000' && now.get(a.code)).map(a => ({code:a.code,name:a.name,balance:-now.get(a.code)}))
   return {cash,owed,total:cash.reduce((n,a) => n+a.balance,0n),invoices:unpaid('invoice'),bills:unpaid('bill'),
     month:profit(today.slice(0,8)+'01'),year:profit(today.slice(0,5)+'01-01'),
-    repeats:books.repeats.filter(r => r.next <= today).length,
+    repeats:['invoice','bill'].map(kind => books.repeats.filter(r => r.kind === kind && r.next <= today).length),
     waiting:books.bank.filter(b => b.waiting),
     estimates:books.estimates.filter(e => !e.document && !e.declined && !(e.expires && e.expires < today)).length,
     fresh:!books.entries.length}
@@ -34,7 +34,8 @@ function createHomePanel({escapeText:esc,money,go}) {
     const tile = (label,value,note,page) => `<button type="button" data-go="${page}"><span>${label}</span><b>${signed(value)}</b><small>${note}</small></button>`
     const todo = [
       ...s.waiting.map(b => [6,`${many(b.waiting,'transaction')} on ${esc(names.get(b.code))} to sort or match`,'Reconcile']),
-      ...(s.repeats ? [[7,`${many(s.repeats,'repeating invoice')} ready to post`,'Review']] : []),
+      ...(s.repeats[0] ? [[7,`${many(s.repeats[0],'repeating invoice')} ready to post`,'Review']] : []),
+      ...(s.repeats[1] ? [[8,`${many(s.repeats[1],'repeating bill')} ready to post`,'Review']] : []),
       ...(s.invoices.late ? [[7,`${many(s.invoices.late,'invoice')} overdue, ${money(s.invoices.lateTotal)} in all`,'See who owes you']] : []),
       ...(s.bills.late ? [[8,`${many(s.bills.late,'bill')} overdue, ${money(s.bills.lateTotal)} in all`,'See bills']] : []),
       ...(s.estimates ? [[7,`${many(s.estimates,'estimate')} waiting for an answer`,'See estimates']] : [])]

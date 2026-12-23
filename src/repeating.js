@@ -1,4 +1,4 @@
-// Months or days between invoices. The server has the same list.
+// Months or days between them. The server has the same list.
 const repeatEvery = {week:[0,7],'2 weeks':[0,14],month:[1,0],quarter:[3,0],year:[12,0]}
 
 // The first date after an invoice. Shorter months use their last day.
@@ -24,38 +24,40 @@ function nextNumbers(invoices,count) {
 const repeatLabel = every => 'Every '+every
 
 // Dialog contents and requests. The billing screen supplies panel(), which shows a form and sends it.
-function createRepeating({escapeText:esc,money,table,panel,books,today}) {
-  const ready = books.repeats.filter(r => r.next <= today)
+function createRepeating({escapeText:esc,money,table,panel,books,today,kind}) {
+  const all = books.repeats.filter(r => r.kind === kind), ready = all.filter(r => r.next <= today)
+  const bill = kind === 'bill', title = bill ? 'Bill' : 'Invoice', a = bill ? 'a bill' : 'an invoice'
 
   function start(d) {
     const terms = Math.min(365,Math.max(0,(Date.parse(d.due)-Date.parse(d.day))/864e5))
-    panel('Repeat invoice '+d.number,`<p>Ledger will have a copy of this invoice for <b>${esc(d.party)}</b> ready on each date. Nothing posts until you review it.</p>
+    panel('Repeat '+kind+' '+d.number,`<p>Ledger will have a copy of this ${kind} for <b>${esc(d.party)}</b> ready on each date. Nothing posts until you review it.</p>
       <div class="docFields"><label>How often<select name="every">${Object.keys(repeatEvery).map(e =>
         `<option value="${e}" ${e === 'month' ? 'selected' : ''}>${repeatLabel(e)}</option>`).join('')}</select></label>
-      <label>Next invoice date<input type="date" name="next" required value="${firstRepeat(d.day,'month')}"></label>
+      <label>Next ${kind} date<input type="date" name="next" required value="${firstRepeat(d.day,'month')}"></label>
       <label>Due after (days)<input type="number" name="terms" required min="0" max="365" value="${terms}"></label>
-      <label>Last invoice date (optional)<input type="date" name="last"></label></div>`,
-    'Repeat invoice',fields => ['repeats',{action:'start',document:d.id,...fields,terms:Number(fields.terms)}])
+      <label>Last ${kind} date (optional)<input type="date" name="last"></label></div>`,
+    'Repeat '+kind,fields => ['repeats',{action:'start',document:d.id,...fields,terms:Number(fields.terms)}])
     const form = document.getElementById('billForm').elements
     form.every.onchange = () => { form.next.value = firstRepeat(d.day,form.every.value) }
   }
 
   function list() {
-    const numbers = nextNumbers(books.documents.filter(d => d.kind === 'invoice'),ready.length)
-    const rows = books.repeats.map(r => `<tr><td>${esc(r.party)}<small>${esc(r.description)}</small></td>
+    // A vendor's next number can't be guessed, so a bill gets its date until a person has the real one.
+    const numbers = bill ? ready.map(r => r.next) : nextNumbers(books.documents.filter(d => d.kind === 'invoice'),ready.length)
+    const rows = all.map(r => `<tr><td>${esc(r.party)}<small>${esc(r.description)}</small></td>
       <td>${repeatLabel(r.every)}${r.last ? `<small>Until ${r.last}</small>` : ''}</td><td>${r.next}</td><td>${money(BigInt(r.total))}</td>
       <td><button type="button" data-skip="${r.id}">Skip next</button> <button type="button" data-stop="${r.id}">Stop</button></td></tr>`).join('')
-    panel('Repeating invoices',`${ready.length ? `<h3>Ready to post</h3><div id="ready">${ready.map((r,i) => `<div class="readyRow">
+    panel(`Repeating ${kind}s`,`${ready.length ? `<h3>Ready to post</h3><div id="ready">${ready.map((r,i) => `<div class="readyRow">
         <label class="tick"><input type="checkbox" checked><span>${esc(r.party)}<small>${esc(r.description)} · ${money(BigInt(r.total))}</small></span></label>
         <label>Number<input class="number" required maxlength="40" value="${esc(numbers[i])}"></label>
-        <label>Invoice date<input class="date" type="date" required max="${today}" value="${r.next}"></label></div>`).join('')}</div>` : ''}
-      <h3>All repeating invoices</h3>${rows ? `<div class="repeats">${table(['Customer','How often','Next','Total',''],rows)}</div>`
-        : '<p>None yet. Open an invoice and choose <b>Repeat</b>.</p>'}
-      ${rows ? '<p>To change what one bills, stop it, post an invoice with the new details and repeat that.</p>' : ''}`,
-    ready.length ? 'Post invoices' : '',() => {
+        <label>${title} date<input class="date" type="date" required max="${today}" value="${r.next}"></label></div>`).join('')}</div>` : ''}
+      <h3>All repeating ${kind}s</h3>${rows ? `<div class="repeats">${table([bill ? 'Vendor' : 'Customer','How often','Next','Total',''],rows)}</div>`
+        : `<p>None yet. Open ${a} and choose <b>Repeat</b>.</p>`}
+      ${rows ? `<p>To change one, stop it, post ${a} with the new details and repeat that.</p>` : ''}`,
+    ready.length ? `Post ${kind}s` : '',() => {
       const chosen = [...document.getElementById('ready').children].flatMap((row,i) => row.querySelector('[type=checkbox]').checked
         ? [{id:ready[i].id,next:ready[i].next,number:row.querySelector('.number').value,date:row.querySelector('.date').value}] : [])
-      if (!chosen.length) throw Error('Choose at least one invoice.')
+      if (!chosen.length) throw Error(`Choose at least one ${kind}.`)
       return ['repeats',{action:'post',invoices:chosen}]
     })
     for (const row of document.querySelectorAll('#ready .readyRow')) row.querySelector('[type=checkbox]').onchange = event => {
@@ -65,11 +67,11 @@ function createRepeating({escapeText:esc,money,table,panel,books,today}) {
 
   function confirm(action,id) {
     const r = books.repeats.find(r => r.id === id), skip = action === 'skip'
-    panel(skip ? 'Skip an invoice' : 'Stop repeating',`<p><b>${esc(r.party)}</b> · ${esc(r.description)} · ${money(BigInt(r.total))}</p>
-      <p>${skip ? `The invoice for ${r.next} won't be made. The schedule continues after it.` : 'No more invoices will be made from this one. Invoices already posted stay as they are.'}</p>`,
+    panel(skip ? 'Skip '+a : 'Stop repeating',`<p><b>${esc(r.party)}</b> · ${esc(r.description)} · ${money(BigInt(r.total))}</p>
+      <p>${skip ? `The ${kind} for ${r.next} won't be made. The schedule continues after it.` : `No more ${kind}s will be made from this one. Those already posted stay as they are.`}</p>`,
     skip ? 'Skip '+r.next : 'Stop repeating',() => ['repeats',{action,id,next:r.next}])
   }
 
-  return {ready,start,list,confirm}
+  return {count:all.length,ready,start,list,confirm}
 }
 if (typeof module !== 'undefined') module.exports = {firstRepeat,nextNumbers}
