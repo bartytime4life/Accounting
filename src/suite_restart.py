@@ -30,7 +30,8 @@ class Guard:
         self.pending = self.restarting = False
         self.last_check = 0
         if self.initial:
-            self.client = Path(__file__).with_name('restart-client.js').read_bytes()
+            self.client = b'\n'.join(Path(__file__).with_name(name).read_bytes()
+                                     for name in ('disk-drafts.js', 'restart-client.js'))
 
     def page(self, body, accept):
         if not self.initial or 'text/html' not in accept:

@@ -291,6 +291,49 @@ function startLedger() {
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
   const options = list => list.map(x => '<option>' + escapeText(x) + '</option>').join('')
   const table = (heads, rows) => '<div class="scroll"><table class="' + (heads[2] === 'Debit' ? 'amounts' : '') + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+  function startDrafts() {
+    const {owner, role} = document.documentElement.dataset
+    if (role && !owner) return
+    const root = () => document.querySelector('dialog[open]')
+    globalThis.suiteDrafts?.start(['Ledger', location.pathname, owner, role], {
+      active: () => !!books,
+      root,
+      context() {
+        const box = root()
+        return {page, title:box.querySelector('h2')?.textContent, billing:box.dataset.draftBill,
+          count:box.querySelectorAll('#lines .line,.docItem').length, request:box === modal ? form.dataset.token : null}
+      },
+      open(d) {
+        if (root() || !Number.isInteger(d.count) || d.count > 1000) return false
+        if (d.billing && [7,8].includes(d.page)) {
+          page = d.page
+          render()
+          const bill = $('#billingDialog')
+          bill.resumeDraft(d.billing === 'estimate', d.count)
+        } else if (d.title === 'New journal entry') {
+          $('#post').onclick()
+          for (let n=2; n<d.count; n++) addLine()
+          if (d.request) form.dataset.token = d.request
+        } else if (d.title === 'Add account') $('#create').onclick()
+        else if (d.title === 'Cash flow classifications') $('#roles').onclick()
+        else if (d.title === 'Close books' && (!role || role === 'owner')) $('#closeBooks').onclick()
+        else return false
+        return true
+      },
+      after() {
+        if ($('#lines')) update()
+        if ($('#billingDialog')?.open) $('#billingDialog').updateDraft?.()
+      }
+    })
+  }
+  if (globalThis.suiteDrafts) {
+    const closed = new MutationObserver(changes => {
+      if (changes.some(change => !change.target.open) && !document.querySelector('dialog[open][id]'))
+        globalThis.suiteDrafts.discard()
+    })
+    for (const box of document.querySelectorAll('dialog[id]'))
+      closed.observe(box, {attributes:true,attributeFilter:['open']})
+  }
   async function load() {
     try {
       const response = await fetch('books')
@@ -303,6 +346,7 @@ function startLedger() {
       $('#status').textContent = ''
       render()
       document.dispatchEvent(new Event('booksready'))
+      startDrafts()
     } catch {
       $('#status').textContent = 'Unable to refresh books. Check the server and reload before posting.'
     }
@@ -525,6 +569,7 @@ function startLedger() {
       + '<button type="button" aria-label="Remove line">×</button>'
     row.lastElementChild.onclick = () => {
       if ($('#lines').childElementCount > 2) row.remove()
+      globalThis.suiteDrafts?.save()
       update()
     }
     $('#lines').append(row)
@@ -565,7 +610,7 @@ function startLedger() {
       + '<label>Description<input required maxlength="200" name="description" placeholder="What happened?"></label>'
       + '<div class="line"><b>Account</b><b>Debit</b><b>Credit</b></div><div id="lines"></div>'
       + '<button type="button" id="add">+ Add line</button><p id="totals" aria-live="polite"></p>', 'Post entry')
-    $('#add').onclick = addLine
+    $('#add').onclick = () => { addLine(); globalThis.suiteDrafts?.save() }
     $('#lines').oninput = update
     addLine()
     addLine()
@@ -655,6 +700,7 @@ function startLedger() {
         $('#error').textContent = await response.json()
         return
       }
+      globalThis.suiteDrafts?.discard()
       modal.close()
       $('#query').value = $('#find').value = ''
       if (entry && page !== 6) {

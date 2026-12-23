@@ -288,7 +288,7 @@ class Online:
             if path is None:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
-                return self.books_page(member)
+                return self.books_page(member, user["id"])
             if path in ("/app.js", "/bank.js", "/billing.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
@@ -510,11 +510,11 @@ class Online:
             db.execute("INSERT INTO emails(kind,item,recipient,request_id) VALUES(?,?,?,?)", (data["kind"], data["item"], to, token))
         return True, 201, JSON
 
-    def books_page(self, member):
+    def books_page(self, member, owner=None):
         # json.dumps quoting is not HTML quoting, so escape for the attribute.
         name = member["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
         page = (ROOT / "index.html").read_text(encoding="utf-8")
-        page = page.replace('<html lang="en">', f'<html lang="en" data-company="{name}" data-role="{member["role"]}"'
+        page = page.replace('<html lang="en">', f'<html lang="en" data-owner="{owner}" data-company="{name}" data-role="{member["role"]}"'
                             + (' data-orders="on"' if self.reads_orders(member["id"]) else "")
                             + (' data-shipments="on"' if self.reads_shipments(member["id"]) else "") + (' data-mail="on">' if self.mail else ">"), 1)
         page = page.replace('src="/', f'src="/c/{member["id"]}/')

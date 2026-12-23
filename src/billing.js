@@ -216,6 +216,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     for (const id of ['repeating','reviewReady']) if (el(id)) el(id).onclick=repeating.list
 
     function panel(heading,body,submit,send) {
+      delete dialog.dataset.draftBill
       dialog.innerHTML=`<div class="bar"><h2>${esc(heading)}</h2><button type="button" id="dismissBill" aria-label="Close">×</button></div>
         <form id="billForm">${body}<p role="alert" id="billError"></p>
         ${submit?`<footer><button class="primary" id="saveBill">${submit}</button></footer>`:''}</form>`
@@ -309,6 +310,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         }
         row.querySelector('button').onclick=()=>{
           if (el('items').childElementCount>1) row.remove()
+          globalThis.suiteDrafts?.save()
           update()
         }
         if (item) {
@@ -347,7 +349,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         update()
       }
       fields.party.onchange=fields.date.onchange=applyContact
-      el('addItem').onclick=()=>add()
+      if (!from && !order) dialog.dataset.draftBill=estimating?'estimate':'new'
+      dialog.updateDraft=update
+      el('addItem').onclick=()=>{add();globalThis.suiteDrafts?.save()}
       if (!from) return add()
       from.items.forEach(add)
       fields.party.value=from.party
@@ -591,6 +595,11 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         update()
       }
       update()
+    }
+    dialog.resumeDraft=(estimate,count)=>{
+      if (readOnly) throw Error()
+      newDoc(estimate)
+      for(let i=1;i<count;i++)el('addItem').onclick()
     }
     el('newDoc').onclick=()=>newDoc(tab===2)
     if (el('letterhead')) el('letterhead').onclick=()=>letterhead()
