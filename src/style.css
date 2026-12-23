@@ -139,6 +139,7 @@ nav button{white-space:nowrap;padding:13px 7px}
 .billing td:nth-child(n+5),.billing th:nth-child(n+5){text-align:right}
 .billing small,#billingDialog small{display:block;color:#526664}
 .billing small.warning{color:#a1382a}
+.shipmentList td small{white-space:normal;overflow-wrap:anywhere}
 .shipmentActions{display:grid;gap:8px;justify-items:end}
 .shipmentActions .link{max-width:145px;white-space:normal;text-align:right}
 .ages table{min-width:800px}
@@ -176,8 +177,26 @@ nav button{font-size:14px;padding:8px 2px}
 .billing{padding:12px}
 .billing td:first-child{min-width:85px}
 .billing td:nth-child(2){min-width:130px}
+.shipmentList table,.shipmentList tbody{display:block}
+/* Keep the column headers available to screen readers. */
+.shipmentList thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.shipmentList tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;margin-bottom:12px;border:1px solid #dce4e2;border-radius:9px}
+.shipmentList td:nth-child(n){min-width:0;width:auto;white-space:normal;padding:0;border:0}
+.shipmentList td:first-child{font-weight:600;color:#10594c}
+.shipmentList td:nth-child(5){grid-area:1/2}
+.shipmentList td span{display:inline-block}
+.shipmentList td[data-label],.shipmentList td:last-child{grid-column:1/-1}
+.shipmentList td[data-label]::before{content:attr(data-label) / "";display:block;color:#526664;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.shipmentList td:last-child:empty{display:none}
+.shipmentActions{display:flex;flex-wrap:wrap}
+.shipmentActions button{flex:1 1 145px;min-height:44px;white-space:normal}
+.shipmentActions .link{flex-basis:100%;max-width:none;text-align:center}
 }
-@media(max-width:500px){.docFields{grid-template-columns:1fr}}
+@media(max-width:500px){
+.docFields{grid-template-columns:1fr}
+#creditItems .applyRow{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 0}
+#creditItems .tick{min-height:44px}
+}
 
 .openRow{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:8px;align-items:center;margin-bottom:6px;overflow-wrap:anywhere}
 #openingDialog h3{margin:20px 0 10px}

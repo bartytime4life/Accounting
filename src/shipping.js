@@ -12,6 +12,11 @@ function shipmentStatus(s) {
 // Units still with the customer that aren't on an invoice. Below zero, they were invoiced and came back.
 const unitsLeft = l => l.sent-l.returned-l.invoiced+l.credited
 
+function shipmentLineSummary(l) {
+  return [`${l.sent} shipped`, `${l.invoiced} invoiced`, l.returned && `${l.returned} came back`,
+    l.credited && `${l.credited} credited`].filter(Boolean).join(' · ')
+}
+
 // The lines a new invoice starts with: whatever left, stayed with the customer and isn't on an invoice yet.
 function linesToInvoice(s) {
   return s.lines.map(l => ({...l,quantity:unitsLeft(l)})).filter(l => l.quantity > 0)
@@ -62,9 +67,9 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
       [s.id,s.party,s.customer,s.reference].join(' ').toLowerCase().includes(query))
     .sort((a,b) => rank.indexOf(a.status)-rank.indexOf(b.status) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   const body = rows.map(s => `<tr><td>${esc(s.id)}${s.reference ? `<small>Their order ${esc(s.reference)}</small>` : ''}</td>
-    <td>${esc(s.party || (s.customer ? `Customer ${s.customer} isn't in these books` : 'No customer given'))}<small>${esc(s.address || '')}</small>${s.problem ? `<small class="warning">${esc(s.problem)}</small>` : ''}</td>
-    <td>${esc(s.date || '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
-    <td>${s.lines.map(l => `${esc(l.description)}<small>${l.sent} shipped · ${l.invoiced} invoiced${l.returned ? ` · ${l.returned} came back` : ''}${l.credited ? ` · ${l.credited} credited` : ''}</small>${
+    <td data-label="Customer">${esc(s.party || (s.customer ? `Customer ${s.customer} isn't in these books` : 'No customer given'))}<small>${esc(s.address || '')}</small>${s.problem ? `<small class="warning">${esc(s.problem)}</small>` : ''}</td>
+    <td data-label="Shipped">${esc(s.date || '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
+    <td data-label="Items">${s.lines.map(l => `${esc(l.description)}<small>${esc(shipmentLineSummary(l))}</small>${
       l.warning ? `<small class="warning">${esc(l.warning)}</small>` : ''}`).join('')}</td>
     <td><span class="${s.status.replace(' ','')}">${s.status}</span>${mixed(s) ? `<small>${shipmentBalances(s)}</small>` : ''}
       ${s.cancelled ? '<small>It is still on an invoice. Void that invoice.</small>' : ''}${s.late ? `<small>Shipped ${s.late} days ago</small>` : ''}${s.closed ? `<small>${esc(s.closed)}</small>` : ''}</td>
@@ -72,7 +77,7 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
       ${s.to_credit ? `<button data-returned="${esc(s.id)}">Credit return</button>` : ''}
       ${s.to_invoice ? `<button data-shipment="${esc(s.id)}">Create invoice</button>` : ''}
       <button class="link" data-close-shipment="${esc(s.id)}">${closeShipmentLabel(s)}</button></div>`}</td></tr>`).join('')
-  return problems+(body ? table(['Shipment','Customer','Shipped','Items','Status',''],body)
+  return problems+(body ? `<div class="shipmentList">${table(['Shipment','Customer','Shipped','Items','Status','Actions'],body)}</div>`
     : `<p class="empty">${shared.shipments.length ? 'No matching shipments.' : 'Nothing has been shipped to customers yet.'}</p>`)
 }
-if (typeof module !== 'undefined') module.exports = {shipmentStatus,linesToInvoice,creditForReturn,shippedWarnings,shipmentList}
+if (typeof module !== 'undefined') module.exports = {shipmentStatus,shipmentLineSummary,linesToInvoice,creditForReturn,shippedWarnings,shipmentList}
