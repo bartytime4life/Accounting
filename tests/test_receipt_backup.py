@@ -22,6 +22,7 @@ class ReceiptBackup(unittest.TestCase):
         self.store = tenancy.Store(self.root / "data", self.root / "copies")
         user = dict(name="Test Owner", email="owner@example.com")
         user["id"] = self.store.register(user["email"], user["name"], "Fictional books only")
+        self.user = user
         self.company = self.store.create_company(user, "Fictional Prairie Orchard")
         self.folder = self.store.backup_dir / self.company
         self.content = b"%PDF-1.4\nFictional invoice\n%%EOF"
@@ -62,3 +63,36 @@ class ReceiptBackup(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
             self.store.back_up(self.company, "safety")
         self.assertEqual(self.store.backups(self.company), [])
+
+    def test_repairing_a_corrupt_source_allows_retry(self):
+        live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
+        live.write_bytes(b"x" * len(self.content))
+        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+            self.store.back_up(self.company)
+        self.assertEqual(self.store.backups(self.company), [])
+        live.write_bytes(self.content)
+        self.store.back_up(self.company)
+        self.assertEqual((self.folder / "files" / self.digest).read_bytes(), self.content)
+
+    def test_recovery_rejects_a_damaged_backup_before_installing_books(self):
+        self.assertEqual(self.store.back_up_due(), [])
+        saved = self.folder / "files" / self.digest
+        saved.write_bytes(b"x" * len(self.content))
+        fresh = tenancy.Store(self.root / "recovered", self.store.backup_dir)
+        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+            fresh.recover()
+        self.assertFalse((fresh.books_dir / f"{self.company}.sqlite3").exists())
+        saved.write_bytes(self.content)
+        self.assertEqual(fresh.recover(), [])
+
+    def test_restore_leaves_live_books_intact_if_an_old_attachment_is_missing(self):
+        name = self.store.back_up(self.company)
+        live = self.store.books_dir / f"{self.company}.sqlite3"
+        with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
+            db.execute("DELETE FROM receipts")
+        (receipts.folder(live) / self.digest).unlink()
+        (self.folder / "files" / self.digest).unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.store.restore(self.company, self.user, name)
+        with closing(sqlite3.connect(live)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM receipts").fetchone()[0], 0)

@@ -575,28 +575,20 @@ class Store:
         finally:
             partial.unlink(missing_ok=True)
 
+    def copy_books(self, source, target, source_files, target_files):
+        """Publish the books only after verifying all their receipts at the destination."""
+        def check_snapshot(db):
+            verify(db)
+            receipts.copy_snapshot(db, source_files, target_files)
+
+        self.copy_verified(source, target, check_snapshot)
+
     def back_up(self, company, kind="daily", protect=None):
         folder = private_dir(self.backup_dir / company)
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
         with self.lock(company):
             source = self.books_dir / f"{company}.sqlite3"
-            files = folder / "files"
-
-            def check_snapshot(db):
-                verify(db)
-                # Publish the database only after all referenced files have been copied and verified.
-                receipts.copy_missing(receipts.folder(source), files)
-                # A scheduled backup may precede the first opening of a pre-attachment book.
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
-                    return
-                for digest, size in db.execute("SELECT DISTINCT hash, size FROM receipts"):
-                    if not re.fullmatch("[0-9a-f]{64}", digest):
-                        raise ValueError("Invalid receipt name.")
-                    path = files / digest
-                    if path.stat().st_size != size or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-                        raise ValueError("Receipt failed verification.")
-
-            self.copy_verified(source, folder / name, check_snapshot)
+            self.copy_books(source, folder / name, receipts.folder(source), folder / "files")
         self.prune(company, protect)
         return name
 
@@ -621,8 +613,7 @@ class Store:
         with self.lock(company):
             safety = self.back_up(company, "safety", protect=name)
             try:
-                self.copy_verified(source, staged, verify)
-                receipts.copy_missing(source.parent / "files", receipts.folder(live))
+                self.copy_books(source, staged, source.parent / "files", receipts.folder(live))
                 # Bring the history forward before upgrading, because an upgrade adds to it.
                 with closing(sqlite3.connect(staged)) as db:
                     db.execute("ATTACH ? AS live", (str(live),))
@@ -675,8 +666,9 @@ class Store:
         for company, name in companies:
             newest = next(iter(self.backups(company)), None)
             if newest:
-                self.copy_verified(self.backup_dir / company / newest["name"], self.books_dir / f"{company}.sqlite3", verify)
-                receipts.copy_missing(self.backup_dir / company / "files", receipts.folder(self.books_dir / f"{company}.sqlite3"))
+                source = self.backup_dir / company / newest["name"]
+                live = self.books_dir / f"{company}.sqlite3"
+                self.copy_books(source, live, source.parent / "files", receipts.folder(live))
             else:
                 missing.append(name)
         # Last, so an interrupted recovery can simply be run again.

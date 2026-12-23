@@ -55,13 +55,32 @@ def write(place, name, content):
         Path(partial).unlink(missing_ok=True)
 
 
-def copy_missing(source, target):
-    """Copy files the target doesn't have. A file's name is its contents, so one that is there is the same."""
-    if source.is_dir():
-        have = {p.name for p in target.iterdir()} if target.is_dir() else set()
-        for path in source.iterdir():
-            if re.fullmatch("[0-9a-f]{64}", path.name) and path.name not in have:
-                write(target, path.name, path.read_bytes())
+def verified_file(path, digest, size):
+    if path.stat().st_size == size:
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() == digest:
+            return content
+    raise ValueError("Receipt failed verification.")
+
+
+def copy_missing(source, target, references):
+    """Only put verified content into the shared store, so a failed copy can be retried."""
+    for digest, size in references:
+        if not (target / digest).exists():
+            write(target, digest, verified_file(source / digest, digest, size))
+
+
+def copy_snapshot(db, source, target):
+    # Scheduled backups can precede the first opening of a pre-attachment book.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
+        return
+    references = db.execute("SELECT DISTINCT hash, size FROM receipts").fetchall()
+    for digest, size in references:
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+            raise ValueError("Invalid receipt name.")
+    copy_missing(source, target, references)
+    for digest, size in references:
+        verified_file(target / digest, digest, size)
 
 
 def save(db, obj, field):
