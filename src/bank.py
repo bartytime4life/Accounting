@@ -87,12 +87,18 @@ def detail(db, s):
     baseline = {r[0] for r in db.execute("""SELECT o.entry FROM opening_items o JOIN statements t
         ON t.id=o.statement WHERE t.code=?""", (code,))}
     used = {key for r in rows for key in r['entries']}
+    # A mistake and the entry that reversed it cancel out, so neither is waiting for the bank.
+    cancelled = {key for r in db.execute("""SELECT r.id, r.entry FROM reversals r JOIN journal j ON j.id=r.id
+        JOIN journal k ON k.id=r.entry WHERE max(j.day,k.day)<=?""", (s['end'],))
+                 if not {r['id'],r['entry']} & (prior | baseline | used) for key in (r['id'],r['entry'])}
     ledger = []
     book = cleared = base = deposits = payments = 0
     for r in db.execute("""SELECT j.id, j.day, j.memo, l.cents FROM journal j JOIN lines l
             ON l.entry=j.id WHERE l.code=? AND j.day<=? ORDER BY j.day,j.id""", (code,s['end'])):
         value, key = r['cents'], r['id']
         book += value
+        if key in cancelled:
+            continue
         if key in prior or key in baseline:
             base += value
             if not first:

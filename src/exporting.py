@@ -39,6 +39,10 @@ SHEETS = (
     ("payments", "Payments of invoices and bills. A payment that covers several has a row for each", """SELECT p.id "Entry", j.day "Date",
         p.document "Invoice or bill entry", d.kind "Kind", d.number "Number", p.code "Cash account", p.cents "$Amount", coalesce(p.reference,'') "Reference"
         FROM payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
+    ("reversals", "Entries that were mistakes and the entry that cancelled each one", 'SELECT entry "Entry", id "Reversed by" FROM reversals ORDER BY id'),
+    ("undone-payments", "Payments that were reversed. They aren't in payments.csv", """SELECT p.id "Entry", j.day "Date", d.kind "Kind",
+        d.number "Number", d.party "Customer or vendor", p.code "Account code", p.cents "$Amount", coalesce(p.reference,'') "Reference"
+        FROM undone_payments p JOIN journal j ON j.id=p.id JOIN documents d ON d.id=p.document ORDER BY j.day,p.id,p.document"""),
     ("credits", "Credits and refunds", """SELECT c.id "Entry", j.day "Date", c.document "Invoice or bill entry", d.kind "Kind", d.number "Number",
         c.reason "Reason", c.cents "$Credit", c.tax "$Sales tax in credit", c.refund "$Refund", coalesce(c.refund_entry,'') "Refund entry",
         coalesce(c.code,'') "Refund account" FROM credits c JOIN journal j ON j.id=c.id JOIN documents d ON d.id=c.document ORDER BY j.day,c.id"""),
@@ -70,7 +74,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts", "bill_orders"}
+         "receipts", "bill_orders", "reversals", "undone_payments"}
 
 
 def cell(value):

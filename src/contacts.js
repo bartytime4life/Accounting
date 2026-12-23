@@ -6,7 +6,7 @@ function contractorTotals(books,year) {
   const inYear = day => day.slice(0,4) === String(year)
   const cards = new Set(books.accounts.filter(a => a.kind === 'Liability').map(a => a.code))
   const vendors = new Map(books.contacts.filter(c => c.kind === 'vendor').map(c => [c.id,{...c,paid:0n,card:0n,payments:[]}]))
-  const linked = new Set()
+  const linked = new Set(books.reversals.flatMap(r => [r.id,r.entry]))
   for (const d of books.documents) {
     linked.add(d.id)
     if (d.void_entry) linked.add(d.void_entry)

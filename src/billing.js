@@ -300,7 +300,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · Order ${esc(lines.get(n).purchase_order)}, line ${lines.get(n).line}`:''}</small></td>
         <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
-        <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td></tr>`).join('')
+        <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td>${readOnly?'':`<td><button type="button" data-undo="${p.id}">Undo</button></td>`}</tr>`).join('')
+      const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${p.day} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
       const credits=d.credits.map(c=>`<tr><td>${c.day}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
@@ -308,7 +309,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}</p>
         ${table(['Description','Qty','Unit price','Amount'],rows)}
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
-        <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount'],payments):'<p>No payments recorded.</p>'}
+        <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount',...(readOnly?[]:[''])],payments):'<p>No payments recorded.</p>'}
+        ${undone?`<h3>Undone payments</h3><ul>${undone}</ul>`:''}
         ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
         ${fileSection(filesOf(d.id),readOnly,esc)}
         ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
@@ -375,6 +377,15 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       'Void '+kind,fields=>['void',{document:d.id,...fields}])
     }
 
+    // Reverses a whole payment, so everything it covered is unpaid again.
+    function undoPayment(id) {
+      const parts=docs.filter(d=>d.payments.some(p=>p.id===id)), paid=parts[0].payments.find(p=>p.id===id)
+      panel('Undo payment',`<p><b>${money(wholes.get(id))}</b> on ${paid.day} · ${esc(names.get(parts[0].contact))} · ${kind}${parts.length>1?'s':''} ${parts.map(d=>esc(d.number)).join(', ')}</p>
+        <p>Use this when the payment was entered by mistake. Ledger adds an entry that reverses it, and ${parts.length>1?`these ${kind}s are`:`this ${kind} is`} unpaid again. Then you can record it correctly. No money moves.${invoice?' To send money back to a customer, use a credit instead.':''}</p>
+        <label>Date of the reversal<input type="date" name="date" required min="${paid.day}" max="${today}" value="${paid.day>(books.closed||'')?paid.day:today}"></label>`,
+      'Undo payment',fields=>['reverse',{entry:id,...fields}])
+    }
+
     // Takes amounts off an invoice or bill. Anything already paid beyond the new balance goes back as a refund.
     function credit(d) {
       const left=d.items.map((i,n)=>BigInt(i.price)*BigInt(i.quantity)-d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((n,c)=>n+BigInt(c.cents),0n))
@@ -416,7 +427,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     function payment(contact,chosen) {
       const unpaid=open.filter(d=>d.contact===contact).sort((a,b)=>(b===chosen)-(a===chosen))
       const first=unpaid.reduce((day,d)=>d.day<day?d.day:day,today), from=chosen?.day||first
-      const used=new Set(books.documents.flatMap(x=>[x.id,...x.payments.map(p=>p.id)]))
+      const used=new Set([...books.documents.flatMap(x=>[x.id,...x.payments.map(p=>p.id)]),...books.reversals.flatMap(r=>[r.id,r.entry])])
       const applied=e=>BigInt(e.lines.find(l=>l.code===control).cents)*(invoice?-1n:1n)
       const covered=e=>unpaid.filter(d=>d.day<=e.day)
       const eligible=books.entries.filter(e=>{
@@ -509,6 +520,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         showEntry(entry)
       }
       if (detail) details(docs.find(d=>d.id===Number(detail)))
+      if (b.dataset.undo) undoPayment(Number(b.dataset.undo))
       if (cancel) voidDoc(docs.find(d=>d.id===Number(cancel)))
       if (pay) {
         const d=docs.find(d=>d.id===Number(pay))

@@ -7,7 +7,7 @@ const bill = (id,contact,payments,extra={}) => ({id,kind:'bill',number:'B'+id,co
 const entry = (id,day,memo,cents,extra={}) => ({id,day,memo,lines:[{code:'1000',cents:String(cents)},{code:'6000',cents:String(-cents)}],...extra})
 const vendor = (id,name,contractor=1) => ({id,kind:'vendor',name,contractor,address:'1 Elm St\nAustin',email:''})
 const books = change => ({accounts:[{code:'1000',kind:'Asset',role:'Cash'},{code:'2100',kind:'Liability',role:'Operating'},{code:'6000',kind:'Expense',role:'Operating'}],
-  contacts:[vendor(1,'Ann Lee'),vendor(2,'Oak Supply',0),{id:3,kind:'customer',name:'Cafe',contractor:0}],documents:[],entries:[],...change})
+  contacts:[vendor(1,'Ann Lee'),vendor(2,'Oak Supply',0),{id:3,kind:'customer',name:'Cafe',contractor:0}],documents:[],entries:[],reversals:[],...change})
 
 test('contractor totals count payments by the date paid and keep cards apart',() => {
   const found = contractorTotals(books({documents:[
@@ -30,7 +30,7 @@ test('the 1099 amount depends on the year',() => {
 test('bank payments that name a contractor are listed when no bill has them',() => {
   const {loose} = contractorTotals(books({documents:[bill(1,1,[pay(2,'2026-02-01',500)])],entries:[
     entry(2,'2026-02-01','Payment · bill B1 · Ann Lee',-500),entry(3,'2026-02-02','Zelle to ANN LEE',-700),entry(4,'2026-02-03','Refund from Ann Lee',700),
-    entry(5,'2025-02-03','Ann Lee',-700),entry(6,'2026-02-03','Oak Supply',-700),entry(7,'2026-01-01','Ann Lee',-700,{opening:true})]}),2026)
+    entry(8,'2026-02-04','Ann Lee',-900),entry(9,'2026-02-04','Reversal of #8 · Ann Lee',900),entry(5,'2025-02-03','Ann Lee',-700),entry(6,'2026-02-03','Oak Supply',-700),entry(7,'2026-01-01','Ann Lee',-700,{opening:true})],reversals:[{id:9,entry:8}]}),2026)
   assert.deepEqual(loose.map(e => [e.id,e.cents]),[[3,700n]])
 })
 
