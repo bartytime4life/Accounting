@@ -1,7 +1,9 @@
 import sqlite3
 import unittest
+from datetime import date
+from tempfile import TemporaryDirectory
 
-from src import app, bank
+from src import app, bank, billing, tenancy
 
 
 class Billing(unittest.TestCase):
@@ -61,6 +63,99 @@ class Billing(unittest.TestCase):
         self.assertEqual(len(app.snapshot(self.db)['entries']),2)
         with self.assertRaises(ValueError):
             app.save(self.db,'/payments',dict(document=1,existing=2))
+
+    def three_invoices(self):
+        for i,number in enumerate(('101','102','103')):
+            app.save(self.db,'/documents',dict(self.invoice,number=number,date=f'2024-01-0{i+1}',request_id=number))
+
+    def test_one_payment_covers_several_invoices(self):
+        self.three_invoices()
+        pay = dict(code='1000',date='2024-01-10',request_id='check',reference='1234',
+                   applies=[dict(document=1,amount='30.50'),dict(document=2,amount='30.50'),dict(document=3,amount='9')])
+        app.save(self.db,'/payments',pay)
+        self.assertEqual(self.balances(),{'1000':7000,'1100':2150,'4100':-9150})
+        books = app.snapshot(self.db)
+        self.assertEqual([[(p['id'],p['cents'],p['reference']) for p in d['payments']] for d in books['documents']],
+                         [[(4,'3050','1234')],[(4,'3050','1234')],[(4,'900','1234')]])
+        self.assertEqual(books['entries'][0]['memo'],'Payment · invoices 101, 102, 103 · Example client')
+        customer = books['documents'][0]['contact']
+        self.assertEqual(billing.statement(self.db,dict(contact=customer,date=date.today().isoformat()),app.field)['balance'],2150)
+        # The bank shows one deposit, and it matches the one entry.
+        bank.request(self.db,dict(code='1000',action='import',start='2024-01-01',end='2024-01-31',opening='0',
+                                  ending='70',order='MDY',csv='Date,Memo,Amount\n01/12/2024,Deposit,70'))
+        bank.request(self.db,dict(code='1000',id=1,action='match',row=1,entry=4))
+        bank.request(self.db,dict(code='1000',id=1,action='undo',row=1))
+        bank.request(self.db,dict(code='1000',id=1,action='match',row=1,entry=4))
+        bank.request(self.db,dict(code='1000',id=1,action='finish'))
+        with self.assertRaisesRegex(ValueError,'cannot be voided'):
+            app.save(self.db,'/void',dict(document=2,date='2024-02-01',request_id='void'))
+
+    def test_one_payment_covers_several_bills(self):
+        for number in ('7','8'):
+            app.save(self.db,'/documents',dict(self.bill,number=number,request_id=number))
+        app.save(self.db,'/payments',dict(code='1000',date='2024-01-10',request_id='check',
+                 applies=[dict(document=1,amount='10'),dict(document=2,amount='10')]))
+        self.assertEqual(self.balances(),{'1000':-2000,'6100':2000})
+
+    def test_payment_already_in_journal_covers_several_invoices(self):
+        self.three_invoices()
+        app.save(self.db,'/entries',dict(date='2024-01-05',description='Deposit',request_id='manual',
+                 lines=[dict(code='1000',debit='40',credit=''),dict(code='1100',debit='',credit='40')]))
+        before = self.balances()
+        with self.assertRaisesRegex(ValueError,'add up'):
+            app.save(self.db,'/payments',dict(existing=4,applies=[dict(document=1,amount='30.50'),dict(document=2,amount='9')]))
+        link = dict(existing=4,applies=[dict(document=1,amount='30.50'),dict(document=2,amount='9.50')])
+        app.save(self.db,'/payments',link)
+        self.assertEqual(self.balances(),before)
+        with self.assertRaisesRegex(ValueError,'unused'):
+            app.save(self.db,'/payments',dict(existing=4,applies=[dict(document=3,amount='40')]))
+
+    def test_split_payment_is_all_or_nothing(self):
+        self.three_invoices()
+        app.save(self.db,'/documents',dict(self.invoice,number='201',party='Someone else',request_id='201'))
+        app.save(self.db,'/documents',self.bill)
+        pay = dict(code='1000',date='2024-01-02',request_id='check')
+        one = dict(document=1,amount='1')
+        for applies,message in [([],'1–200'),('1','1–200'),([one]*2,'once'),([one,dict(document=4,amount='1')],'one customer'),
+                                ([one,dict(document=5,amount='1')],'one customer'),([one,dict(document=2,amount='30.51')],'balance of invoice 102'),
+                                ([one,dict(document=2,amount='0')],'invoice 102'),([one,dict(document=3,amount='1')],'issue date of invoice 103'),
+                                ([one,dict(document=99,amount='1')],'Unknown'),([one,7],'Choose a document')]:
+            with self.subTest(applies=applies), self.assertRaisesRegex(ValueError,message):
+                app.save(self.db,'/payments',dict(pay,applies=applies))
+        self.assertEqual(self.db.execute('SELECT count(*) FROM payments').fetchone()[0],0)
+        self.assertEqual(len(app.snapshot(self.db)['entries']),5)
+
+    def test_long_list_keeps_a_short_description(self):
+        for i in range(30):
+            app.save(self.db,'/documents',dict(self.invoice,number=f'INV-2024-{i}',request_id=str(i)))
+        app.save(self.db,'/payments',dict(code='1000',date='2024-01-10',request_id='check',
+                 applies=[dict(document=i+1,amount='1') for i in range(30)]))
+        self.assertEqual(app.snapshot(self.db)['entries'][0]['memo'],'Payment · 30 invoices · Example client')
+
+    def test_books_with_one_document_per_payment_are_upgraded(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = tenancy.Store(temp.name)
+        user = dict(id=store.register('owner@example.com','Owner','a long enough password'),name='Owner',email='owner@example.com')
+        company = store.create_company(user,'Example')
+        db = store.books(company,user,'/test')
+        self.addCleanup(db.close)
+        db.executescript("""DROP TABLE payments; CREATE TABLE payments(
+            id INTEGER PRIMARY KEY REFERENCES journal(id), document INTEGER NOT NULL REFERENCES documents(id),
+            code TEXT NOT NULL REFERENCES accounts(code), cents INTEGER NOT NULL CHECK(cents>0),
+            reference TEXT COLLATE NOCASE, UNIQUE(document,reference))""")
+        tenancy.install_audit(db)
+        app.save(db,'/documents',self.invoice)
+        app.save(db,'/payments',self.payment)
+        before = app.snapshot(db)
+        for _ in range(2):
+            store.prepare(store.books_dir / f'{company}.sqlite3')
+        self.assertEqual(app.snapshot(db),before)
+        app.save(db,'/documents',dict(self.invoice,number='102',request_id='second'))
+        app.save(db,'/payments',dict(code='1000',date='2024-01-11',request_id='both',
+                 applies=[dict(document=1,amount='20.50'),dict(document=3,amount='30.50')]))
+        tenancy.verify(db)
+        self.assertEqual(db.execute("SELECT count(*) FROM audit WHERE item='payments' AND change='INSERT'").fetchone()[0],3)
 
     def test_invalid_and_duplicate_payments_roll_back(self):
         app.save(self.db,'/documents',self.invoice)

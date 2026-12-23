@@ -1,0 +1,34 @@
+{
+  "version": "0.2.3",
+  "pattern": "^[A-Z]{2,4}-[0-9]{4,9}$",
+  "rules": [
+    "Each record type has its own counter in its owning module.",
+    "A number is never reused, even after a record is cancelled or void.",
+    "Matching between modules is by ID only, never by name."
+  ],
+  "prefixes": {
+    "DS": { "record": "demand_signal", "issuer": "desk" },
+    "MR": { "record": "material_requirement", "issuer": "desk" },
+    "PR": { "record": "requisition", "issuer": "purchasing" },
+    "RFQ": { "record": "request_for_quote", "issuer": "purchasing" },
+    "CT": { "record": "contract", "issuer": "purchasing" },
+    "PO": { "record": "purchase_order", "issuer": "purchasing" },
+    "GR": { "record": "receipt", "issuer": "purchasing" },
+    "VEN": { "record": "vendor", "issuer": "purchasing" },
+    "VI": { "record": "vendor_invoice", "issuer": "ledger" },
+    "PAY": { "record": "payment", "issuer": "ledger" },
+    "JE": { "record": "ledger_posting", "issuer": "ledger" },
+    "BUD": { "record": "budget", "issuer": "ledger" },
+    "CUS": { "record": "customer", "issuer": "ledger" },
+    "AV": { "record": "arrival", "issuer": "shipping" },
+    "SH": { "record": "shipment", "issuer": "shipping" },
+    "RC": { "record": "reconciliation_exception", "issuer": "reconciliation" }
+  },
+  "other_formats": {
+    "item": { "pattern": "^[A-Z0-9_-]{1,20}$", "issuer": "purchasing" },
+    "account": { "pattern": "^[0-9]{3,8}$", "issuer": "ledger" }
+  },
+  "retired": {
+    "INV": "Meant a vendor invoice in purchasing and would be read as a customer invoice in Ledger. Use VI."
+  }
+}

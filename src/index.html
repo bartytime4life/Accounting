@@ -5,23 +5,37 @@
 <title>Ledger · Accounting</title>
 <link rel="stylesheet" href="/style.css">
 <script defer src="/bank.js"></script>
-<script defer src="/aging.js"></script>
+<script defer src="/repeating.js"></script>
+<script defer src="/estimating.js"></script>
+<script defer src="/receipts.js"></script>
+<script defer src="/purchasing.js"></script>
+<script defer src="/shipping.js"></script>
 <script defer src="/billing.js"></script>
+<script defer src="/aging.js"></script>
+<script defer src="/contacts.js"></script>
+<script defer src="/tax.js"></script>
+<script defer src="/opening.js"></script>
+<script defer src="/importing.js"></script>
+<script defer src="/home.js"></script>
+<script defer src="/jobs.js"></script>
+<script defer src="/budgets.js"></script>
 <script defer src="/app.js"></script>
 <header><div class="wrap bar">
 <strong><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#9de3c3"/><path d="M8 7v14h13M13 7v9h8" fill="none" stroke="#133431" stroke-width="2.5"/></svg>Ledger</strong>
-<nav><button>Chart of accounts</button><button>Journal</button><button>Trial balance</button><button>Balance sheet</button><button>Income statement</button><button>Cash flow</button><button>Reconcile</button><button>Invoices</button><button>Bills</button></nav>
+<nav><button data-page="11">Home</button><button data-page="0">Chart of accounts</button><button data-page="1">Journal</button><button data-page="2">Trial balance</button><button data-page="3">Balance sheet</button><button data-page="4">Income statement</button><button data-page="5">Cash flow</button><button data-page="6">Reconcile</button><button data-page="7">Invoices</button><button data-page="8">Bills</button><button data-page="9">Contacts</button><button data-page="10">Sales tax</button><button data-page="12">Budgets</button></nav>
 <span>Local books · USD</span></div></header>
 <main class="wrap">
-<div class="heading"><h1>Chart of accounts</h1><div class="actions"><button id="roles" hidden>Classify accounts</button>
+<div class="heading"><h1>Home</h1><div class="actions"><button id="roles" hidden>Classify accounts</button><button id="closeBooks" hidden>Close books</button>
 <span id="exports" hidden><button id="pdf">↓ PDF</button> <button id="csv">↓ CSV</button></span>
-<button id="create">+ Add account</button> <button class="primary" id="post">+ New entry</button></div></div>
+<button id="exportBooks">Export</button> <button id="import">Import</button> <button id="opening">Opening balances</button> <button id="create">+ Add account</button> <button class="primary" id="post">+ New entry</button></div></div>
 <p role="status" id="status">Loading books…</p>
 <section><div id="filters"><input id="query" type="search" placeholder="Search code or account" aria-label="Search accounts"><select id="kind" aria-label="Filter by account type"></select><span id="count"></span></div>
 <div id="dates" hidden>
   <label>Period<select id="preset"></select></label>
   <label id="startLabel">From<input type="date" id="start" max="9999-12-31"></label>
   <label><span id="endLabel">Through</span><input type="date" id="end" max="9999-12-31"></label>
+  <label id="columnsLabel" hidden>Columns<select id="columns"><option value="">Total</option><option value="months">By month</option><option value="jobs">By job</option></select></label>
+  <label id="findLabel" hidden>Search<input type="search" id="find" placeholder="Description, account or amount"></label>
   <span id="scope" aria-live="polite"></span>
 </div>
 <div id="view"></div></section>
@@ -29,4 +43,6 @@
 <dialog id="modal"><div class="bar"><h2></h2><button id="close" aria-label="Close">×</button></div>
 <form id="editor"></form><p role="alert" id="error"></p></dialog>
 <dialog id="billingDialog"></dialog>
+<dialog id="openingDialog"></dialog>
+<dialog id="importDialog"></dialog>
 </html>

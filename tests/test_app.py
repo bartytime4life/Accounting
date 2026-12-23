@@ -39,6 +39,13 @@ class Books(unittest.TestCase):
                 save(self.db, "/entries", entry(row, ("4000", "", "1")))
         self.assertFalse(snapshot(self.db)["entries"])
 
+    def test_mistyped_years_are_refused(self):
+        for day in ("0206-07-01", "1969-12-31", "2100-01-01"):
+            with self.subTest(day=day), self.assertRaisesRegex(ValueError, "year"):
+                save(self.db, "/entries", dict(self.split, date=day))
+        self.assertFalse(snapshot(self.db)["entries"])
+        save(self.db, "/entries", dict(self.split, date="1970-01-01"))
+
     def test_atomic_failure(self):
         self.split["lines"][-1]["code"] = "9999"
         with self.assertRaises(sqlite3.IntegrityError):

@@ -1,0 +1,4 @@
+{$LEDGER_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy ledger:8766
+}

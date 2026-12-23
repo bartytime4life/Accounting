@@ -1,0 +1,676 @@
+{
+ "version": "0.2.3",
+ "sites": [
+  {
+   "why": "the example file",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level 2 with Microsoft",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 2,
+    "suite": "microsoft",
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level 3 with Google as home",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 3,
+    "suite": "google",
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "UTC time zone",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "UTC",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "three-part time zone",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Indiana/Knox",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "extra fields are ignored",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    },
+    "note": "anything"
+   }
+  },
+  {
+   "why": "a Dropbox switch on",
+   "valid": true,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": true,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "unsupported currency",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "EUR",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "lower-case currency",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "usd",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "site ID with capitals",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "Prairie",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "site ID with a space",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "site ID with a doubled hyphen",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie--test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "empty site ID",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "site ID over 40 characters",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "empty name",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "name over 80 characters",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "name is not text",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": 5,
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "time zone with no region",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "time zone with a space",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/New York",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level 4",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 4,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level as text",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": "1",
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level as true",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": true,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level 1 with a suite",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": "google",
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "level 2 with no suite",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 2,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "unknown suite",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 2,
+    "suite": "apple",
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "missing Dropbox switch",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false
+    }
+   }
+  },
+  {
+   "why": "extra Dropbox switch",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false,
+     "sync": false
+    }
+   }
+  },
+  {
+   "why": "Dropbox switch as text",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": "off"
+    }
+   }
+  },
+  {
+   "why": "Dropbox switches as a list",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "why": "missing spec",
+   "valid": false,
+   "site": {
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "spec without three numbers",
+   "valid": false,
+   "site": {
+    "spec": "2",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "currency": "USD",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  },
+  {
+   "why": "missing currency",
+   "valid": false,
+   "site": {
+    "spec": "0.2.0",
+    "site": "prairie-test",
+    "name": "Prairie Test Cycles",
+    "time_zone": "America/Chicago",
+    "level": 1,
+    "suite": null,
+    "dropbox": {
+     "intake": false,
+     "exports": false,
+     "backup": false,
+     "bridge": false
+    }
+   }
+  }
+ ],
+ "not_an_object": [
+  null,
+  [],
+  "text",
+  7
+ ],
+ "paths": [
+  {
+   "path": "/srv/barta/acme",
+   "synced": false
+  },
+  {
+   "path": "D:\\BartaData\\acme",
+   "synced": false
+  },
+  {
+   "path": "/home/pat/data/site",
+   "synced": false
+  },
+  {
+   "path": "C:\\Users\\Pat\\Documents\\barta",
+   "synced": false
+  },
+  {
+   "path": "/home/pat/dropbox-notes/site",
+   "synced": false
+  },
+  {
+   "path": "/home/pat/Dropbox/barta",
+   "synced": true
+  },
+  {
+   "path": "C:\\Users\\Pat\\Dropbox (Acme)\\barta",
+   "synced": true
+  },
+  {
+   "path": "C:\\Users\\Pat\\OneDrive\\Documents\\barta",
+   "synced": true
+  },
+  {
+   "path": "C:\\Users\\Pat\\OneDrive - Acme Inc\\barta",
+   "synced": true
+  },
+  {
+   "path": "G:\\My Drive\\barta",
+   "synced": true
+  },
+  {
+   "path": "/Users/pat/Google Drive/barta",
+   "synced": true
+  },
+  {
+   "path": "/Users/pat/Library/CloudStorage/GoogleDrive-pat@example.com/barta",
+   "synced": true
+  },
+  {
+   "path": "/Users/pat/Library/CloudStorage/OneDrive-Personal/barta",
+   "synced": true
+  },
+  {
+   "path": "/home/pat/DROPBOX/barta",
+   "synced": true
+  }
+ ]
+}

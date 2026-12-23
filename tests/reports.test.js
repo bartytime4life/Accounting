@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {buildReport, presetDates} = require('../src/app.js')
+const {buildReport, presetDates, monthlyIncome} = require('../src/app.js')
 
 function post(day, debit, credit, cents) {
   return {day, lines:[{code:debit, cents:String(cents)}, {code:credit, cents:String(-cents)}]}
@@ -58,4 +58,20 @@ test('large balances preserve cents and an imbalance stays visible', () => {
     {code:'0',cents:'9007199254740993'}, {code:'1',cents:'-9007199254740992'}
   ]}]})
   assert.equal(r.difference,1n)
+})
+
+test('income by month adds up to the income statement', () => {
+  const {months,rows} = monthlyIncome(books,'2025-12-15','2026-03-10')
+  assert.deepEqual(months,['2025-12','2026-01','2026-02','2026-03'])
+  const row = label => rows.find(r => r.label === label).amounts
+  assert.deepEqual(row('Total revenue'),[501n,2000n,0n,0n,2501n])
+  assert.deepEqual(row('Total expenses'),[0n,501n,3000n,0n,3501n])
+  assert.deepEqual(row('Net income'),[501n,1499n,-3000n,0n,-1000n])
+  assert.equal(row('Net income').at(-1),buildReport(books,'2025-12-15','2026-03-10').income)
+})
+
+test('income by month uses the entries when a date is open, and refuses too many months', () => {
+  assert.deepEqual(monthlyIncome(books).months.length,14)
+  assert.deepEqual(monthlyIncome(books,'2027-01-01','2027-02-01').months,[])
+  assert.equal(monthlyIncome(books,'0001-01-01').rows,null)
 })

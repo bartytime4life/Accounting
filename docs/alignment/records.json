@@ -1,0 +1,38 @@
+{
+  "version": "0.2.3",
+  "note": "Required fields of each record in an outbox file. Modules may add fields; readers ignore fields they do not know.",
+  "common": ["id", "status", "updated_at", "updated_by"],
+  "records": {
+    "demand_signal": ["kind", "item", "qty", "due_date"],
+    "material_requirement": ["item", "qty", "need_date", "release_date", "sources"],
+    "item": ["name", "base_unit", "tracking", "default_vendor", "standard_cost", "currency"],
+    "vendor": ["name", "terms_days"],
+    "stock_balance": ["item", "warehouse", "bin", "qty", "available"],
+    "requisition": ["requester", "lines"],
+    "requisition_line": ["line", "item", "qty", "price", "currency", "mr"],
+    "purchase_order": ["vendor", "requisition", "author", "approvers", "due_date", "lines"],
+    "purchase_order_line": ["line", "item", "qty", "price", "currency", "mr", "received_qty"],
+    "receipt": ["purchase_order", "received_date", "received_by", "lines"],
+    "receipt_line": ["po_line", "item", "qty", "bin"],
+    "arrival": ["kind", "purchase_order", "shipment", "arrived_date", "carrier", "tracking", "lines"],
+    "arrival_line": ["line", "po_line", "item", "qty", "damaged_qty", "lot", "serials"],
+    "shipment": ["kind", "customer", "vendor", "ship_to", "shipped_date", "carrier", "tracking", "lines"],
+    "shipment_line": ["line", "demand_signal", "item", "qty", "stock_module"],
+    "customer": ["name", "address", "terms_days"],
+    "account": ["code", "name", "kind"],
+    "item_account": ["item", "account"],
+    "budget": ["account", "period_start", "period_end", "amount", "currency"],
+    "vendor_invoice": ["vendor", "vendor_number", "invoice_date", "due_date", "total", "currency", "lines"],
+    "vendor_invoice_line": ["line", "description", "qty", "price", "account", "purchase_order", "po_line", "mr"],
+    "match_result": ["vendor_invoice", "line", "ordered_qty", "received_qty", "invoiced_qty", "ordered_price", "invoiced_price", "result"],
+    "payment": ["vendor_invoice", "amount", "currency", "account", "payment_date", "proposed_by", "approved_by"],
+    "ledger_posting": ["posting_date", "memo", "lines", "approved_by", "references"]
+  },
+  "optional": {
+    "demand_signal": ["customer", "price", "currency", "ship_to", "order_reference", "description", "fulfilled_qty", "shipments", "returns"],
+    "arrival_line": ["demand_signal", "description"],
+    "shipment": ["arrival"],
+    "shipment_line": ["description", "purchase_order", "po_line", "lot", "serials"],
+    "receipt": ["arrival"]
+  }
+}

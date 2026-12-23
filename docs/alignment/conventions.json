@@ -1,0 +1,27 @@
+{
+  "version": "0.2.3",
+  "money": {
+    "storage": "integer minor units, for example cents",
+    "currency": "ISO 4217 three-letter code beside every amount",
+    "per_site": "one currency per site; every import checks it",
+    "supported_now": ["USD"],
+    "rounding": "half a minor unit rounds up"
+  },
+  "quantity": {
+    "storage": "whole numbers in the item's base unit",
+    "fractions": "give the item a smaller base unit, for example grams"
+  },
+  "dates": {
+    "business_date": "YYYY-MM-DD in the site time zone",
+    "timestamp": "UTC, ISO 8601, ending in Z",
+    "site_time_zone": "one IANA name in site.json, for example America/Chicago"
+  },
+  "weeks": {
+    "start": "Monday",
+    "exchange": "a week is sent as its Monday date, never as a relative number"
+  },
+  "names": {
+    "comparison": "ignore capitals and repeated spaces",
+    "use": "for display and search only; records are matched by ID"
+  }
+}

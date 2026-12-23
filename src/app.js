@@ -50,7 +50,8 @@ function cashFlow(books, start='', end='') {
       else other.push(l)
     }
     closing += net
-    if (e.day < start) { opening += net; continue }
+    // Balances brought from another system are where cash began, not money received.
+    if (e.day < start || e.opening) { opening += net; continue }
     if (!net) continue
     // Opposing noncash legs can include gains, trade-ins or unrelated offsets.
     // Do not manufacture gross receipts and payments from those legs.
@@ -69,6 +70,19 @@ function cashFlow(books, start='', end='') {
 function decimal(n) {
   const a = n < 0n ? -n : n
   return (n < 0n ? '-' : '') + a/100n + '.' + String(a%100n).padStart(2,'0')
+}
+
+// Everything about an entry that the Journal search looks at.
+function entryText(entry, names) {
+  return ['#'+entry.id,entry.day,entry.memo,...entry.lines.flatMap(l => {
+    const cents = BigInt(l.cents)
+    return [l.code,names.get(l.code),decimal(cents < 0n ? -cents : cents)]
+  })].join(' ').toLowerCase()
+}
+
+// Search words, with amounts written the way entryText has them.
+function searchWords(raw) {
+  return raw.toLowerCase().replace(/\$(?=\d)/g,'').replace(/(\d),(?=\d{3})/g,'$1').split(/\s+/).filter(Boolean)
 }
 
 // Render, download and print from the same signed, integer-cent rows.
@@ -128,6 +142,55 @@ function financialRows(page, report, flow) {
   return rows
 }
 
+// The income statement with a column for each month, then the total. A first or last month may be part of one.
+function monthlyIncome(books, start='', end='') {
+  const {entries,accounts} = buildReport(books,start,end), months = []
+  if (entries.length) {
+    const days = entries.map(e => e.day).sort(), last = (end || days.at(-1)).slice(0,7)
+    let [y,m] = (start || days[0]).slice(0,7).split('-').map(Number)
+    // Stop at 60 so a mistyped year can't draw thousands of columns.
+    for (let month; months.length <= 60 && (month = String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')) <= last; m === 12 ? (y++, m = 1) : m++) months.push(month)
+  }
+  if (months.length > 60) return {months,rows:null}
+  const at = new Map(months.map((month,i) => [month,i]))
+  return {months,rows:incomeColumns(entries,accounts,months.length,e => at.get(e.day.slice(0,7)))}
+}
+
+// The income statement with a column for each job that has something in the period, then anything on no job.
+function jobIncome(books, start, end, on) {
+  const {entries,accounts} = buildReport(books,start,end), kinds = new Map(accounts.map(a => [a.code,a.kind]))
+  const counts = entries.filter(e => e.lines.some(l => ['Revenue','Expense'].includes(kinds.get(l.code))))
+  const used = new Set(counts.map(e => on.get(e.id))), jobs = books.jobs.filter(j => used.has(j.id))
+  const at = new Map(jobs.map((j,i) => [j.id,i]))
+  return {jobs:jobs.map(j => j.name),rows:incomeColumns(counts,accounts,jobs.length+1,e => at.get(on.get(e.id)) ?? jobs.length)}
+}
+
+// Income statement rows with an amount for each column and the total. column says where an entry goes.
+function incomeColumns(entries, accounts, count, column) {
+  const blank = () => Array(count+1).fill(0n)
+  const sums = new Map(accounts.filter(a => a.kind === 'Revenue' || a.kind === 'Expense').map(a => [a.code,blank()]))
+  for (const e of entries) for (const l of e.lines) {
+    const sum = sums.get(l.code)
+    if (!sum) continue
+    sum[column(e)] += BigInt(l.cents)
+    sum[count] += BigInt(l.cents)
+  }
+  const rows = [], net = blank()
+  for (const [kind,label] of [['Revenue','Revenue'],['Expense','Expenses']]) {
+    const total = blank()
+    rows.push({style:'group',label,code:'',amounts:null})
+    for (const a of accounts) {
+      if (a.kind !== kind || !sums.get(a.code).some(Boolean)) continue
+      const amounts = sums.get(a.code).map(n => kind === 'Revenue' ? -n : n)
+      amounts.forEach((n,i) => { total[i] += n; net[i] += kind === 'Revenue' ? n : -n })
+      rows.push({style:'item',label:a.name,code:a.code,amounts})
+    }
+    rows.push({style:'subtotal',label:'Total '+label.toLowerCase(),code:'',amounts:total})
+  }
+  rows.push({style:'total',label:'Net income',code:'',amounts:net})
+  return rows
+}
+
 function exportData(title,period,rows,note='') {
   const trial = title === 'Trial balance'
   const headers = ['Code','Description',...(trial ? ['Debit','Credit'] : ['Amount'])]
@@ -154,13 +217,14 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, exportData, csvText}
+if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
   const ranges = ['Year to date','Month to date','Last month','Last year','All dates','Custom']
   const cutoffs = ['Today','Last month end','Last year end','All dates','Custom']
   const periods = [null, presetDates('All dates'), presetDates('Today'), presetDates('Today'), presetDates('Year to date'), presetDates('Year to date')]
+  periods[10] = presetDates('Year to date')
 
   function describe(period) {
     if (!period || (!period.start && !period.end)) return 'All dates'
@@ -185,6 +249,16 @@ function startLedger() {
       : '<table class="statement"><tbody>'+body+'</tbody></table>'
   }
 
+  function columnTable(heads,rows,by) {
+    const signed = n => n < 0n ? '('+money(-n)+')' : n ? money(n) : '—'
+    const body = rows.map(({style,label,code,amounts}) => style === 'group'
+      ? '<tr class="group"><th scope="rowgroup">'+label+'</th><td colspan="'+(heads.length+1)+'"></td></tr>'
+      : '<tr class="'+style+'"><th scope="row">'+(code ? '<button type="button" class="link" data-code="'+code+'">'+escapeText(label)+'</button>' : label)+'</th>'
+        + amounts.map(n => '<td>'+signed(n)+'</td>').join('')+'</tr>').join('')
+    return '<div class="scroll" tabindex="0" role="region" aria-label="Income statement by '+by+'"><table class="statement months"><thead><tr><th scope="col">Account</th>'
+      + [...heads,'Total'].map(h => '<th scope="col">'+escapeText(h)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+  }
+
   let download
   async function exportReport(format,data=download,period=periods[page]) {
     if (!data) return
@@ -193,7 +267,7 @@ function startLedger() {
     try {
       let blob
       if (format === 'pdf') {
-        const response = await fetch('/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
         if (!response.ok) throw Error(await response.json())
         blob = await response.blob()
       } else blob = new Blob(['\uFEFF',csvText(data)],{type:'text/csv;charset=utf-8'})
@@ -209,35 +283,119 @@ function startLedger() {
 
   const $ = selector => document.querySelector(selector)
   const form = $('#editor'), modal = $('#modal')
-  let books, names, report, page = 0
+  let books, names, plainNames, texts, report, page = 11
   const escapeText = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const money = n => '$' + (n / 100n).toLocaleString('en-US') + '.' + String(n % 100n).padStart(2,'0')
   const sides = n => '<td>' + (n > 0n ? money(n) : '—') + '</td><td>' + (n < 0n ? money(-n) : '—') + '</td>'
   const options = list => list.map(x => '<option>' + escapeText(x) + '</option>').join('')
   const table = (heads, rows) => '<div class="scroll"><table class="' + (heads[2] === 'Debit' ? 'amounts' : '') + '"><thead><tr>' + heads.map(h => '<th>'+h+'</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+  function startDrafts() {
+    const {owner, role} = document.documentElement.dataset
+    if (role && !owner) return
+    const root = () => document.querySelector('dialog[open]')
+    globalThis.suiteDrafts?.start(['Ledger', location.pathname, owner, role], {
+      active: () => !!books,
+      root,
+      context() {
+        const box = root()
+        return {page, title:box.querySelector('h2')?.textContent, billing:box.dataset.draftBill,
+          count:box.querySelectorAll('#lines .line,.docItem').length, request:box === modal ? form.dataset.token : null}
+      },
+      open(d) {
+        if (root() || !Number.isInteger(d.count) || d.count > 1000) return false
+        if (d.billing && [7,8].includes(d.page)) {
+          page = d.page
+          render()
+          const bill = $('#billingDialog')
+          bill.resumeDraft(d.billing === 'estimate', d.count)
+        } else if (d.title === 'New journal entry') {
+          $('#post').onclick()
+          for (let n=2; n<d.count; n++) addLine()
+          if (d.request) form.dataset.token = d.request
+        } else if (d.title === 'Add account') $('#create').onclick()
+        else if (d.title === 'Cash flow classifications') $('#roles').onclick()
+        else if (d.title === 'Close books' && (!role || role === 'owner')) $('#closeBooks').onclick()
+        else return false
+        return true
+      },
+      after() {
+        if ($('#lines')) update()
+        if ($('#billingDialog')?.open) $('#billingDialog').updateDraft?.()
+      }
+    })
+  }
+  if (globalThis.suiteDrafts) {
+    const closed = new MutationObserver(changes => {
+      if (changes.some(change => !change.target.open) && !document.querySelector('dialog[open][id]'))
+        globalThis.suiteDrafts.discard()
+    })
+    for (const box of document.querySelectorAll('dialog[id]'))
+      closed.observe(box, {attributes:true,attributeFilter:['open']})
+  }
   async function load() {
     try {
-      const response = await fetch('/books')
+      const response = await fetch('books')
       if (!response.ok) throw Error()
       books = await response.json()
+      plainNames = new Map(books.accounts.map(a => [a.code, a.name]))
+      texts = new WeakMap()
       names = new Map(books.accounts.map(a => [a.code, escapeText(a.name)]))
       $('#kind').innerHTML = '<option value="">All types</option>' + options(books.types)
       $('#status').textContent = ''
       render()
+      document.dispatchEvent(new Event('booksready'))
+      startDrafts()
     } catch {
       $('#status').textContent = 'Unable to refresh books. Check the server and reload before posting.'
     }
   }
 
-  function historyRows(code,id) {
-    const entries = report.entries.filter(e => id ? e.id === id : !code || e.lines.some(l => l.code === code))
+  const accountEntries = code => report.entries.filter(e => e.lines.some(l => l.code === code))
+
+  // Drawing years of entries at once takes seconds, so show the newest and add more on request.
+  function journalEntries() {
+    const words = searchWords($('#find').value)
+    if (!words.length) return report.entries
+    return report.entries.filter(e => {
+      if (!texts.has(e)) texts.set(e,entryText(e,plainNames))
+      return words.every(word => texts.get(e).includes(word))
+    })
+  }
+
+  function batch(code,from=0,size=100) {
+    const entries = code ? accountEntries(code) : journalEntries(), left = entries.length-from-size
+    return articles(entries.slice(from,from+size)) + (left > 0 ? '<button type="button" class="more" data-more="'+(from+size)+'" data-of="'+code+'">Show '
+      + Math.min(left,size)+' more · '+left.toLocaleString('en-US')+' left</button>' : '')
+  }
+
+  function showMore(button,size) {
+    const {more,of} = button.dataset
+    button.insertAdjacentHTML('afterend',batch(of,Number(more),size))
+    const next = button.nextElementSibling
+    button.remove()
+    return next
+  }
+
+  // Entries that belong to something else are corrected there. Bank matches are checked by the server.
+  function corrections() {
+    const back = new Map(), locked = new Set(books.documents.flatMap(d => [d.id,d.void_entry,...d.payments.map(p => p.id),...d.credits.flatMap(c => [c.id,c.refund_entry])]))
+    for (const {id,entry} of books.reversals) {
+      back.set(entry,'Reversed by #'+id)
+      back.set(id,'Reverses #'+entry)
+    }
+    return e => back.has(e.id) ? ' <small class="reversed">'+back.get(e.id)+'</small>'
+      : e.opening || locked.has(e.id) || document.documentElement.dataset.role === 'accountant' ? '' : ' <button type="button" class="link" data-reverse="'+e.id+'">Reverse</button>'
+  }
+
+  function articles(entries) {
+    const correct = corrections()
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
-      return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
+      return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+correct(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
-  const bankPanel = createBankPanel({escapeText,money,table,record(code,row) {
+  const bankPanel = createBankPanel({escapeText,money,table,load,record(code,row) {
     $('#post').click()
     form.elements.date.value=row.day
     form.elements.description.value=row.memo.slice(0,200)
@@ -250,22 +408,60 @@ function startLedger() {
     otherLine.children[0].focus()
     update()
   }})
-  const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,exportReport,
-    showEntry:id=>openPanel('Journal entry #'+id,historyRows(null,Number(id)))})
+  const showEntry = id => openPanel('Journal entry #'+id,articles(report.entries.filter(e => e.id === Number(id))))
+  const billingPanel = createBillingPanel({exportReport,escapeText,money,decimal,table,load,
+    showEntry})
+  const contactsPanel = createContactsPanel({escapeText,money,table,load,jobs:createJobsPanel({escapeText,money,table,load})})
+  const budgetsPanel = createBudgetsPanel({escapeText,money,decimal,table,load})
+  const taxPanel = createTaxPanel({escapeText,money,load,pay(amount) {
+    $('#post').click()
+    form.elements.description.value = 'Sales tax payment'
+    const [owed,cash] = $('#lines').children
+    owed.children[0].value = '2200'
+    owed.children[1].value = cash.children[2].value = decimal(amount)
+    cash.children[0].focus()
+    update()
+  }})
+  const openOpening = createOpeningPanel({escapeText,money,decimal,load,getBooks:()=>books})
+  $('#opening').onclick = () => openOpening()
+  const openImport = createImportPanel({escapeText,money,decimal,load,getBooks:()=>books,openOpening})
+  $('#import').onclick = () => openImport()
+  const homePanel = createHomePanel({escapeText,money,go(to) {
+    if (to === 'import' || to === 'opening') return $('#'+to).click()
+    document.querySelector('nav [data-page="'+to+'"]').click()
+  }})
   function render() {
     $('#exports').hidden = true
     download = null
     $('#roles').hidden = page !== 5
-    document.querySelectorAll('nav button').forEach((button,i) => {
-      button.classList.toggle('active', i === page)
-      if (i === page) $('h1').textContent = button.textContent
+    $('#closeBooks').hidden = page !== 1 || !['owner',undefined].includes(document.documentElement.dataset.role)
+    document.querySelectorAll('nav button').forEach(button => {
+      const current = Number(button.dataset.page) === page
+      button.classList.toggle('active', current)
+      if (current) $('h1').textContent = button.textContent
     })
     $('#filters').hidden = page !== 0
-    $('#create').hidden = page !== 0
+    $('#exportBooks').hidden = $('#create').hidden = $('#opening').hidden = $('#import').hidden = page !== 0
     const period = periods[page]
     $('#dates').hidden = !period
+    $('#findLabel').hidden = page !== 1
+    $('#columnsLabel').hidden = page !== 4
+    $('#pdf').hidden = false
     $('#post').hidden = page >= 7
-    if (page >= 7) {
+    if (page === 11) {
+      report = buildReport(books)
+      homePanel($('#view'), books)
+      return
+    }
+    if (page === 9) {
+      contactsPanel($('#view'), books)
+      return
+    }
+    if (page === 12) {
+      budgetsPanel($('#view'), books)
+      return
+    }
+    if (page === 7 || page === 8) {
       report = buildReport(books)
       billingPanel($('#view'), books, page === 7 ? 'invoice' : 'bill')
       return
@@ -293,6 +489,29 @@ function startLedger() {
     if (period) {
       $('#scope').textContent = describe(period) + ' · ' + report.entries.length + (report.entries.length === 1 ? ' entry' : ' entries')
     }
+    if (page === 10) {
+      const rows = taxRows(taxReport(books,period.start,period.end))
+      download = exportData('Sales tax report',describe(period),rows,taxNote)
+      $('#exports').hidden = false
+      taxPanel($('#view'), books, period, statement(rows))
+      return
+    }
+    if (page === 4 && $('#columns').value) {
+      const by = $('#columns').value === 'jobs' ? 'job' : 'month'
+      const {months,jobs,rows} = by === 'job' ? jobIncome(books,period.start,period.end,entryJobs(books)) : monthlyIncome(books,period.start,period.end)
+      if (!rows || months && !months.length || jobs && !jobs.length) {
+        $('#view').innerHTML = '<p class="empty">'+(!rows ? 'Choose a period of five years or less to see it by month.' : jobs ? 'Nothing in this period is on a job. Add jobs under Contacts.' : 'No entries in this period.')+'</p>'
+        return
+      }
+      const heads = jobs ? [...jobs,'No job'] : months.map(m => new Date(m+'-01T00:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'short',timeZone:'UTC'}))
+      const safe = text => /^\s*[=+@-]/.test(text) ? "'"+text : text
+      download = {title:'Income statement by '+by,period:describe(period),note:'',headers:['Code','Description',...(jobs ? heads.map(h => '"'+safe(h).replaceAll('"','""')+'"') : months),'Total'],
+        rows:rows.map(r => ({style:r.style,values:[r.code,r.label,...(r.amounts?.map(decimal) ?? Array(heads.length+1).fill(''))]}))}
+      $('#exports').hidden = false
+      $('#pdf').hidden = true // Too many columns for the page.
+      $('#view').innerHTML = columnTable(heads,rows,by)
+      return
+    }
     if (page >= 2) {
       const flow = page === 5 ? cashFlow(books,period.start,period.end) : null
       if (flow && !flow.cash.length) {
@@ -313,7 +532,9 @@ function startLedger() {
       return
     }
     if (page === 1) {
-      $('#view').innerHTML = historyRows()
+      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+books.closed+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      const shown = journalEntries().length
+      if (shown !== report.entries.length) $('#scope').textContent = describe(period) + ' · ' + shown + ' of ' + report.entries.length + ' entries'
       return
     }
     const query = $('#query').value.trim().toLowerCase()
@@ -346,6 +567,7 @@ function startLedger() {
       + '<button type="button" aria-label="Remove line">×</button>'
     row.lastElementChild.onclick = () => {
       if ($('#lines').childElementCount > 2) row.remove()
+      globalThis.suiteDrafts?.save()
       update()
     }
     $('#lines').append(row)
@@ -386,17 +608,49 @@ function startLedger() {
       + '<label>Description<input required maxlength="200" name="description" placeholder="What happened?"></label>'
       + '<div class="line"><b>Account</b><b>Debit</b><b>Credit</b></div><div id="lines"></div>'
       + '<button type="button" id="add">+ Add line</button><p id="totals" aria-live="polite"></p>', 'Post entry')
-    $('#add').onclick = addLine
+    $('#add').onclick = () => { addLine(); globalThis.suiteDrafts?.save() }
     $('#lines').oninput = update
     addLine()
     addLine()
+  }
+  function reverseEntry(id) {
+    const e = books.entries.find(e => e.id === id), now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+    form.dataset.token = crypto.randomUUID()
+    openPanel('Reverse entry #'+id,'<p><b>'+e.day+'</b> '+escapeText(e.memo)+'</p><p>Use this for a mistake. Ledger adds a second entry that cancels this one, and both stay in the journal. Then post the correct entry.</p>'
+      + '<label>Date of the reversal<input type="date" name="date" id="reverseDate" data-entry-id="'+id+'" required min="'+e.day+'" max="'+(e.day > today ? e.day : today)+'" value="'+(e.day > (books.closed || '') ? e.day : today)+'"></label>','Reverse entry')
   }
   $('#create').onclick = () => openPanel('Add account',
     '<label>Code<input required name="code" pattern="[0-9]{3,8}" placeholder="3–8 digits"></label>'
     + '<label>Account name<input required name="name" maxlength="80"></label>'
     + '<label>Type<select name="kind" required><option value="">Choose type</option>'+options(books.types)+'</select></label>', 'Save account')
+  $('#exportBooks').onclick = async event => {
+    const button = event.target, {company} = document.documentElement.dataset, now = new Date()
+    button.disabled = true
+    $('#status').textContent = ''
+    try {
+      const response = await fetch('export',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      if (!response.ok) throw Error(await response.json())
+      const a = document.createElement('a')
+      a.download = ['Books',company,new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g,'-')+'.zip'
+      a.href = URL.createObjectURL(await response.blob())
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href),30000)
+    } catch (error) {
+      $('#status').textContent = 'Could not export the books. '+(error instanceof TypeError ? 'Check your connection and try again.' : error.message)
+    } finally { button.disabled = false }
+  }
   $('#pdf').onclick = () => exportReport('pdf')
   $('#csv').onclick = () => exportReport('csv')
+  $('#closeBooks').onclick = () => {
+    const now = new Date(), lastMonth = new Date(Date.UTC(now.getFullYear(),now.getMonth(),0)).toISOString().slice(0,10)
+    const closed = books.closed
+    openPanel('Close books','<p>'+(closed ? 'The books are closed through <b>'+closed+'</b>. Choose a later date to close more, or an earlier one to reopen what came after it.'
+        : 'Closing keeps finished months from changing, for example after you file taxes. Reconcile your bank accounts and check your reports first.')+'</p>'
+      + '<label>Close through<input type="date" name="through" id="through" required value="'+(closed > lastMonth ? closed : lastMonth)+'"></label>'
+      + '<p>Entries, invoices, bills and payments dated on or before this day will be refused. You can reopen the books at any time, and the change history records it.</p>','Close books')
+    // Last, because pressing Enter in the date uses the form's first button.
+    if (closed) form.querySelector('footer').insertAdjacentHTML('beforeend',' <button id="reopen" formnovalidate>Reopen all</button>')
+  }
   $('#roles').onclick = () => {
     const controls = books.accounts.map(a => {
       const choices = ['Operating','Investing','Financing','Review']
@@ -411,17 +665,17 @@ function startLedger() {
     if (code) {
       event.preventDefault()
       openPanel(code+' · '+books.accounts.find(a => a.code === code).name,
-        '<p>'+describe(periods[page])+'</p>'+historyRows(code))
+        '<p>'+describe(periods[page])+'</p>'+batch(code))
     }
   })
   $('#close').onclick = () => modal.close()
   $('#view').onclick = event => {
     const id = event.target.closest('button')?.dataset.entry
-    if (id) return openPanel('Journal entry #'+id,historyRows(null,Number(id)))
+    if (id) return showEntry(id)
     const code = event.target.closest("button")?.dataset.code
     if (code) {
       const title = code+' · '+books.accounts.find(a => a.code === code).name
-      openPanel(title, '<p>'+describe(periods[page])+'</p>'+historyRows(code))
+      openPanel(title, '<p>'+describe(periods[page])+'</p>'+batch(code))
     }
     if (event.target.id === 'earnings') {
       openPanel('Cumulative earnings', '<p>'+describe(periods[page])+'</p>'+statement(financialRows(4,report)))
@@ -431,18 +685,22 @@ function startLedger() {
     event.preventDefault()
     const entry = !!$('#lines')
     const payload = Object.fromEntries(new FormData(form))
+    if (event.submitter.id === 'reopen') payload.through = null
+    const reverse = $('#reverseDate')
+    if (reverse) Object.assign(payload, {entry:Number(reverse.dataset.entryId), request_id:form.dataset.token})
     if (entry) Object.assign(payload, {lines:lines(), request_id:form.dataset.token})
     event.submitter.disabled = true
     try {
-      const response = await fetch(entry ? '/entries' : $('#flowRoles') ? '/flows' : '/accounts', {
+      const response = await fetch(entry ? 'entries' : reverse ? 'reverse' : $('#flowRoles') ? 'flows' : $('#through') ? 'close' : 'accounts', {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       })
       if (!response.ok) {
         $('#error').textContent = await response.json()
         return
       }
+      globalThis.suiteDrafts?.discard()
       modal.close()
-      $('#query').value = ''
+      $('#query').value = $('#find').value = ''
       if (entry && page !== 6) {
         page = 1
         periods[1] = presetDates('All dates')
@@ -454,9 +712,10 @@ function startLedger() {
       event.submitter.disabled = false
     }
   }
-  document.querySelectorAll('nav button').forEach((button,i) => button.onclick = () => {
-    if (books) { page = i; render() }
+  document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
+    if (books) { page = Number(button.dataset.page); render() }
   })
+  $('#columns').onchange = render
   $('#preset').onchange = event => {
     const value = event.target.value
     if (value === 'Custom') periods[page].preset = value
@@ -477,6 +736,17 @@ function startLedger() {
       render()
     }
   }
-  $('#query').oninput = $('#kind').onchange = render
+  $('#query').oninput = $('#kind').onchange = $('#find').oninput = render
+  document.addEventListener('click', event => {
+    const reverse = event.target.closest('[data-reverse]')
+    if (reverse) return reverseEntry(Number(reverse.dataset.reverse))
+    const button = event.target.closest('[data-more]')
+    if (!button) return
+    const next = showMore(button)
+    next.tabIndex = -1
+    next.focus({preventScroll:true})
+  })
+  // Paper has no button to press, so print everything.
+  window.addEventListener('beforeprint', () => document.querySelectorAll('[data-more]').forEach(button => showMore(button,Infinity)))
   load()
 }

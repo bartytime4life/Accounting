@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {buildReport,cashFlow,financialRows,exportData,csvText} = require('../src/app.js')
+const {buildReport,cashFlow,financialRows,exportData,csvText,entryText,searchWords} = require('../src/app.js')
 const accounts = [
   ['1000','Checking','Asset','Cash'],['1010','Till','Asset','Cash'],
   ['1500','Equipment','Asset','Investing'],['2000','Loan','Liability','Financing'],
@@ -16,6 +16,15 @@ add('2026-01-02','Noncash purchase',{1500:5000,2000:-5000})
 add('2026-01-03','Sales, "January"',{1000:12345,4000:-12345})
 add('2026-01-31','Split',{1000:-9000,1500:3000,6000:5000,2000:1000})
 add('2026-02-01','Future',{1000:300,4000:-300})
+test('opening balances are beginning cash, not activity', () => {
+  const start = {day:'2026-06-30',id:1,opening:true,lines:[{code:'1000',cents:'10000'},{code:'2000',cents:'-10000'}]}
+  const flow = cashFlow({accounts,entries:[start]},'2026-01-01','2026-12-31')
+  assert.equal(flow.opening,10000n)
+  assert.equal(flow.closing,10000n)
+  assert.ok([...flow.groups.values()].every(g => !g.length))
+  assert.equal(cashFlow({accounts,entries:[start]},'2026-01-01','2026-06-29').opening,0n)
+})
+
 const books = {accounts,entries}
 const dates = ['2026-01-01','2026-01-31']
 const flow = cashFlow(books,...dates)
@@ -57,3 +66,15 @@ if (process.argv.includes('--sample')) {
     fs.writeFileSync('exports/'+i+'.csv',csvText(data))
   }
 }
+
+test('journal search finds descriptions, accounts and amounts', () => {
+  const names = new Map(accounts.map(a => [a.code,a.name]))
+  const found = query => entries.filter(e => searchWords(query).every(w => entryText(e,names).includes(w))).map(e => e.memo)
+  assert.deepEqual(found('JANUARY'),['Sales, "January"'])
+  assert.deepEqual(found('$1,000.00'),['Borrowing'])
+  assert.deepEqual(found('90.00 rent'),['Split'])
+  assert.deepEqual(found('2026-01 till'),['Transfer'])
+  assert.deepEqual(found('#6'),['Future'])
+  assert.deepEqual(found('rent borrowing'),[])
+  assert.equal(found('  ').length,entries.length)
+})

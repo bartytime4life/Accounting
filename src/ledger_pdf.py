@@ -15,6 +15,8 @@ for font, filename, fallback in [('Regular', 'arial.ttf', 'Vera.ttf'),
                                   ('Bold', 'arialbd.ttf', 'VeraBd.ttf')]:
     path = Path('C:/Windows/Fonts') / filename
     if not path.exists():
+        path = Path('/usr/share/fonts/truetype/dejavu') / fallback.replace('VeraBd', 'DejaVuSans-Bold').replace('Vera.', 'DejaVuSans.')
+    if not path.exists():
         path = Path(reportlab.__file__).parent / 'fonts' / fallback
     pdfmetrics.registerFont(TTFont(font, str(path)))
 
@@ -41,7 +43,7 @@ def number(value):
 
 
 def render_pdf(data):
-    if not isinstance(data, dict) or data.get('title') not in (
+    if not isinstance(data, dict) or data.get('title') not in ('Sales tax report', 
             'Trial balance', 'Income statement', 'Balance sheet', 'Cash flow statement',
             'Receivables aging', 'Payables aging'):
         raise ValueError('Invalid report.')
