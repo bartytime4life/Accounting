@@ -1,5 +1,6 @@
 """Shares records with the other apps, as described in docs/alignment/outbox.md: the bills for Purchasing Manager's
-orders, so it can show which are billed and paid, and customers, which sharing.py supplies. Only bills for its orders are shared.
+orders, so it can show which are billed and paid, the payments on those bills, which Operations checks against them, and
+customers, which sharing.py supplies. Bills without an order, and their payments, are not shared.
 
 The files are the only record of what was shared, so a restored or replaced set of books can't disagree with them:
 whatever differs is published as a new version.
@@ -23,8 +24,14 @@ else:
 
 SPEC = "0.2.3"
 KIND = "vendor_invoice"
-PREFIXES = {KIND: "VI", "customer": "CUS"}
+PAYMENT = "payment"
+PREFIXES = {KIND: "VI", PAYMENT: "PAY", "customer": "CUS"}
 CURRENCY = "USD"
+
+
+def stable(*parts):
+    """A key that stays the same for as long as the record exists. Journal numbers can be used again after a restore."""
+    return hashlib.sha256(" ".join(parts).encode()).hexdigest()[:24]
 
 
 def bills(db, company, shared):
@@ -48,20 +55,36 @@ def bills(db, company, shared):
         balance = d["total"] - d["paid"] - d["credited"]
         status = ("void" if d["void_entry"] else "paid" if balance <= 0 else "partially_paid" if d["paid"] > 0
                   else "on_hold" if short and any(w["short"] is None for w in short) else "awaiting_delivery" if short else "approved")
-        key = hashlib.sha256(f"{company} {d['request_id']}".encode()).hexdigest()[:24]
+        key = stable(company, d["request_id"])
         found[key] = dict(status=status, vendor=d["vendor"], vendor_number=d["number"], invoice_date=d["day"], due_date=d["due"],
                           total=d["total"], tax=d["tax"], paid=d["paid"], credited=d["credited"], currency=CURRENCY, lines=lines, key=key)
     return found
 
 
-def numbered(found, last):
-    """The bills to share by number. A bill these books no longer have, for example after a restore, is withdrawn."""
-    ids, number = {record["key"]: key for key, (_, record) in last.items()}, max((int(key[3:]) for key in last), default=0)
+def payments(db, company):
+    """Every payment on a bill for an order. One that covers several bills is shared once for each, with the part it paid.
+    vendor_invoice holds the bill's key until share() knows its number. Nobody approves payments in Ledger, so approved_by is empty."""
+    found = {}
+    for p in db.execute("""SELECT p.*, j.day, j.request_id, b.request_id bill,
+            EXISTS(SELECT 1 FROM bank_matches m JOIN statements s ON s.id=m.statement
+                   WHERE m.entry=p.id AND s.code=p.code AND s.finished IS NOT NULL) cleared
+            FROM (SELECT id,document,code,cents,0 undone FROM payments UNION ALL SELECT id,document,code,cents,1 FROM undone_payments) p
+            JOIN journal j ON j.id=p.id JOIN journal b ON b.id=p.document
+            WHERE p.document IN (SELECT document FROM bill_orders) ORDER BY p.id,p.document"""):
+        key = stable(company, p["request_id"], p["bill"])
+        found[key] = dict(status="void" if p["undone"] else "reconciled" if p["cleared"] else "recorded", vendor_invoice=stable(company, p["bill"]),
+                          amount=p["cents"], currency=CURRENCY, account=p["code"], payment_date=p["day"], proposed_by=None, approved_by=None, key=key)
+    return found
+
+
+def numbered(found, last, prefix):
+    """The records to share by number. One these books no longer have, for example after a restore, is withdrawn."""
+    ids, number = {record["key"]: key for key, (_, record) in last.items()}, max((int(key.split("-")[1]) for key in last), default=0)
     changed = {}
     for key, record in found.items():
         if key not in ids:
             number += 1
-        changed[ids.get(key) or f"VI-{number:04d}"] = record
+        changed[ids.get(key) or f"{prefix}-{number:04d}"] = record
     return changed | {name: dict(record, status="void") for name, (_, record) in last.items() if record["key"] not in found}
 
 
@@ -72,8 +95,19 @@ class Publisher:
         self.folder, self.site = Path(folder), site
         self.guard, self.seen, self.errors = threading.Lock(), {}, {}  # The problem with each kind, if any.
 
-    def share(self, found, by):
-        self.publish(KIND, lambda last: numbered(found, last), by)
+    def share(self, bills, payments, by):
+        """Bills first, because each payment names the number of its bill."""
+        numbers = {}
+
+        def named(last):
+            records = numbered(bills, last, PREFIXES[KIND])
+            numbers.update({record["key"]: name for name, record in records.items()})
+            return records
+
+        self.publish(KIND, named, by)
+        if not self.errors[KIND]:
+            paid = {key: dict(p, vendor_invoice=numbers[p["vendor_invoice"]]) for key, p in payments.items()}
+            self.publish(PAYMENT, lambda last: numbered(paid, last, PREFIXES[PAYMENT]), by)
 
     def publish(self, kind, records, by):
         """Publish what changed. records takes the newest version of each shared before and returns all of them by number.

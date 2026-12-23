@@ -57,6 +57,11 @@ def ledger(*args):
 def main(command="", *args):
     if command in ("serve", "nightly"):
         log_to("ledger.log" if command == "serve" else "backup.log")
+    if command == "check-site" and len(args) == 1:  # setup.ps1 asks before it stops the running copy.
+        sys.path.insert(0, str(PROGRAM / "src"))
+        import dataroot
+        dataroot.locate(args[0], "ledger", "directory.sqlite3")
+        return
     load_settings()
     if command == "serve":
         ledger()
@@ -81,8 +86,8 @@ def main(command="", *args):
     elif command:
         ledger(command, *args)
     else:
-        sys.exit("Usage: ledger [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | back-up | recover |\n"
-                 "               offsite init | offsite snapshots | recover-offsite]")
+        sys.exit("Usage: ledger [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY |\n"
+                 "               connect-shipping COMPANY | test-email ADDRESS | back-up | recover | offsite init | offsite snapshots | recover-offsite]")
 
 
 if __name__ == "__main__":

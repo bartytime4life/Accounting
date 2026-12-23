@@ -81,6 +81,20 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 - To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. In the online edition, **Email** sends the PDF for you when the server has an email service set up. It's also on estimates, and on **Who owes you** for statements. Replies go to the email under **Business details**, and Ledger shows when each one was sent. That means the email service accepted it, not that the customer opened it.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
 
+### The other apps
+
+Ledger works on its own. It can also share one folder with the other apps on the same computer, so nothing is entered twice. It never opens their databases.
+
+| App | What passes between it and Ledger |
+| --- | --- |
+| [Sales](https://github.com/bartytime4life/Sales) | Sales reads Ledger's customers. Its orders reach Ledger through Production Demand Desk, with their price and order number |
+| [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | Ledger reads each sale and its price. The desk reads Ledger's customers |
+| [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | Ledger creates [invoices from shipments](#invoices-for-shipments-from-shipping--receiving) and credits for returns. Shipping reads Ledger's customers |
+| [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Ledger enters [bills from orders](#bills-for-orders-in-purchasing-manager). Purchasing shows which are billed and paid |
+| [Operations](https://github.com/bartytime4life/Operations) | Operations checks Ledger's bills and payments for these orders against what was ordered and received. Customer invoices stay in Ledger |
+
+On your own Windows server, [one command](docs/server-windows.md#connect-the-other-apps) connects the folder. The Docker setup for Linux doesn't include it yet. [The shared rules](docs/alignment/README.md) describe the files.
+
 ### Bills for orders in Purchasing Manager
 
 With the online edition and Purchasing Manager on one computer, Ledger can read its orders and enter bills from them.
@@ -94,7 +108,7 @@ Ledger refuses to bill more than was ordered. Voiding a bill frees its lines, bu
 
 A bill for an order waits for its goods. Until everything on it has arrived, Bills shows **Awaiting delivery**, and recording a payment needs **Pay before delivery** ticked, as for a deposit. The journal then says the payment was made before delivery. What arrived counts toward the oldest bill first, and items the vendor credited are no longer waited for. If Ledger can't read the order, it asks for the same tick. A payment already in the journal or on a bank statement is never held, because that money has moved.
 
-Ledger is where vendor bills and payments are kept. It shares the bills for these orders in `outbox/ledger`, with their amounts and whether they are paid, so Purchasing Manager can show which orders are billed and paid. Bills without an order are not shared. A change is shared as soon as it is saved, and a delivery that changes a bill's status within a minute. If the files can't be written, or one was changed, **Settings → Purchasing Manager** says why. Nothing in the books depends on them.
+Ledger is where vendor bills and payments are kept. It shares the bills for these orders in `outbox/ledger`, with their amounts and whether they are paid, so Purchasing Manager can show which orders are billed and paid. It also shares each payment on those bills, with its date, amount and account code, so Operations can check payments against bills. A payment you undo is shared as void. Bills without an order, and their payments, are not shared. A change is shared as soon as it is saved, and a delivery that changes a bill's status within a minute. If the files can't be written, or one was changed, **Settings → Purchasing Manager** says why. Nothing in the books depends on them.
 
 Ledger only reads Purchasing Manager's files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
 
@@ -207,7 +221,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 | `LEDGER_URL` | Public address. Must be `https://` unless on this computer | `http://127.0.0.1:8766` |
 | `LEDGER_DATA` | Folder for sign-ins and books. Needs a persistent disk | `data/online` |
 | `LEDGER_BACKUPS` | Folder for backups. Use a different disk from the books | `backups` inside `LEDGER_DATA` |
-| `LEDGER_DATA_ROOT` | Folder shared with Purchasing Manager, Production Demand Desk and Shipping & Receiving. Books go in `ledger` inside it and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | none |
+| `LEDGER_DATA_ROOT` | Folder shared with [the other apps](#the-other-apps). Books go in `ledger` inside it and backups in `snapshots/ledger`. `LEDGER_DATA` and `LEDGER_BACKUPS` win when set | none |
 | `LEDGER_SIGNUP` | `invite` accepts new accounts only with an invitation link | `open` |
 | `LEDGER_HOST`, `PORT` | Listening address | `127.0.0.1`, `8766` |
 | `LEDGER_<SYSTEM>_ID`, `LEDGER_<SYSTEM>_SECRET` | App keys for [connections](docs/connections.md) | none |

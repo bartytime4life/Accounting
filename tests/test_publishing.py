@@ -11,12 +11,13 @@ from tests.test_online import OnlineTest
 from tests.test_purchasing import FIXTURE, bill
 
 
-def read(folder):
-    """Read a folder as another app would. Returns the newest version of each bill and how many files there are."""
+def read(folder, kind="vendor_invoice"):
+    """Read a folder as another app would. Returns the newest version of each record of one kind and how many files hold them."""
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     latest = {}
-    for n, entry in enumerate(manifest["files"], 1):
-        assert entry["name"] == f"ledger.vendor_invoice.{n:06d}.jsonl"
+    files = [f for f in manifest["files"] if f["name"].split(".")[1] == kind]
+    for n, entry in enumerate(files, 1):
+        assert entry["name"] == f"ledger.{kind}.{n:06d}.jsonl"
         content = (folder / entry["name"]).read_bytes()
         assert (len(content), hashlib.sha256(content).hexdigest()) == (entry["bytes"], entry["sha256"])
         rows = [json.loads(line) for line in content.decode().splitlines()]
@@ -24,7 +25,7 @@ def read(folder):
         for row in rows:
             assert row["rev"] == latest.get(row["id"], dict(rev=0))["rev"] + 1
             latest[row["id"]] = row
-    return latest, len(manifest["files"])
+    return latest, len(files)
 
 
 class Publishing(unittest.TestCase):
@@ -47,8 +48,8 @@ class Publishing(unittest.TestCase):
         self.assertEqual(reply[1], 201, reply[0])
 
     def share(self, company="c"):
-        self.box.share(publishing.bills(self.db, company, self.shared), "u-1")
-        return self.box.errors["vendor_invoice"]
+        self.box.share(publishing.bills(self.db, company, self.shared), publishing.payments(self.db, company), "u-1")
+        return self.box.errors["vendor_invoice"] or self.box.errors["payment"]
 
     def shared_bills(self):
         self.assertIsNone(self.share())
@@ -102,6 +103,43 @@ class Publishing(unittest.TestCase):
         self.send("/void", document=4, date="2026-01-07", request_id="v")
         self.assertEqual(self.status(), {"VI-0001": "paid", "VI-0002": "void"})
         self.assertEqual(self.shared_bills()["VI-0001"]["paid"], 150000)
+
+    def paid(self):
+        self.assertIsNone(self.share())
+        return {key: row["record"] for key, row in read(self.folder, "payment")[0].items()}
+
+    def test_payments_name_their_bill(self):
+        self.send("/documents", **bill((1, 5)))
+        self.send("/documents", **bill((1, 5), number="A2", request_id="b2"))
+        self.send("/documents", **bill((None, 1), order=None, number="Rent", request_id="r"))
+        self.assertEqual(self.paid(), {})
+        self.send("/payments", applies=[dict(document=1, amount="100"), dict(document=2, amount="125"), dict(document=3, amount="10")],
+                  code="1000", date="2026-01-07", request_id="p")
+        found = self.paid()
+        self.assertEqual({key: (p["status"], p["vendor_invoice"], p["amount"], p["account"], p["payment_date"]) for key, p in found.items()},
+                         {"PAY-0001": ("recorded", "VI-0001", 10000, "1000", "2026-01-07"), "PAY-0002": ("recorded", "VI-0002", 12500, "1000", "2026-01-07")})
+        fields = load("records.json")
+        for record in found.values():
+            self.assertLessEqual(set(fields["common"] + fields["records"]["payment"]), set(record))
+            self.assertIsNone(record["approved_by"])
+        self.assertLessEqual({"recorded", "reconciled", "void"}, set(load("statuses.json")["records"]["payment"]))
+
+    def test_payments_follow_the_bank_and_corrections(self):
+        self.send("/documents", **bill((1, 5)))
+        self.send("/payments", document=1, amount="100", code="1000", date="2026-01-07", request_id="p")
+        self.assertEqual(self.paid()["PAY-0001"]["status"], "recorded")
+        self.db.execute("INSERT INTO statements(code,start,end,opening,ending) VALUES('1000','2026-01-01','2026-01-31',0,-10000)")
+        self.db.execute("INSERT INTO bank_rows(statement,day,memo,cents,ref,entry) VALUES(1,'2026-01-08','Check',-10000,'',2)")
+        self.assertEqual(self.paid()["PAY-0001"]["status"], "recorded")  # The statement is still a draft.
+        self.db.execute("UPDATE statements SET finished='2026-02-01'")
+        self.assertEqual(self.paid()["PAY-0001"]["status"], "reconciled")
+        self.db.execute("DELETE FROM statements")
+        self.db.commit()
+        self.send("/reverse", entry=2, date="2026-01-09", request_id="u")
+        self.send("/payments", document=1, amount="125", code="1000", date="2026-01-09", request_id="again")
+        self.assertEqual({key: (p["status"], p["amount"]) for key, p in self.paid().items()}, {"PAY-0001": ("void", 10000), "PAY-0002": ("recorded", 12500)})
+        self.db = self.books()  # Restored from before any of it.
+        self.assertEqual({p["status"] for p in self.paid().values()}, {"void"})
 
     def test_writes_only_what_changed(self):
         self.assertIsNone(self.share())
@@ -171,6 +209,9 @@ class Online(OnlineTest):
         self.assertEqual(read(folder)[0]["VI-0001"]["record"]["status"], "void")
         self.assertEqual(self.owner.post(self.base + "/backups/restore", name=name)[0], 200)
         self.assertEqual(read(folder)[0]["VI-0001"]["record"]["status"], "approved")
+        self.owner.post(self.base + "/payments", document=1, amount="50", code="1000", date="2026-01-07", request_id="p")
+        self.assertEqual(read(folder, "payment")[0]["PAY-0001"]["record"]["vendor_invoice"], "VI-0001")
+        self.assertEqual(self.owner.post(self.base + "/reverse", entry=2, date="2026-01-07", request_id="u")[0], 201)
         path = folder / "ledger.vendor_invoice.000001.jsonl"
         path.write_bytes(path.read_bytes() + b" ")
         self.assertEqual(self.owner.post(self.base + "/void", document=1, date="2026-01-07", request_id="v2")[0], 201)

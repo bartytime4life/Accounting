@@ -67,6 +67,29 @@ To let businesses connect their old accounting software, add each system's keys 
 
 To let Ledger email invoices, password resets and invitations, follow [Email](email.md).
 
+## Connect the other apps
+
+Ledger can share a folder with Purchasing Manager, Production Demand Desk, Shipping & Receiving, Sales and Operations on this computer. [What each one shares](../README.md#the-other-apps) is in the README.
+
+1. Use the folder the other apps already share, such as `C:\SiteData`. It must hold `site.json`. If there isn't one yet, create the folder on this computer's own disk, outside Dropbox, OneDrive and Google Drive, and copy [the example](alignment/site.example.json) into it as `site.json`. Change the site, name and time zone.
+2. From the extracted Ledger folder, run setup again with that folder. It keeps your settings, address and books.
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File deploy\windows\setup.ps1 -SiteData C:\SiteData
+   ```
+
+3. Sign in as an owner and turn on **Settings → Purchasing Manager** and **Settings → Shipping & Receiving**. If this Ledger has more than one company, choose the one to connect here instead:
+
+   ```powershell
+   cd "C:\Program Files\Ledger"
+   .\ledger connect-purchasing "Your Company"
+   .\ledger connect-shipping "Your Company"
+   ```
+
+The books stay in `C:\ProgramData\Ledger`. In the shared folder, Ledger only writes to `outbox\ledger`. Setup gives it no access to the other apps' databases.
+
+Ledger's web server keeps ports 80 and 443. If the other apps need web addresses of their own, their HTTPS proxy has to use a different port.
+
 ## Set up off-site backups
 
 Ledger backs up changed books daily, but those copies are on the same computer. Do this before anyone enters real records.

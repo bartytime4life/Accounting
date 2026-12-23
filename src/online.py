@@ -303,7 +303,7 @@ class Online:
                     return shipping.shipments(db, shared), 200, JSON
             if path == "/settings/data":
                 return dict(member, me=user["id"], **store.team(key),
-                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=self.publisher.errors.get("vendor_invoice")),
+                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=self.publisher.errors.get("vendor_invoice") or self.publisher.errors.get("payment")),
                             shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
                             backups=store.backups(key) if role == "owner" else []), 200, JSON
             if path.startswith("/backups/") and role == "owner":
@@ -387,14 +387,14 @@ class Online:
         return dict(records={**shipments["records"], **sales["records"]}, shipping_problems=shipments["problems"], problems=problems)
 
     def share_bills(self, key=None, user=None):
-        """Tell Purchasing Manager about bills that changed. Runs after each action, and every minute for new deliveries."""
+        """Tell the other apps about bills and payments that changed. Runs after each action, and every minute for new deliveries."""
         key = key or self.store.linked_company("purchasing")
         if not key or not self.reads_orders(key):
             return
         who = user or dict(id=0, name="Ledger", email="automatic")
         try:
             with self.store.lock(key), closing(self.store.books(key, who, "/publish")) as db:
-                self.publisher.share(publishing.bills(db, key, self.shared.read()), f"u-{user['id']}" if user else "ledger")
+                self.publisher.share(publishing.bills(db, key, self.shared.read()), publishing.payments(db, key), f"u-{user['id']}" if user else "ledger")
         except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
             self.publisher.errors["vendor_invoice"] = "The bills could not be read."
             print(f"Bills were not shared: {error}", file=sys.stderr, flush=True)
