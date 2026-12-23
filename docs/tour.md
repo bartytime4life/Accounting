@@ -21,9 +21,10 @@ One page answers the questions an owner asks most: how much is in the bank, who 
 
 **Who owes you** shows every customer and how late they are. Record a payment for several invoices at once, or send the customer a statement.
 
-![Four estimates. Three are open and one has expired](images/app/estimates.webp)
-
-When a customer accepts an estimate, **Make invoice** turns it into one. Invoices can also repeat, as often as every week or as rarely as once a year.
+| Quote first | See the whole story |
+| --- | --- |
+| ![Four estimates. Three are open and one has expired](images/app/estimates.webp) | ![An open invoice. It lists the items, subtotal, tax, total, what was paid and the balance, then the payment, any files, and buttons for a PDF, a repeat, a payment or a credit](images/app/invoice.webp) |
+| When a customer accepts an estimate, **Make invoice** turns it into one. | Every invoice shows what was paid, what is left and the entries behind it. It can also repeat, from every week to once a year. |
 
 ## Pay what you owe
 

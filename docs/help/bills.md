@@ -34,6 +34,8 @@ This notes a payment you made through your bank, by check, by card or in cash. N
 
 **Who you owe** shows each vendor's balance by how late it is. **A/P aging** shows the same for any past date and compares the total with account 2000. Download it as PDF or CSV.
 
+The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void bills. **Unpaid** starts with the bill that is due first, so you can work down the list.
+
 ## Repeat a bill
 
 For a bill that comes every month, such as rent, open it and choose **Repeat**. When the next one is due, choose **Review** and check it. The date stands in for the number until you enter the vendor's own. Nothing posts on its own.

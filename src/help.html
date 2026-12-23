@@ -109,8 +109,10 @@
 <h2 id="invoices-make-an-invoice">Make an invoice</h2>
 <ol><li>On <b>Invoices</b>, choose <b>New invoice</b>.</li><li>Enter the customer. Pick a saved name from the list to keep it consistent. A new name is saved as a customer when you post.</li><li>Check the number and dates. Ledger suggests the next number, and the customer&#x27;s payment terms fill in the due date.</li><li>Add each item with a description, account, quantity and unit price. Quantities can have two decimal places, such as 1.5 hours. A description you&#x27;ve used before fills in its account and last price.</li><li>Choose the sales tax if you charge it, and untick <b>Taxable</b> on items that aren&#x27;t. Choose a job if you track them.</li><li>Check the total, then choose <b>Post invoice</b>.</li></ol>
 <p>Posted invoices can&#x27;t be edited. If something is wrong, <a href="#fixing-mistakes">void it</a> and post it again.</p>
+<h2 id="invoices-open-an-invoice">Open an invoice</h2>
+<p>Select an invoice&#x27;s number to see everything about it: the items, what has been paid, what is still owed, its files, and the journal entries behind it. The buttons at the bottom do the rest of the jobs on this page.</p>
 <h2 id="invoices-send-it">Send it</h2>
-<p>Select the invoice number, then <b>↓ PDF</b>, and attach the file to an email. The PDF shows your business details, the current balance and how to pay. It also says when an invoice is paid or void.</p>
+<p>Open the invoice, choose <b>↓ PDF</b>, and attach the file to an email. The PDF shows your business details, the current balance and how to pay. It also says when an invoice is paid or void.</p>
 <p>Add your name, address and how to pay once, under <b>Business details</b>. The customer&#x27;s address comes from <b>Contacts</b>.</p>
 <p>If your Ledger has an email service set up, <b>Email</b> sends the PDF for you. Replies go to the email under <b>Business details</b>. Ledger shows when it was sent, which means the email service accepted it, not that the customer opened it.</p>
 <h2 id="invoices-record-what-customers-pay">Record what customers pay</h2>
@@ -118,7 +120,7 @@
 <p>Ledger posts one entry for the whole payment, so it matches the one line on your bank statement.</p>
 <p>If the payment is already in the journal, choose it under <b>Payment source</b> instead. Ledger links it without posting again.</p>
 <h2 id="invoices-see-who-owes-you">See who owes you</h2>
-<ul><li><b>Who owes you</b> shows each customer&#x27;s balance by how late it is. Select a name to see the unpaid invoices. <b>↓ Statement</b> makes a PDF of everything that customer owes.</li><li><b>A/R aging</b> shows the same for any past date, and compares the total with account 1100. Download it as PDF or CSV.</li><li>The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void invoices.</li></ul>
+<ul><li><b>Who owes you</b> shows each customer&#x27;s balance by how late it is. Select a name to see the unpaid invoices. <b>↓ Statement</b> makes a PDF of everything that customer owes.</li><li><b>A/R aging</b> shows the same for any past date, and compares the total with account 1100. Download it as PDF or CSV.</li><li>The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void invoices. Unpaid and overdue ones start with the oldest due date, and the rest with the newest invoice.</li></ul>
 <h2 id="invoices-repeat-an-invoice">Repeat an invoice</h2>
 <p>Open an invoice and choose <b>Repeat</b>. Pick how often, the next date, when payment is due and an optional last date. The copy keeps the items, prices and sales tax rate.</p>
 <p>When one is due, <b>Home</b> and <b>Invoices</b> say so. Choose <b>Review</b>, check the numbers and dates, and post them together. Nothing posts on its own. <b>Repeating</b> lists every schedule, where you can skip the next one or stop. To change what one covers, stop it, post a new invoice and repeat that.</p>
@@ -156,6 +158,7 @@
 <p>This notes a payment you made through your bank, by check, by card or in cash. No money moves.</p>
 <h2 id="bills-see-who-you-owe">See who you owe</h2>
 <p><b>Who you owe</b> shows each vendor&#x27;s balance by how late it is. <b>A/P aging</b> shows the same for any past date and compares the total with account 2000. Download it as PDF or CSV.</p>
+<p>The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void bills. <b>Unpaid</b> starts with the bill that is due first, so you can work down the list.</p>
 <h2 id="bills-repeat-a-bill">Repeat a bill</h2>
 <p>For a bill that comes every month, such as rent, open it and choose <b>Repeat</b>. When the next one is due, choose <b>Review</b> and check it. The date stands in for the number until you enter the vendor&#x27;s own. Nothing posts on its own.</p>
 <h2 id="bills-when-a-vendor-gives-money-back">When a vendor gives money back</h2>

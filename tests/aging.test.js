@@ -2,6 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {agingReport,agingExport}=require('../src/aging.js')
 const {csvText}=require('../src/app.js')
+globalThis.dayLabel=require('../src/charts.js').dayLabel // On the page this is shared by every script.
 const cutoff='2024-03-31'
 const contacts=[{id:1,name:'Smith',kind:'customer',active:0},{id:2,name:'Smith',kind:'vendor'}]
 function makeDoc(days,i) {

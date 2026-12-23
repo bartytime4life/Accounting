@@ -67,7 +67,7 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
     .sort((a,b) => rank.indexOf(a.status)-rank.indexOf(b.status) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   const body = rows.map(s => `<tr><td>${esc(s.id)}${s.reference ? `<small>Ref. ${esc(s.reference)}</small>` : ''}</td>
     <td data-label="Customer">${esc(s.party || (s.customer ? `Customer ${s.customer} isn't in these books` : 'No customer given'))}<small>${esc(s.address || '')}</small>${s.problem ? `<small class="warning">${esc(s.problem)}</small>` : ''}</td>
-    <td data-label="Shipped">${esc(s.date || '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
+    <td data-label="Shipped">${esc(s.date ? dayLabel(s.date) : '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
     <td data-label="Items">${s.lines.map(l => `${esc(l.description)}<small>${esc(shipmentLineSummary(l))}</small>${
       l.warning ? `<small class="warning">${esc(l.warning)}</small>` : ''}`).join('')}</td>
     <td><span class="${s.status.replace(' ','')}">${s.status}</span>${mixed(s) ? `<small>${shipmentBalances(s)}</small>` : ''}

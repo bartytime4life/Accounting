@@ -4,12 +4,14 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
-### Charts
+### Charts and lists
 
 - **Home** shows income, expenses and profit for each month, and your cash from day to day ([#62](https://github.com/bartytime4life/Accounting/pull/62)).
 - The income statement, balance sheet and cash flow open with a chart, and compare with a year earlier.
 - Bars show how late each customer is, what each job earned and how much of a budget is left.
 - PDFs of the reports carry your business's name.
+- On phones and tablets, wide lists become cards, so no amount is cut off ([#64](https://github.com/bartytime4life/Accounting/pull/64)).
+- An open invoice or bill reads like one on paper, and every date reads like Dec 17, 2026.
 
 ### Guides, help and a demo
 

@@ -228,7 +228,7 @@ async function settings() {
     ${new Date(i.expires*1000).toLocaleDateString('en-US',{dateStyle:'medium'})}</td><td>${roles[i.role]}</td>
     <td>${owner ? `<button data-cancel="${i.id}">Cancel</button>` : ''}</td></tr>`).join('')
   const copies = {daily:'Automatic',manual:'Manual',safety:'Before a restore'}
-  page.innerHTML = card(`${data.kind ? `<p class="note">${esc(data.name)} · ${kinds[data.kind]}</p>` : ''}<h1>People</h1><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+  page.innerHTML = card(`${data.kind ? `<p class="note">${esc(data.name)} · ${kinds[data.kind]}</p>` : ''}<h1>People</h1><div class="scroll"><table class="slim named"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
       <tbody>${people}${open}</tbody></table></div>
       ${owner ? `<form id="invite"><div class="fields">${input('Invite someone (name or email)','label','text','maxlength="100"')}
       <label>Role<select name="role">${roleOptions('bookkeeper')}</select></label><button class="primary">${mail ? 'Invite' : 'Create link'}</button></div></form>
@@ -237,7 +237,7 @@ async function settings() {
       <label class="tick"><input type="checkbox" id="requireTwoStep" ${data.two_step ? 'checked' : ''}>Require two-step sign-in for everyone in this company</label>` : ''}
       <p class="note">Owners manage people and backups. Bookkeepers record and reconcile. Accountants can view and export everything but change nothing.</p>`) +
     (owner ? card(`<h2>Backups</h2><p class="note">Ledger backs up automatically each day that the books change and checks that every copy opens and balances.</p>
-      <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
+      <button id="backup">Back up now</button><div class="scroll"><table class="slim named"><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +
     (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them. Purchasing Manager shows which orders are billed and paid here.'

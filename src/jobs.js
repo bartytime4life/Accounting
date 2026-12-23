@@ -71,11 +71,12 @@ function createJobsPanel({escapeText:esc,money,table,load}) {
   function details(books,j) {
     // Only what was put on the job can come off. The rest follows it.
     const direct = new Set(books.entry_jobs.map(e => e.entry))
-    const rows = j.entries.map(e => `<tr><td>${esc(e.memo)}<small>${e.day} · #${e.id}</small></td><td>${signed(e.effect)}</td>
+    const rows = j.entries.map(e => `<tr><td>${esc(e.memo)}<small>${dayLabel(e.day)} · #${e.id}</small></td><td>${signed(e.effect)}</td>
       ${readOnly ? '' : `<td>${direct.has(e.id) ? `<button type="button" data-off="${e.id}">Remove</button>` : ''}</td>`}</tr>`).join('')
-    panel(j.name,`<p class="billTotal">Income ${signed(j.income)} · Costs ${signed(j.costs)} · Profit ${signed(j.profit)}</p>
-      ${rows ? table(['Entry','Profit',...(readOnly ? [] : [''])],rows) : '<p>Nothing on this job yet.</p>'}
-      ${readOnly ? '' : '<button type="button" class="primary" id="addEntries">Add entries</button> <button type="button" id="editJob">Edit job</button>'}`)
+    const figure = (name,n) => `<div><span>${name}</span><b>${signed(n)}</b></div>`
+    panel(j.name,`<div class="metrics">${figure('Income',j.income)}${figure('Costs',j.costs)}${figure('Profit',j.profit)}</div>
+      ${rows ? table(['Entry','Profit',...(readOnly ? [] : [''])],rows,'slim effects') : '<p>Nothing on this job yet.</p>'}
+      ${readOnly ? '' : '<div class="actions"><button type="button" class="primary" id="addEntries">Add entries</button><button type="button" id="editJob">Edit job</button></div>'}`)
     if (readOnly) return
     dialog.querySelector('#addEntries').onclick = () => add(books,j)
     dialog.querySelector('#editJob').onclick = () => edit(books,j)
@@ -97,9 +98,9 @@ function createJobsPanel({escapeText:esc,money,table,load}) {
     })
     const box = dialog.querySelector('#jobEntries'), find = dialog.querySelector('#jobFind')
     function list() {
-      const q = find.value.trim().toLowerCase(), found = free.filter(e => `#${e.id} ${e.day} ${e.memo}`.toLowerCase().includes(q))
+      const q = find.value.trim().toLowerCase(), found = free.filter(e => `#${e.id} ${e.day} ${dayLabel(e.day)} ${e.memo}`.toLowerCase().includes(q))
       box.innerHTML = found.slice(0,100).map(e => `<label class="tick"><input type="checkbox" value="${e.id}" ${chosen.has(e.id) ? 'checked' : ''}>
-        <span>${esc(e.memo)}<small>${e.day} · #${e.id} · ${signed(e.effect)}</small></span></label>`).join('') || '<p>No matching entries.</p>'
+        <span>${esc(e.memo)}<small>${dayLabel(e.day)} · #${e.id} · ${signed(e.effect)}</small></span></label>`).join('') || '<p>No matching entries.</p>'
       if (found.length > 100) box.insertAdjacentHTML('beforeend',`<p>${found.length-100} more. Search to narrow the list.</p>`)
     }
     find.oninput = list
@@ -114,8 +115,8 @@ function createJobsPanel({escapeText:esc,money,table,load}) {
     const most = jobs.reduce((n,j) => [n,j.income,j.costs].reduce((a,b) => a > b ? a : b),1n)
     const margin = j => j.income > 0n ? `<small>Profit margin ${percentOf(j.profit,j.income,0)}</small>` : ''
     const rows = jobs.map(j => `<tr><td><button class="link" data-job="${j.id}">${esc(j.name)}</button><small>${[esc(names.get(j.contact) ?? ''),j.active ? '' : 'Finished'].filter(Boolean).join(' · ')}</small></td>
-      <td>${pairBar([{value:j.income,color:'income'},{value:j.costs,color:'expense'}],most)}${margin(j)}</td><td>${signed(j.income)}</td><td>${signed(j.costs)}</td><td><b${j.profit < 0n ? ' class="warning"' : ''}>${signed(j.profit)}</b></td></tr>`).join('')
-    root.insertAdjacentHTML('beforeend',`${rows ? table(['Job','Income and costs','<i class="key income"></i> Income','<i class="key expense"></i> Costs','Profit'],rows) : '<p class="empty">No jobs yet. Add one to see what each piece of work earns.</p>'}
+      <td>${pairBar([{value:j.income,color:'income'},{value:j.costs,color:'expense'}],most)}${margin(j)}</td><td class="income" data-label="Income">${signed(j.income)}</td><td class="expense" data-label="Costs">${signed(j.costs)}</td><td class="main"><b${j.profit < 0n ? ' class="warning"' : ''}>${signed(j.profit)}</b></td></tr>`).join('')
+    root.insertAdjacentHTML('beforeend',`${rows ? table(['Job','Income and costs','<i class="key income"></i> Income','<i class="key expense"></i> Costs','Profit'],rows,'cards') : '<p class="empty">No jobs yet. Add one to see what each piece of work earns.</p>'}
       <p><small>For all dates, including invoices and bills that aren't paid yet. To see one period, open Income statement and set Columns to By job.</small></p>`)
     return id => id ? details(books,jobs.find(j => j.id === id)) : edit(books)
   }

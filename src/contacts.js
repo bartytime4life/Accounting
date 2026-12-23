@@ -100,13 +100,13 @@ function createContactsPanel({escapeText:esc,money,table,load,jobs}) {
         <button id="contractorCsv" ${chosen.length ? '' : 'disabled'}>Download CSV</button></div></div>
       <p>What you paid each contractor in ${year}. In general, a contractor paid ${whole} or more for services needs a Form 1099-NEC by January 31.${year > 2026 ? ' The IRS can raise that amount each year, so check it.' : ''}</p>
       ${chosen.length ? table(['Contractor','Payments','By card','Paid'],chosen.map(v => `<tr><td><b>${esc(v.name)}</b>${v.address ? '' : '<br><small>No address saved</small>'}</td>
-        <td>${v.payments.length ? `<details><summary>${v.payments.length}</summary>${v.payments.map(p => `<div>${p.day} · ${p.what} · Bill ${esc(p.number)} · ${signed(p.cents)}${p.card ? ' by card' : ''}</div>`).join('')}</details>` : 'None'}</td>
+        <td>${v.payments.length ? `<details><summary>${v.payments.length}</summary>${v.payments.map(p => `<div>${dayLabel(p.day)} · ${p.what} · Bill ${esc(p.number)} · ${signed(p.cents)}${p.card ? ' by card' : ''}</div>`).join('')}</details>` : 'None'}</td>
         <td>${signed(v.card)}</td><td><b>${signed(v.paid)}</b><br><small>${v.paid >= limit ? '1099 likely needed' : 'Below '+whole}</small></td></tr>`).join(''))
         : '<p class="empty">No contractors marked yet. Under Vendors, edit each one and tick “Contractor who may need a 1099”.</p>'}
       ${others.length ? `<h3>Not marked as contractors</h3><p>You paid these vendors ${whole} or more. Mark any that did work for you.</p>
         ${table(['Vendor','Paid',''],others.map(v => `<tr><td>${esc(v.name)}</td><td>${signed(v.paid)}</td><td><button data-edit="${v.id}">Edit</button></td></tr>`).join(''))}` : ''}
       ${loose.length ? `<h3>Payments not counted above</h3><p>These name a contractor but weren't recorded on a bill. Add them yourself if they were for services.</p>
-        ${table(['Date','Entry','Amount'],loose.map(e => `<tr><td>${e.day}</td><td>#${e.id} · ${esc(e.memo)}</td><td>${money(e.cents)}</td></tr>`).join(''))}` : ''}
+        ${table(['Date','Entry','Amount'],loose.map(e => `<tr><td>${dayLabel(e.day)}</td><td>#${e.id} · ${esc(e.memo)}</td><td>${money(e.cents)}</td></tr>`).join(''))}` : ''}
       <ul class="notes"><li>Only payments recorded on bills count. Add anything paid before you started using Ledger.</li>
         <li>Card payments are left out because the card company reports them. The same goes for services such as PayPal, so take those out if they came from a bank account.</li>
         <li>Take out payments that were only for goods. Most corporations don't need a form, but law firms do.</li>
@@ -167,7 +167,7 @@ function createContactsPanel({escapeText:esc,money,table,load,jobs}) {
         <td><b>${esc(c.name)}</b>${c.active ? '' : ' <small>Inactive</small>'}${c.exempt ? ' <small>Tax exempt</small>' : ''}${c.contractor ? ' <small>Contractor</small>' : ''}</td>
         <td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${c.terms === null ? '' : c.terms ? c.terms+' days' : 'On receipt'}</td>
         <td>${money(owed.get(c.id) || 0n)}</td><td><button data-edit="${c.id}">Edit</button></td></tr>`).join('')
-      root.querySelector('#contactList').innerHTML = rows ? table(['Name','Contact','Terms',kind === 'customer' ? 'Owes you' : 'You owe',''],rows)
+      root.querySelector('#contactList').innerHTML = rows ? table(['Name','Contact','Terms',kind === 'customer' ? 'Owes you' : 'You owe',''],rows,'slim buttoned')
         : `<p class="empty">${all.length ? 'No matches.' : `No ${kind}s yet. Posting ${kind === 'customer' ? 'an invoice' : 'a bill'} also saves one here.`}</p>`
     }
 

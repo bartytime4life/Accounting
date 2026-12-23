@@ -15,11 +15,17 @@ An invoice records what a customer owes you. Posting one adds to your income and
 
 Posted invoices can't be edited. If something is wrong, [void it](fixing-mistakes.md) and post it again.
 
+## Open an invoice
+
+![An open invoice. It lists the items, subtotal, tax, total, what was paid and the balance, then the payment, any files, and buttons for a PDF, a repeat, a payment or a credit](../images/app/invoice.webp)
+
+Select an invoice's number to see everything about it: the items, what has been paid, what is still owed, its files, and the journal entries behind it. The buttons at the bottom do the rest of the jobs on this page.
+
 ## Send it
 
 ![An invoice and a customer statement as PDFs, with the business's name and address, what is owed and how to pay](../images/app/papers.webp)
 
-Select the invoice number, then **↓ PDF**, and attach the file to an email. The PDF shows your business details, the current balance and how to pay. It also says when an invoice is paid or void.
+Open the invoice, choose **↓ PDF**, and attach the file to an email. The PDF shows your business details, the current balance and how to pay. It also says when an invoice is paid or void.
 
 Add your name, address and how to pay once, under **Business details**. The customer's address comes from **Contacts**.
 
@@ -44,7 +50,7 @@ If the payment is already in the journal, choose it under **Payment source** ins
 
 - **Who owes you** shows each customer's balance by how late it is. Select a name to see the unpaid invoices. **↓ Statement** makes a PDF of everything that customer owes.
 - **A/R aging** shows the same for any past date, and compares the total with account 1100. Download it as PDF or CSV.
-- The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void invoices.
+- The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void invoices. Unpaid and overdue ones start with the oldest due date, and the rest with the newest invoice.
 
 ## Repeat an invoice
 

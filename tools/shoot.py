@@ -71,6 +71,13 @@ def new_invoice(page):
     page.locator("dialog[open] h2").click()
 
 
+def invoice(page):
+    """The newest invoice that is only partly paid."""
+    go(page, "Invoices", docFilter="Partial")
+    page.locator("[data-detail]").first.click()
+    page.wait_for_selector("dialog[open] .sums")
+
+
 def settings(page):
     page.goto(page.url.split("#")[0] + "settings")
     page.wait_for_selector("#history .changes")
@@ -93,7 +100,7 @@ SHOTS = {
     "trial": (lambda p: go(p, "Trial balance"), 1), "balance": (lambda p: go(p, "Balance sheet"), 1.05), "income": (lambda p: go(p, "Income statement"), 1.05),
     "months": (lambda p: go(p, "Income statement", columns="months"), 1.125), "by-job": (lambda p: go(p, "Income statement", columns="jobs"), 1),
     "cash": (lambda p: go(p, "Cash flow"), 1), "reconcile": (reconcile, 1), "sort": (sort, 1), "invoices": (lambda p: go(p, "Invoices", docFilter="Unpaid"), 1),
-    "new-invoice": (new_invoice, 1.16), "owes": (lambda p: go(p, "Invoices", "Who owes you"), 1), "estimates": (lambda p: go(p, "Invoices", "Estimates"), 1),
+    "new-invoice": (new_invoice, 1.16), "invoice": (invoice, 1.2), "owes": (lambda p: go(p, "Invoices", "Who owes you"), 1), "estimates": (lambda p: go(p, "Invoices", "Estimates"), 1),
     "shipments": (lambda p: go(p, "Invoices", "Shipments"), 1.1), "bills": (lambda p: go(p, "Bills", docFilter="Unpaid"), 1),
     "orders": (lambda p: go(p, "Bills", "Orders"), 1.1), "contacts": (lambda p: go(p, "Contacts"), 1), "jobs": (lambda p: go(p, "Contacts", "Jobs"), 1),
     "contractors": (lambda p: go(p, "Contacts", "1099 totals"), 1), "tax": (lambda p: go(p, "Sales tax"), 1.08), "budgets": (lambda p: go(p, "Budgets"), 1.05),
