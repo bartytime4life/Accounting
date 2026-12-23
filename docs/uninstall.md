@@ -76,7 +76,8 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
 3. Remove the two scheduled tasks. In PowerShell:
 
    ```powershell
-   Get-ScheduledTask -TaskName "Central Storage Backup", "Business Suite Updates*" | Unregister-ScheduledTask
+   Get-ScheduledTask -TaskName "Central Storage Backup", "Business Suite Updates*" |
+       Unregister-ScheduledTask
    ```
 
    It asks you to confirm each one.
@@ -97,7 +98,7 @@ That leaves only your data. Keep it for as long as you need your records, then d
 | Data | Where |
 | --- | --- |
 | Everything the apps share, with Ledger's books | The shared folder, such as `C:\SiteData` |
-| Sales and Workflow | `.barta-sales` and `.workflow`, in your user profile |
+| Sales and Workflow | The folder whose name ends in `-sales`, and `.workflow`, in your user profile |
 | Backups and unfinished forms | `Central Storage Backups`, in your user profile |
 | Cloud copies, if you turned them on | `Central Storage Backups` and `Business Suite Drafts`, in your Dropbox, Google Drive or OneDrive |
 

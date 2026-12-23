@@ -4,6 +4,13 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Charts
+
+- **Home** shows income, expenses and profit for each month, and your cash from day to day ([#62](https://github.com/bartytime4life/Accounting/pull/62)).
+- The income statement, balance sheet and cash flow open with a chart, and compare with a year earlier.
+- Bars show how late each customer is, what each job earned and how much of a budget is left.
+- PDFs of the reports carry your business's name.
+
 ### Guides, help and a demo
 
 - **Help** is built into both editions. It opens at the topic for the page you're on, and works offline.

@@ -70,4 +70,4 @@ A payment to the card appears on both the bank statement and the card statement.
 Ledger spots repeated transactions when the file gives each one an ID. Only the transactions are stored, not the file.
 
 > [!NOTE]
-> Ledger has been tested with made-up files in the layouts banks use, not yet with files from every bank. If yours is refused, note the message and the name of your bank.
+> Ledger has been tested with made-up files in the layouts banks use, not yet with a file from a real bank. If yours is refused, note the message and the name of your bank.

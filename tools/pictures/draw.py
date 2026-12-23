@@ -23,9 +23,9 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "docs" / "images"
 ICONS = json.loads((HERE / "icons.json").read_text(encoding="utf-8"))
 WIDTH = 960
-# The features on the front page, each on its own tile.
+# The icons on the front page and the list of guides, each on its own tile.
 TILES = ("house", "receipt-text", "landmark", "chart-column", "briefcase", "target", "percent", "users", "waypoints", "lock", "database-backup",
-         "file-spreadsheet")
+         "file-spreadsheet", "eye", "download", "book-open", "life-buoy", "shield-check", "globe", "wrench", "hammer")
 MOVES = """<style>.flow{fill:none;stroke-width:3.4;stroke-linecap:round;stroke-dasharray:.1 13;animation:f 1.1s linear 5}
 @keyframes f{to{stroke-dashoffset:-13.1}}@media(prefers-reduced-motion:reduce){.flow{animation:none}}</style>"""
 

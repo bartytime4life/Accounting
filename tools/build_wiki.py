@@ -63,17 +63,25 @@ def page(file):
     text = re.sub(r'<p><picture>\s*<source[^>]*>\s*<img alt="([^"]*)" src="([^"]*)">\s*</picture></p>', r"![\1](\2)", text)
     text = re.sub(r"^> \[!(\w+)\]$", lambda m: f"> **{NOTES[m[1]]}**\n>", text, flags=re.M)
     parts = re.split(r"(^```.*?^```$|`[^`\n]+`)", text, flags=re.M | re.S)  # Code stays as it is.
-    return "".join(part if n % 2 else re.sub(r"(\]\()([^)\s]+)(\))", lambda m: m[1] + moved(m[2], file) + m[3], part) for n, part in enumerate(parts))
+    return "".join(part if n % 2 else re.sub(r'(\]\(|(?:src|href)=")([^)"\s]+)', lambda m: m[1] + moved(m[2], file), part) for n, part in enumerate(parts))
+
+
+def shown(file):
+    """A picture from the front page of the repository, with its words."""
+    tag = next(tag for tag in re.findall(r"<img [^>]*>", (ROOT / "README.md").read_text(encoding="utf-8")) if f'src="{file}"' in tag)
+    words = re.search(r'alt="([^"]*)"', tag)[1]
+    return f"![{words}]({PICTURES}{file})"
 
 
 def build():
     """Every page of the wiki: {file name: text}."""
     made = {f"{title.replace(' ', '-').replace(',', '')}.md": page(file) for file, title in TITLES.items()}
-    banner = (f"![Ledger. Know where your money is. Accounting for small businesses that runs on your own computer]({PICTURES}docs/images/banner.webp)\n\n"
-              f"Ledger keeps the books of a small business on its own computer or server. **[Take the tour]({address('Tour of Ledger')})**, "
-              f"**[try the demo]({address('Install Ledger')}#try-the-demo)** or **[install it]({address('Install Ledger')})**.\n\n")
     topics = "\n".join(f"- **{group}:** " + " · ".join(f"[{title}]({address(title)})" for _, title in pages) for group, pages in PAGES)
-    made["Home.md"] = f"{banner}{made['Home.md'].rstrip()}\n\n## Every page\n\n{topics}\n"
+    made["Home.md"] = (
+        f"{shown('docs/images/banner.webp')}\n\n"
+        f"Ledger keeps the books of a small business on its own computer or server. **[Take the tour]({address('Tour of Ledger')})**, "
+        f"**[try the demo]({address('Install Ledger')}#try-the-demo)** or **[install it]({address('Install Ledger')})**.\n\n"
+        f"{shown('docs/images/facts-light.svg')}\n\n{made['Home.md'].rstrip()}\n\n## Every page\n\n{topics}\n")
     made["_Sidebar.md"] = f"**[Ledger]({WIKI})**\n" + "".join(
         f"\n**{group}**\n\n" + "".join(f"- [{title}]({address(title)})\n" for _, title in pages) for group, pages in PAGES)
     made["_Footer.md"] = (f"Made from [the guides in the repository]({FILES}docs/README.md), so change them there. "
