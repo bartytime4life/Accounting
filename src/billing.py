@@ -170,6 +170,8 @@ def invoice(db, key):
 def iso(value):
     if date.fromisoformat(value).isoformat() != value:
         raise ValueError("Use YYYY-MM-DD.")
+    if not "1970" <= value[:4] <= "2099":  # A mistyped year, such as 0206 for 2026.
+        raise ValueError("Check the year. It must be from 1970 to 2099.")
     return value
 
 

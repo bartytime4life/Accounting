@@ -47,7 +47,7 @@ class Reversing(Books):
         self.no(True, "Unknown")
         key = self.entry()
         self.no(key, "on or after", "2026-01-02")
-        self.no(key, "on or after", "2999-01-02")
+        self.no(key, "on or after", "2099-01-02")
         paid = self.pay(invoice)
         self.send("/credits", dict(document=invoice, date="2026-01-06", code="1000", items=[dict(item=0, amount="20")]))
         self.no(paid, "refunded")
