@@ -1,7 +1,28 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 globalThis.itemAmount = require('../src/tax.js').itemAmount // On the page every script shares it.
-const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems} = require('../src/billing.js')
+const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems,creditLimit,bindCreditRow} = require('../src/billing.js')
+
+test('rechecking a return restores the unit credit, up to the remaining value', () => {
+  const decimal = value => (Number(value)/100).toFixed(2)
+  for (const [quantity,left,expected] of [[1,180000n,'450.00'],[2,180000n,'900.00'],[1,13000n,'130.00'],[undefined,180000n,'1800.00']]) {
+    const tick = {checked:false}, box = {value:''}, values = []
+    bindCreditRow({tick,box},decimal(creditLimit(left,'45000',quantity)),!!quantity,()=>values.push(box.value))
+    assert.equal(tick.checked,!!quantity)
+    assert.equal(box.value,quantity?expected:'')
+    tick.checked=false
+    tick.onchange()
+    tick.checked=true
+    tick.onchange()
+    assert.deepEqual(values,['',expected])
+    box.value='10.00'
+    box.oninput()
+    assert.ok(tick.checked)
+    box.value=''
+    box.oninput()
+    assert.ok(!tick.checked)
+  }
+})
 
 test('groups what is owed by how late it is', () => {
   const doc = (contact,due,balance) => ({contact,due,balance})

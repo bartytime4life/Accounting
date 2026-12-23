@@ -380,9 +380,11 @@ class Online:
         return bool(self.shared) and self.store.linked("shipping", key)["connected"]
 
     def sent(self):
-        found = [box.read() for box in self.boxes]
-        return dict(records={kind: rows for one in found for kind, rows in one["records"].items()},
-                    problems=[problem for one in found for problem in one["problems"]] + ([self.publisher.errors["customer"]] if self.publisher.errors.get("customer") else []))
+        shipments, sales = (box.read() for box in self.boxes)
+        problems = shipments["problems"] + sales["problems"]
+        if self.publisher.errors.get("customer"):
+            problems.append(self.publisher.errors["customer"])
+        return dict(records={**shipments["records"], **sales["records"]}, shipping_problems=shipments["problems"], problems=problems)
 
     def share_bills(self, key=None, user=None):
         """Tell Purchasing Manager about bills that changed. Runs after each action, and every minute for new deliveries."""
@@ -466,7 +468,8 @@ class Online:
             allow(self.store.membership(user["id"], key)["role"])
             ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
                                                   or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
-            sent = isinstance(data, dict) and path in ("/documents", "/shipments/close") and data.get("shipment") is not None and self.reads_shipments(key)
+            sent = isinstance(data, dict) and (path in ("/documents", "/shipments/close") and data.get("shipment") is not None
+                                               or path == "/credits" and data.get("returned") is not None) and self.reads_shipments(key)
             with closing(self.store.books(key, user, label[:40])) as db:
                 reply = app.act(db, path, data, self.shared.read() if ordered else self.sent() if sent else None)
             if reply[1] < 300:

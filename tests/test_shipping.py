@@ -55,6 +55,11 @@ def invoice(quantity=4, line=1, **change):
                      items=[dict(line=line, description="City bike", code="4000", quantity=str(quantity), price="450")]), **change)
 
 
+def return_credit(quantity=1, amount="450", **change):
+    return dict(dict(document=1, date="2026-01-06", request_id="credit", items=[dict(item=0, amount=amount)],
+                     returned=[dict(item=0, quantity=quantity)]), **change)
+
+
 class Files(unittest.TestCase):
     def test_reads_what_the_other_apps_wrote(self):
         found = {name: outbox.Outbox(FIXTURES / name, "prairie-test", name).read() for name in ("shipping", "desk")}
@@ -70,7 +75,7 @@ class Files(unittest.TestCase):
         self.assertEqual(found["problems"], [])
         self.assertEqual({k: r["kind"] for k, r in found["records"]["shipment"].items()},
                          {"SH-0001": "vendor_return", "SH-0002": "sale", "SH-0003": "vendor_return"})
-        self.assertEqual(shipping.returned(found), {("SH-0002", 1): 1})
+        self.assertEqual(shipping.returned(found), ({("SH-0002", 1): 1}, {"SH-0002": ["AV-0002"]}, {}))
 
 
 class Shipping(OnlineTest):
@@ -242,8 +247,107 @@ class Shipping(OnlineTest):
         self.connect()
         self.send_shipping(shipment(), back("AV-0001", 1))
         self.assertEqual((self.shipments()[0]["to_invoice"], self.shipments()[0]["to_credit"]), (3, 0))
+        before = self.owner.get(self.base + "/books")
+        self.assertIn("return", self.post("/documents", 400, **invoice(4)))
+        self.assertEqual(self.owner.get(self.base + "/books"), before)
         self.post("/documents", **invoice(3))
         self.assertEqual((self.shipments()[0]["to_invoice"], self.shipments()[0]["to_credit"]), (0, 0))
+
+    def test_return_credit_rechecks_units_and_rolls_back_the_refund(self):
+        self.connect()
+        self.post("/documents", **invoice())
+        self.post("/payments", document=1, amount="1800", date="2026-01-05", code="1000", request_id="paid")
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        before = self.owner.get(self.base + "/books")
+        self.post("/credits", 400, **return_credit(2, "900", code="1000"))
+        self.post("/credits", 400, **return_credit(1, "1800", code="1000"))
+        self.assertEqual(self.owner.get(self.base + "/books"), before)
+        self.post("/credits", **return_credit(code="1000"))
+        posted = self.owner.get(self.base + "/books")
+        self.assertEqual(posted[1]["documents"][0]["credits"][0]["refund"], "45000")
+        self.post("/credits", 400, **return_credit(request_id="second-tab", code="1000"))
+        self.assertEqual(self.owner.get(self.base + "/books"), posted)
+
+    def test_cancellation_reopens_only_the_credited_units(self):
+        self.connect()
+        self.post("/documents", **invoice())
+        self.send_shipping(shipment(), back("AV-0001", 2))
+        self.post("/credits", **return_credit())
+        self.send_shipping(shipment(), back("AV-0001", 2, status="cancelled"))
+        self.assertEqual(self.shipments()[0]["to_invoice"], 1)
+        self.post("/credits", 400, **return_credit(request_id="stale"))
+        self.post("/documents", 400, **invoice(2, request_id="i2", number="2"))
+        self.post("/documents", **invoice(1, request_id="i2", number="2"))
+        self.assertEqual((self.shipments()[0]["to_invoice"], self.shipments()[0]["to_credit"]), (0, 0))
+
+    def test_split_invoices_share_the_same_return_balance(self):
+        self.connect()
+        self.post("/documents", **invoice(2))
+        self.post("/documents", **invoice(2, request_id="i2", number="2"))
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        self.post("/credits", **return_credit(document=2))
+        self.post("/credits", 400, **return_credit(request_id="first-invoice"))
+        self.assertEqual(self.shipments()[0]["to_invoice"], 0)
+
+    def test_conflicting_returns_hold_only_the_affected_shipment(self):
+        self.connect()
+        self.post("/documents", **invoice(2))
+        for change in (dict(item="HELMET"), dict(po_line=9), dict(demand_signal="DS-0009"), dict(qty=4)):
+            with self.subTest(change=change):
+                wrong = back("AV-0002", 2)
+                wrong["record"]["lines"][0].update(change)
+                self.send_shipping(shipment(), shipment("SH-0002"), back("AV-0001", 1), wrong)
+                held, other = self.shipments()
+                self.assertIn("AV-0002", held["problem"])
+                self.assertFalse(other.get("problem"))
+                self.post("/credits", 400, **return_credit())
+                self.post("/documents", 400, **invoice(1, request_id="i2", number="2"))
+                self.post("/shipments/close", 400, shipment="SH-0001", reason="Warranty")
+        self.post("/documents", **invoice(4, shipment="SH-0002", request_id="i2", number="2"))
+        # Older feeds can omit the optional demand signal. A damaged unit still came back.
+        corrected = back("AV-0002", 2)
+        line = corrected["record"]["lines"][0]
+        line.pop("demand_signal")
+        line["damaged_qty"] = 1
+        self.send_shipping(shipment(), shipment("SH-0002"), back("AV-0001", 1), corrected)
+        self.post("/credits", **return_credit())
+        self.assertEqual(self.shipments()[0]["to_credit"], 0)
+
+    def test_disconnected_or_incomplete_shipping_cannot_confirm_a_return(self):
+        self.connect()
+        self.post("/documents", **invoice())
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        self.assertEqual(self.shipments()[0]["to_credit"], 1)
+        (self.out / "shipping" / "shipping.arrival.000001.jsonl").unlink()
+        self.post("/credits", 400, **return_credit())
+        self.post("/void", document=1, date="2026-01-06", request_id="void")
+        self.post("/documents", 400, **invoice(4, request_id="i2", number="2"))
+        self.send_shipping(shipment(), back("AV-0001", 1, status="cancelled"))
+        self.post("/documents", **invoice(4, request_id="i2", number="2"))
+        self.send_shipping(shipment(), back("AV-0001", 1))
+        self.connect(False)
+        self.post("/credits", 400, **return_credit(document=3))
+        # Monetary credits don't depend on a shipment.
+        self.post("/credits", **return_credit(document=3, returned=None))
+
+    def test_a_mixed_shipment_cannot_silently_close_both_balances(self):
+        self.connect()
+        first = shipment()["record"]["lines"][0]
+        sent = shipment(lines=[first, dict(first, line=2, item="HELMET", qty=3, demand_signal=None)])
+        self.send_shipping(sent)
+        self.post("/documents", **invoice())
+        self.send_shipping(sent, back("AV-0001", 1))
+        found, = self.shipments()
+        self.assertEqual((found["to_invoice"], found["to_credit"]), (3, 1))
+        close = dict(shipment=found["id"], reason="Warranty")
+        self.post("/shipments/close", 400, **close)
+        self.post("/shipments/close", 400, **close, to_invoice=3, to_credit=0)
+        self.assertIsNone(self.shipments()[0]["closed"])
+        self.post("/shipments/close", **close, to_invoice=3, to_credit=1)
+        self.assertEqual(self.shipments()[0]["closed"], "Warranty")
+        self.send_shipping(sent, back("AV-0001", 2))
+        self.post("/shipments/close", 400, **close, to_invoice=3, to_credit=1)
+        self.assertIsNone(self.shipments()[0]["closed"])
 
     def test_an_old_shipment_without_an_invoice_is_pointed_out(self):
         # Check R17 of the shared rules.
