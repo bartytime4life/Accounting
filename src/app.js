@@ -279,7 +279,7 @@ function startLedger() {
     try {
       let blob
       if (format === 'pdf') {
-        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        const response = await fetch('pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,business:books.letterhead?.name || document.documentElement.dataset.company || ''})})
         if (!response.ok) throw Error(await response.json())
         blob = await response.blob()
       } else blob = new Blob(['\uFEFF',csvText(data)],{type:'text/csv;charset=utf-8'})
