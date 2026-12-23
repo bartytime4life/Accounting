@@ -1,2 +1,3 @@
 * text=auto
-tests/fixtures/purchasing/** -text
+# The outbox manifests describe exact bytes, including line endings.
+tests/fixtures/*/** -text

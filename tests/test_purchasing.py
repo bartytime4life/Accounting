@@ -86,6 +86,24 @@ class Files(unittest.TestCase):
         self.assertIn("file 000002 is missing", self.problem())
         self.assertEqual({o["status"] for o in self.orders().values()}, {"draft"})
 
+    def test_cached_batches_still_have_to_match_the_manifest(self):
+        path = self.folder / "manifest.json"
+        original = path.read_bytes()
+        first = self.box.read()
+        for field, value in (("bytes", 1), ("records", 2), ("records", True)):
+            with self.subTest(field=field, value=value):
+                data = json.loads(original)
+                batch = next(f for f in data["files"] if f["name"] == ORDERS + "000001.jsonl")
+                batch[field] = value
+                path.write_text(json.dumps(data), encoding="utf-8")
+                cached = self.box.read()
+                self.assertEqual(cached, outbox.Outbox(self.folder, "prairie-test").read())
+                self.assertIn("000001.jsonl was refused", self.problem())
+                self.assertEqual(cached["records"]["purchase_order"], {})
+                self.assertEqual(cached["records"]["vendor"], first["records"]["vendor"])
+                path.write_bytes(original)
+                self.assertEqual(self.box.read(), first)
+
     def test_refuses_an_untrustworthy_manifest(self):
         for change, message in ((dict(site="other"), "another site"), (dict(module="desk"), "another module"), (dict(spec="0.3.0"), "can't read"),
                                 (dict(files=[dict(name="../../secret.jsonl", bytes=1, sha256="x", records=1)]), "not valid"), (dict(files={}), "not a list")):

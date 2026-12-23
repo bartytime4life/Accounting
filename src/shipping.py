@@ -79,6 +79,23 @@ def left(lines):
     return sum(max(0, n) for n in over), sum(max(0, -n) for n in over)
 
 
+def sale_warning(sale, line, customer_number):
+    """Only a matching sale can supply the price and the customer's order number."""
+    if not sale:
+        return "Ledger couldn't find the sale in Production Demand Desk."
+    if sale["kind"] != "sale":
+        return "The linked record isn't a sale."
+    if sale["status"] not in ("confirmed", "fulfilled"):
+        return "The sale was cancelled." if sale["status"] == "cancelled" else "The sale is still a draft."
+    if line["stock_module"] != "desk":
+        return "The shipment uses stock from another app."
+    if sale["item"] != line["item"]:
+        return "The sale lists a different item."
+    # Shipping can choose the customer when the sale didn't name one.
+    if sale.get("customer") is not None and sale["customer"] != customer_number:
+        return "The sale names a different customer."
+
+
 def shipments(db, shared, today=None):
     """Every shipment to a customer that left, and any cancelled one that is still on an invoice."""
     counts, signals, found = invoiced(db), shared["records"]["demand_signal"], []
@@ -89,17 +106,31 @@ def shipments(db, shared, today=None):
         key = r["shipment"], r["line"]
         done[key] = done.get(key, 0) + credit_units.get((r["document"], r["item"]), 0)
     for key, sent in shared["records"]["shipment"].items():
-        lines = [dict(line=l["line"], item=l["item"], sale=l["demand_signal"], sent=l["qty"], invoiced=counts.get((key, l["line"]), 0),
-                      returned=back.get((key, l["line"]), 0), credited=done.get((key, l["line"]), 0),
-                      price=str(signals[l["demand_signal"]]["price"]) if signals.get(l["demand_signal"], {}).get("price") else None,
-                      description=str(l.get("description") or l["item"])[:200]) for l in sent["lines"]]
+        lines, references = [], set()
+        for line in sent["lines"]:
+            sale = signals.get(line["demand_signal"])
+            warning = sale_warning(sale, line, sent["customer"])
+            item = dict(line=line["line"], item=line["item"], sale=line["demand_signal"], sent=line["qty"],
+                        invoiced=counts.get((key, line["line"]), 0),
+                        returned=back.get((key, line["line"]), 0),
+                        credited=done.get((key, line["line"]), 0),
+                        price=None, description=str(line.get("description") or line["item"])[:200])
+            if warning:
+                item["warning"] = warning
+            else:
+                if sale.get("price"):
+                    item["price"] = str(sale["price"])
+                reference = sale.get("order_reference")
+                if isinstance(reference, str) and reference.strip():
+                    references.add(reference.strip())
+            lines.append(item)
         wrong = sent["status"] == "cancelled" and any(l["invoiced"] for l in lines)
         if sent["kind"] != "sale" or not (sent["status"] in SENT or wrong):
             continue
         contact, (to_invoice, to_credit) = customer(db, sent["customer"]), left(lines)
         closed, days = settled.get(key), (today - date.fromisoformat(sent["shipped_date"])).days if sent["shipped_date"] else 0
         closed = closed and (closed["to_invoice"], closed["to_credit"]) == (to_invoice, to_credit) and closed["reason"]
-        reference = next((r for l in sent["lines"] if (r := signals.get(l["demand_signal"], {}).get("order_reference"))), None)
+        reference = references.pop()[:60] if len(references) == 1 else None
         found.append(dict(id=key, cancelled=wrong, date=sent["shipped_date"], customer=sent["customer"], contact=contact and contact["id"],
                           party=contact["name"] if contact else None, terms=contact and contact["terms"], address=sent["ship_to"],
                           reference=reference and str(reference)[:60], carrier=sent["carrier"], tracking=sent["tracking"], lines=lines, to_invoice=to_invoice, to_credit=to_credit,

@@ -104,7 +104,9 @@ With the online edition, Shipping & Receiving and Production Demand Desk on one 
 
 1. Give the apps the same shared folder, as above.
 2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-shipping COMPANY`.
-3. **Invoices → Shipments** lists what left and how much of it is on an invoice. Choose **Create invoice**. The form starts with the units not invoiced yet and the price of the sale. Check it, choose the account and sales tax, and post.
+3. **Invoices → Shipments** lists what left and how much of it is on an invoice. Choose **Create invoice**. The form starts with the units not invoiced yet. Check each price, choose the account and sales tax, and post.
+
+Ledger fills in prices from confirmed or fulfilled sales in Production Demand Desk. If the sale is missing, the item or stock source differs, or the sale names a different customer, Ledger flags that line and leaves its price blank. Check the original order and enter the agreed price yourself. The shipment shows an order number only when the matching sales provide a single reference.
 
 Sharing puts the name, address, payment terms and active status of every customer in `outbox/ledger` in that folder, so anyone who can open the folder can read them. Emails, phone numbers and balances are not shared. **Stop sharing** ends new updates, but what was shared stays in the folder.
 
