@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {ageBalances,parseCents,spreadPayment,documentSums,creditTax} = require('../src/billing.js')
+globalThis.itemAmount = require('../src/tax.js').itemAmount // On the page every script shares it.
+const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems} = require('../src/billing.js')
 
 test('groups what is owed by how late it is', () => {
   const doc = (contact,due,balance) => ({contact,due,balance})
@@ -34,4 +35,11 @@ test('credits the same tax as the server', () => {
     doc.credits.push({taxable:String(taxable),tax:String(tax)})
   }
   assert.equal(creditTax({...doc,tax_rate:null},5n),0n)
+})
+
+test('past items keep the newest price and skip what no longer applies',() => {
+  const doc = (id,description,price,extra={}) => ({id,kind:'invoice',items:[{description,price,code:'4100'}],...extra})
+  const found = pastItems({documents:[doc(1,'Consulting','100'),doc(2,'consulting ','120'),doc(3,'Voided','5',{void_entry:9}),doc(4,'Brought forward','5',{opening:1}),
+    doc(5,'Paper','5',{kind:'bill'}),doc(6,'Old','5',{items:[{description:'Old',price:'5',code:'9999'}]})]},'invoice',new Set(['4100']))
+  assert.deepEqual([...found].map(([key,i]) => [key,i.price]),[['consulting','120']])
 })

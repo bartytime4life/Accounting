@@ -205,6 +205,7 @@ class Bills(unittest.TestCase):
         for line in (3, 0, "1", True, 1.0):
             self.refused("once", (line, 1))
         self.refused("at least one line", (None, 1))
+        self.refused("whole quantities", items=[dict(line=1, description="W", code="5000", quantity="1.5", price="1")])
         self.refused("Only a bill", items=[dict(line=1, description="W", code="4000", quantity="1", price="1")], kind="invoice")
         self.send((None, 1), order=None, shared=False)
 

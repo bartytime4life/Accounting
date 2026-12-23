@@ -5,8 +5,10 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfgen.canvas import Canvas
 
 if __package__:
+    from . import quantities
     from .ledger_pdf import wrap
 else:
+    import quantities
     from ledger_pdf import wrap
 
 LEFT, RIGHT, BOTTOM = 48, 564, 60
@@ -148,7 +150,7 @@ def render(business, invoice):
         return list(wrap(item["description"], 250, "Regular", 10))
 
     def draw(y, item):
-        for x, value in ((350, f"{item['quantity']:,}"), (455, money(item["price"])), (RIGHT, money(item["quantity"] * item["price"]))):
+        for x, value in ((350, quantities.show(item, ",")), (455, money(item["price"])), (RIGHT, money(quantities.amount(item)))):
             sheet.text(x, y, value, right=True)
         for line in lines(item):
             sheet.text(LEFT, y, line)

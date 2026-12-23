@@ -5,10 +5,11 @@ import re
 from datetime import date
 
 if __package__:
-    from . import contacts, purchasing, tax
+    from . import contacts, purchasing, quantities, tax
 else:
     import contacts
     import purchasing
+    import quantities
     import tax
 
 
@@ -154,7 +155,7 @@ def invoice(db, key):
     if not doc:
         raise ValueError("Unknown invoice.")
     items = [dict(r) for r in db.execute(
-        "SELECT description,quantity,price FROM document_items WHERE document=? ORDER BY rowid",(key,))]
+        "SELECT description,quantity,price,per FROM document_items WHERE document=? ORDER BY rowid",(key,))]
     carried = carried_date(db,key,items[0]['description'])
     if carried:
         items[0]['description'] = "Unpaid balance brought forward"
@@ -197,21 +198,21 @@ def price(db, obj, field, amount, kind, party):
     for item in items:
         code = field(item,'code',8)
         desc = field(item,'description',200)
-        qty = field(item,'quantity',6)
+        qty, per = quantities.read(field(item,'quantity',9))
         each = amount(item.get('price'))
-        if not re.fullmatch('[1-9][0-9]{0,5}',qty) or not each:
-            raise ValueError("Enter a positive whole quantity and positive unit price.")
+        value = quantities.amount(dict(quantity=qty,price=each,per=per))
+        if not value:
+            raise ValueError("Enter a positive unit price for each item.")
         valid = ('Revenue',) if invoice else ('Expense','Asset')
         if code not in accounts or accounts[code]['kind'] not in valid or code in cash or code=='1100':
             raise ValueError("Choose revenue for invoices or an expense or noncash asset for bills.")
-        value = int(qty)*each
         total += value
         if total > 999999999999:
             raise ValueError("Document total exceeds $9,999,999,999.99.")
         lines[code] = lines.get(code,0) + (-value if invoice else value)
         taxable = invoice and item.get('taxable') is True
         base += value if taxable else 0
-        saved.append((desc,code,int(qty),each,taxable))
+        saved.append((desc,code,qty,each,taxable,per))
     contact, taxed, rate = contacts.find(db,kind,party), 0, None
     if obj.get('tax_rate') is not None:
         key = obj['tax_rate']
@@ -253,8 +254,8 @@ def save(db, route, obj, field, amount, post, shared=None):
         db.execute("""INSERT INTO documents(id,kind,number,party,due,total,contact,tax,tax_name,tax_rate)
                       VALUES(?,?,?,?,?,?,?,?,?,?)""",(key,kind,number,party,due,total,contact,taxed,
                                                      rate and rate['name'],rate and rate['rate']))
-        db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable)
-                          VALUES(?,?,?,?,?,?)""",((key,*item) for item in saved))
+        db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable,per)
+                          VALUES(?,?,?,?,?,?,?)""",((key,*item) for item in saved))
         if obj.get('order') is not None:
             if invoice:
                 raise ValueError("Only a bill can be for an order.")
@@ -385,7 +386,7 @@ def credit(db, obj, field, amount, post):
         raise ValueError("Credit it on or after the issue date and no later than today.")
 
     items = list(db.execute("SELECT * FROM document_items WHERE document=? ORDER BY rowid", (key,)))
-    left = [i["quantity"] * i["price"] for i in items]
+    left = [quantities.amount(i) for i in items]
     for r in db.execute("SELECT i.* FROM credit_items i JOIN credits c ON c.id=i.credit WHERE c.document=?", (key,)):
         left[r["item"]] -= r["cents"]
     account, (accounts, cash) = None, accounts_and_cash(db)
@@ -413,7 +414,7 @@ def credit(db, obj, field, amount, post):
     if doc["tax_rate"]:
         # Tax the amount that's left and credit the difference, so crediting everything credits all the tax.
         past = db.execute("SELECT coalesce(sum(taxable),0), coalesce(sum(tax),0) FROM credits WHERE document=?", (key,)).fetchone()
-        base = sum(i["quantity"] * i["price"] for i in items if i["taxable"])
+        base = sum(quantities.amount(i) for i in items if i["taxable"])
         taxed = doc["tax"] - past[1] - tax.amount(base - past[0] - taxable, doc["tax_rate"])
         if taxed:
             lines[tax.account(db)] = taxed

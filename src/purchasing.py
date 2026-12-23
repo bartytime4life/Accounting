@@ -3,6 +3,11 @@ bill item was for, and which vendor here is which vendor there."""
 # An order can be billed once it has been sent to the vendor.
 BILLABLE = ("issued", "in_transit", "partially_received", "received", "closed_short")
 
+if __package__:
+    from . import quantities
+else:
+    import quantities
+
 
 def initialize(db):
     """Runs inside the caller's transaction."""
@@ -73,6 +78,8 @@ def link(db, key, contact, obj, shared):
             continue  # Shipping, or anything else that wasn't ordered.
         if type(line) is not int or line not in lines or line in chosen.values():
             raise ValueError("Use each line of the order once.")
+        if quantities.read(entry["quantity"].strip())[1] != 1:
+            raise ValueError("Bill whole quantities of what was ordered.")
         chosen[item] = line
     if not chosen:
         raise ValueError("Include at least one line of the order, or enter the bill without it.")

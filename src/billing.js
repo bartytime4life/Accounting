@@ -25,7 +25,7 @@ function documentSums(d) {
 // Tax to credit for this much more of the taxable amount. Crediting everything credits all the tax, as on the server.
 function creditTax(d,taxable) {
   if (!d.tax_rate) return 0n
-  const base=d.items.filter(i=>i.taxable).reduce((n,i)=>n+BigInt(i.price)*BigInt(i.quantity),0n)
+  const base=d.items.filter(i=>i.taxable).reduce((n,i)=>n+itemAmount(i),0n)
   const past=key=>d.credits.reduce((n,c)=>n+BigInt(c[key]),0n)
   const rest=(base-past('taxable')-taxable)*BigInt(d.tax_rate)
   return BigInt(d.tax)-past('tax')-(rest+500000n)/1000000n
@@ -45,7 +45,14 @@ function spreadPayment(docs,value) {
     return part
   })
 }
-if (typeof module!=='undefined') module.exports={ageBalances,parseCents,spreadPayment,documentSums,creditTax}
+// What was billed before, newest first, to fill in the account and price when it's typed again.
+function pastItems(books,kind,codes) {
+  const found=new Map(), key=text=>text.trim().toLowerCase()
+  const docs=books.documents.filter(d=>d.kind===kind && !d.void_entry && !d.opening).sort((a,b)=>b.id-a.id)
+  for (const i of docs.flatMap(d=>d.items.map(i=>({...i,taxable:!d.tax_rate || !!i.taxable})))) if (!found.has(key(i.description)) && codes.has(i.code)) found.set(key(i.description),i)
+  return found
+}
+if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax}
 
 function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -188,6 +195,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     // An estimate uses the same form. from is the estimate to change, or to make an invoice from.
     // order is a purchasing order the bill is for. Its items keep the order line they came from.
     function newDoc(estimating,from,order) {
+      const past=pastItems(books,kind,new Set(categories.map(a=>a.code)))
       const parties=contacts.filter(c=>c.active).map(c=>c.name)
       const number=order?'':from && estimating?from.number:from || estimating?nextNumbers(estimating?books.estimates:docs,1)[0]:''
       panel(estimating?from?'Edit estimate '+from.number:'New estimate':order?'Bill for order '+order.id:from?'Invoice from estimate '+from.number:'New '+kind,`<div class="docFields">
@@ -198,6 +206,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <label>${estimating?'Valid until (optional)':'Due date'}<input type="date" name="due" ${estimating?`value="${from?.expires||''}"`:'required'}></label></div>
         ${invoice?`<label>Sales tax<select name="tax_rate" id="taxRate"><option value="">No sales tax</option>${rates.map(r=>
           option(r.id,r.name+' · '+percent(r.rate))).join('')}</select><small id="taxHint">${rates.length?'':'Add a rate on the Sales tax page to charge tax.'}</small></label>`:''}
+        <datalist id="pastItems">${[...past.values()].slice(0,300).map(i=>`<option value="${esc(i.description)}">${money(BigInt(i.price))}</option>`).join('')}</datalist>
         <div id="items"></div><button type="button" id="addItem">+ Add item</button>
         <p class="billTotal" id="billTotal" aria-live="polite"></p>
         <small>${estimating?"An estimate doesn't change your books until you make it an invoice.":`Posting updates ${invoice?'receivables and revenue':'payables and the selected accounts'} immediately. Posted items cannot be edited.`}</small>`,
@@ -216,12 +225,12 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
             lineWarnings(line,Number(row.querySelector('.qty').value)||0,parseCents(row.querySelector('.price').value),money).map(n=>`<b>${esc(n)}</b>`).join('')
         }
         for (const row of el('items').children) {
-          const q=row.querySelector('.qty').value,price=parseCents(row.querySelector('.price').value)
-          if (!/^[1-9][0-9]{0,5}$/.test(q) || price===null) {
-            el('billTotal').textContent='Enter a whole quantity and a unit price for each item.'
+          const q=parseQuantity(row.querySelector('.qty').value),price=parseCents(row.querySelector('.price').value)
+          if (!q || price===null) {
+            el('billTotal').textContent='Enter a quantity and a unit price for each item. Quantities can have two decimal places.'
             return
           }
-          const value=BigInt(q)*price
+          const value=itemAmount({...q,price})
           total+=value
           if (row.querySelector('.taxable').checked) base+=value
         }
@@ -231,12 +240,21 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       function add(item) {
         const row=document.createElement('div')
         row.className='docItem'
-        row.innerHTML=`<label>Description<input required maxlength="200"></label>
+        row.innerHTML=`<label>Description<input required maxlength="200" list="pastItems" autocomplete="off"></label>
           <label>Account<select required><option value="">Select account</option>${accountOptions(categories)}</select></label>
-          <label>Quantity<input class="qty" required value="1" inputmode="numeric" maxlength="6"></label>
+          <label>Quantity<input class="qty" required value="1" inputmode="decimal" maxlength="9"></label>
           <label>Unit price<input class="price" required placeholder="0.00" inputmode="decimal" maxlength="13"></label>
           <button type="button" aria-label="Remove item">×</button>
           <label class="taxBox" hidden><input class="taxable" type="checkbox" checked>Taxable</label>`
+        // Only fills what is still empty, so nothing a person typed changes.
+        row.querySelector('input').onchange=e=>{
+          const last=past.get(e.target.value.trim().toLowerCase()), code=row.querySelector('select'), price=row.querySelector('.price')
+          if (!last || code.value || price.value) return
+          code.value=last.code
+          price.value=decimal(BigInt(last.price))
+          if (el('taxRate')?.value) row.querySelector('.taxable').checked=last.taxable
+          update()
+        }
         row.querySelector('button').onclick=()=>{
           if (el('items').childElementCount>1) row.remove()
           update()
@@ -244,7 +262,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         if (item) {
           row.querySelector('input').value=item.description
           row.querySelector('select').value=item.code
-          row.querySelector('.qty').value=item.quantity
+          row.querySelector('.qty').value=itemQuantity(item)
           row.querySelector('.price').value=decimal(BigInt(item.price))
           row.querySelector('.taxable').checked=!!item.taxable || !from.tax_name
           if (item.line) {
@@ -298,7 +316,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     function details(d) {
       const lines=new Map(books.bill_orders.filter(o=>o.document===d.id).map(o=>[o.item,o]))
       const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · Order ${esc(lines.get(n).purchase_order)}, line ${lines.get(n).line}`:''}</small></td>
-        <td>${i.quantity}</td><td>${money(BigInt(i.price))}</td><td>${money(BigInt(i.price)*BigInt(i.quantity))}</td></tr>`).join('')
+        <td>${itemQuantity(i)}</td><td>${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
       const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td>${readOnly?'':`<td><button type="button" data-undo="${p.id}">Undo</button></td>`}</tr>`).join('')
       const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${p.day} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
@@ -388,7 +406,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
 
     // Takes amounts off an invoice or bill. Anything already paid beyond the new balance goes back as a refund.
     function credit(d) {
-      const left=d.items.map((i,n)=>BigInt(i.price)*BigInt(i.quantity)-d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((n,c)=>n+BigInt(c.cents),0n))
+      const left=d.items.map((i,n)=>itemAmount(i)-d.credits.flatMap(c=>c.items).filter(c=>c.item===n).reduce((n,c)=>n+BigInt(c.cents),0n))
       const accounts=books.accounts.filter(a=>['Revenue','Expense'].includes(a.kind))
       panel('Credit '+kind+' '+d.number,`<p><b>${esc(d.party)}</b> · ${money(d.balance)} unpaid · ${money(d.paid)} paid</p>
         <fieldset id="creditItems"><legend>What to credit${d.tax_rate?', before sales tax':''}</legend>${d.items.map((i,n)=>left[n]?`<div class="applyRow" data-item="${n}">

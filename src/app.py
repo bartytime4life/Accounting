@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, reversing, tax
+    from . import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, quantities, receipts, repeating, reversing, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, receipts, repeating, reversing, tax
+    import bank, billing, closed_books, contacts, estimating, importing, opening, purchasing, quantities, receipts, repeating, reversing, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -72,6 +72,7 @@ def initialize(db, accounts=STARTER, roles=None):
         db.execute("BEGIN IMMEDIATE")
         contacts.initialize(db)
         billing.initialize_payments(db)
+        quantities.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
         if not db.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():

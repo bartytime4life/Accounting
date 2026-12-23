@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {taxAmount,taxReport,taxRows} = require('../src/tax.js')
+const {taxAmount,taxReport,taxRows,itemAmount,itemQuantity,parseQuantity} = require('../src/tax.js')
 
 const invoice = (day,extra={}) => ({kind:'invoice',day,void_day:null,opening:0,tax:'82',tax_name:'City',tax_rate:82500,credits:[],
   items:[{taxable:1,price:'333',quantity:3},{taxable:0,price:'500',quantity:1}],...extra})
@@ -33,4 +33,10 @@ test('a credit reduces the period it happens in', () => {
   assert.equal(taxReport(books,'2026-01-01','2026-01-31')[0].tax,82n)
   const [group] = taxReport(books,'2026-02-01','2026-02-28')
   assert.deepEqual([group.taxable,group.other,group.tax],[-500n,-100n,-41n])
+})
+
+test('quantities can have two decimal places',() => {
+  assert.deepEqual(['3','1.50','0.25','12.05'].map(parseQuantity).map(q => [q.quantity,q.per,itemQuantity(q)]),[[3,1,'3'],[150,100,'1.5'],[25,100,'0.25'],[1205,100,'12.05']])
+  assert.deepEqual(['','0','0.00','1.234','-1','1e3','.5','1234567'].map(parseQuantity),Array(8).fill(null))
+  assert.deepEqual([[15,10,'8550'],[25,100,'333'],[1,1,'7'],[5,10,'1']].map(([quantity,per,price]) => itemAmount({quantity,per,price})),[12825n,83n,7n,1n])
 })
