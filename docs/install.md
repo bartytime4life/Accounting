@@ -2,10 +2,10 @@
 
 Ledger runs on your own computer or server, so there is no account to open with a company first. Pick the way that fits.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/install-dark.svg">
   <img alt="Which way to install: the demo to look around, the ZIP for one Windows computer, the suite installer for all the business apps, the manual steps for a Mac or Linux computer, or a server for people in different places" src="images/install-light.svg">
-</picture>
+</picture></p>
 
 | You want to | Use | You need |
 | --- | --- | --- |

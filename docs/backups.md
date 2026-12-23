@@ -2,10 +2,10 @@
 
 Losing the computer shouldn't mean losing the books. This page says what copies itself, what doesn't, and how to get the books back.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/backups-dark.svg">
   <img alt="Three places for copies. On the same computer, Ledger's own daily backup undoes a mistake. In your user profile, Central Storage Backup makes a daily ZIP of every app. Somewhere else, a cloud folder or off-site storage survives a lost or stolen computer" src="images/backups-light.svg">
-</picture>
+</picture></p>
 
 | How you run Ledger | What copies itself | What you add |
 | --- | --- | --- |

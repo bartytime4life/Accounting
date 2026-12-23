@@ -2,10 +2,10 @@
 
 Ledger is complete on its own. It is also the bookkeeper in a set of seven business apps, where each step of an order is entered once and the next app picks it up.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/suite-dark.svg">
   <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks" src="images/suite-light.svg">
-</picture>
+</picture></p>
 
 - [What each app does](#what-each-app-does)
 - [One order, from quote to payment](#one-order-from-quote-to-payment)
@@ -22,7 +22,7 @@ Ledger is complete on its own. It is also the bookkeeper in a set of seven busin
 | [Production Demand Desk](https://github.com/bartytime4life/production-demand-desk) | What to make, when, and from what | Ledger reads each sale and its price. The desk reads Ledger's customers, and any budget you share |
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders to vendors, receipts and stock | Ledger enters bills from its orders. Purchasing shows which are billed and paid |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | What arrives, what leaves and what comes back | Ledger creates invoices from shipments and credits for returns. Shipping reads Ledger's customers |
-| **Ledger** | Customers, invoices, bills, payments, budgets and the books | |
+| **Ledger** | Customers, invoices, bills, payments, budgets and the books | It shares customers, which bills are paid, and the budgets you choose |
 | [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next | Builds its task list from what the other apps share |
 
@@ -32,10 +32,10 @@ Each app has its own sign-in and its own database, and none opens another's. The
 
 ## One order, from quote to payment
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/journey-dark.svg">
   <img alt="The journey of one order. Sales quotes and books it, Production Demand Desk plans it, Purchasing Manager buys the parts, Shipping and Receiving sends it, and Ledger invoices it and records the payment" src="images/journey-light.svg">
-</picture>
+</picture></p>
 
 | Step | Where | What Ledger does |
 | --- | --- | --- |
@@ -65,8 +65,9 @@ It must be on this computer's own disk. Don't use a folder that Dropbox, OneDriv
 In PowerShell:
 
 ```powershell
+$suite = "$env:LOCALAPPDATA\Programs\Business Suite"
 New-Item -ItemType Directory C:\SiteData
-Copy-Item "$env:LOCALAPPDATA\Programs\Business Suite\Accounting\docs\alignment\site.example.json" C:\SiteData\site.json
+Copy-Item "$suite\Accounting\docs\alignment\site.example.json" C:\SiteData\site.json
 notepad C:\SiteData\site.json
 ```
 

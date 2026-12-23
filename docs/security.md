@@ -2,10 +2,10 @@
 
 What Ledger does to protect your books, what it doesn't do, and what is left to you.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/security-dark.svg">
   <img alt="Layers around the books. The outer layer is yours: disk encryption, updates and who can use the computer. Then HTTPS and your own address, then sign-in with two-step codes, then a role checked on every request, then a permanent history of each change, with the books in the center" src="images/security-light.svg">
-</picture>
+</picture></p>
 
 **In short**
 

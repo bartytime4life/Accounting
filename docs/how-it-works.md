@@ -2,10 +2,10 @@
 
 You record everyday work, such as an invoice, a bill or a bank file. Ledger turns each one into a balanced bookkeeping entry, and adds up every report from those entries. So the reports agree with each other, and with the work behind them.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/how-dark.svg">
   <img alt="Work comes in as invoices, bills, payments and bank files. Ledger checks it and posts a balanced entry to the journal. The reports, budgets, job profit and exports are all added up from the journal" src="images/how-light.svg">
-</picture>
+</picture></p>
 
 - [One action, one balanced entry](#one-action-one-balanced-entry)
 - [A month in Ledger](#a-month-in-ledger)
@@ -17,10 +17,10 @@ You record everyday work, such as an invoice, a bill or a bank file. Ledger turn
 
 Bookkeeping has one rule. Every entry has two sides, called debits and credits, and they must be equal. You don't need to know which is which to use Ledger, because it works them out:
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/entry-dark.svg">
   <img alt="An invoice for 1,000 dollars of work plus 72.50 sales tax becomes one entry. Accounts receivable goes up by 1,072.50 as a debit. Service revenue of 1,000.00 and sales tax payable of 72.50 are the credits. Both sides total 1,072.50" src="images/entry-light.svg">
-</picture>
+</picture></p>
 
 | When you | Ledger debits | Ledger credits |
 | --- | --- | --- |
@@ -39,10 +39,10 @@ Anything else, such as payroll from another service, goes in **Journal → New e
 
 ## A month in Ledger
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/month-dark.svg">
   <img alt="As it happens: invoices, bills and payments. Each week: check Home for what is late or due. When statements arrive: import the bank file, sort and match. At month end: read the reports, then close the books" src="images/month-light.svg">
-</picture>
+</picture></p>
 
 | When | What you do | Where |
 | --- | --- | --- |
@@ -89,10 +89,10 @@ The two keep separate books, and there's no way to copy books from one to the ot
 
 Ledger is a small web server written in Python. Your browser shows the pages, and each company's books are one SQLite database file. There is no cloud service behind it, and no build step or framework to keep up to date.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/data-dark.svg">
   <img alt="Your browser talks to Ledger, which runs on your computer or server. Ledger keeps a sign-in directory, one books file for each company, attached files and checked backups in its data folder. The other apps read and write a separate shared folder" src="images/data-light.svg">
-</picture>
+</picture></p>
 
 | What | Single-user app | Online edition |
 | --- | --- | --- |

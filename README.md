@@ -15,10 +15,10 @@
 
 Ledger keeps the books of a small business: invoices, bills, bank statements, sales tax, budgets and reports. It is real double-entry bookkeeping, made so you don't have to know what that means. The program and the books live on your own computer or server, so nobody else holds them.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/facts-dark.svg">
   <img alt="10 programs you can move in from. 7 business apps that work together. More than 300 tests on every change. No trackers, ads or cloud accounts" src="docs/images/facts-light.svg">
-</picture>
+</picture></p>
 
 ## What it does for you
 
@@ -63,10 +63,10 @@ These are real pages with the made-up books from the demo. **[Take the whole tou
 
 You record everyday work. Ledger turns each piece into an entry with two equal sides, and adds up every report from those entries. That is why the reports always agree with each other. Nothing posted can be edited or deleted. A correction is a new entry, so there is always a trail for you and your accountant.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
   <img alt="Work comes in as invoices, bills, payments and bank files. Ledger checks it and posts a balanced entry to the journal. The reports, budgets, job profit and exports are all added up from the journal" src="docs/images/how-light.svg">
-</picture>
+</picture></p>
 
 [How Ledger works](docs/how-it-works.md) follows one invoice through the books, and shows where your data is.
 
@@ -76,10 +76,10 @@ You record everyday work. Ledger turns each piece into an entry with two equal s
 
 Ledger is complete on its own. It is also the bookkeeper for six other apps that cover sales, production, purchasing, shipping, checking and daily tasks. Each step of an order is entered once, and the next app picks it up.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/suite-dark.svg">
   <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks" src="docs/images/suite-light.svg">
-</picture>
+</picture></p>
 
 The apps share files through one folder on your computer, and nothing posts to your books until a person checks it. [Ledger and the Business Suite](docs/suite.md) covers what each app does, how to connect them, and exactly what is shared.
 
@@ -87,10 +87,10 @@ The apps share files through one folder on your computer, and nothing posts to y
 
 ## Get Ledger
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/install-dark.svg">
   <img alt="Which way to install: the demo to look around, the ZIP for one Windows computer, the suite installer for all the business apps, the manual steps for a Mac or Linux computer, or a server for people in different places" src="docs/images/install-light.svg">
-</picture>
+</picture></p>
 
 **On Windows, to look around or to start for real:**
 

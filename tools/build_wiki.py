@@ -60,7 +60,7 @@ def page(file):
     """One guide as a wiki page. GitHub shows the title itself, so the heading goes."""
     text = (ROOT / file).read_text(encoding="utf-8").partition("\n")[2].lstrip()
     # A wiki doesn't switch pictures between light and dark, and shows notes as plain quotes.
-    text = re.sub(r'<picture>\s*<source[^>]*>\s*<img alt="([^"]*)" src="([^"]*)">\s*</picture>', r"![\1](\2)", text)
+    text = re.sub(r'<p><picture>\s*<source[^>]*>\s*<img alt="([^"]*)" src="([^"]*)">\s*</picture></p>', r"![\1](\2)", text)
     text = re.sub(r"^> \[!(\w+)\]$", lambda m: f"> **{NOTES[m[1]]}**\n>", text, flags=re.M)
     parts = re.split(r"(^```.*?^```$|`[^`\n]+`)", text, flags=re.M | re.S)  # Code stays as it is.
     return "".join(part if n % 2 else re.sub(r"(\]\()([^)\s]+)(\))", lambda m: m[1] + moved(m[2], file) + m[3], part) for n, part in enumerate(parts))
