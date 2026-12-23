@@ -443,6 +443,12 @@ class Store:
         with closing(self.directory()) as db:
             return self.purchasing_state(db, company)
 
+    def purchasing_company(self):
+        """The company that reads them, if any."""
+        with closing(self.directory()) as db:
+            row = db.execute("SELECT company FROM purchasing").fetchone()
+            return row and row["company"]
+
     def purchasing_state(self, db, company):
         row = db.execute("SELECT company FROM purchasing").fetchone()
         only = db.execute("SELECT count(*) FROM companies").fetchone()[0] == 1

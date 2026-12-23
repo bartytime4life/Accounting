@@ -5,6 +5,7 @@ Settings come from the environment. See README for deployment.
 import json
 import os
 import re
+import sqlite3
 import sys
 import threading
 import traceback
@@ -15,13 +16,14 @@ from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
 
 if __package__:
-    from . import app, connections, dataroot, importing, outbox, purchasing, receipts, tenancy, twostep
+    from . import app, connections, dataroot, importing, outbox, publishing, purchasing, receipts, tenancy, twostep
 else:
     import app
     import connections
     import dataroot
     import importing
     import outbox
+    import publishing
     import purchasing
     import receipts
     import tenancy
@@ -52,6 +54,7 @@ class Online:
             raise ValueError("LEDGER_URL must use https, except on this computer.")
         self.store, self.open_signup = store, open_signup
         self.shared = shared  # What Purchasing Manager publishes, or None.
+        self.publisher = shared and publishing.Publisher(shared.folder.parent / "ledger", shared.site)
         self.origin, self.host = f"{parts.scheme}://{parts.netloc}", parts.netloc
         self.secure = parts.scheme == "https"
         self.connections = connections.Connections(self.origin, settings)
@@ -245,7 +248,7 @@ class Online:
                 with closing(store.books(key, user, path)) as db:
                     return purchasing.orders(db, shared), 200, JSON
             if path == "/settings/data":
-                return dict(member, me=user["id"], **store.team(key), purchasing=self.shared and dict(store.purchasing(key), site=self.shared.site),
+                return dict(member, me=user["id"], **store.team(key), purchasing=self.shared and dict(store.purchasing(key), site=self.shared.site, error=self.publisher.error),
                             backups=store.backups(key) if role == "owner" else []), 200, JSON
             if path.startswith("/backups/") and role == "owner":
                 name = path[9:]
@@ -285,15 +288,31 @@ class Online:
             if not self.shared:
                 raise ValueError("This Ledger has no folder shared with Purchasing Manager.")
             store.connect_purchasing(key, user, data["on"] is True)
+            self.share_bills(key, user)
         elif path == "/backups/create":
             name = store.back_up(key, "manual")
             store.note(key, user, path, new=name)
         else:
-            return store.restore(key, user, data["name"]), 200, JSON
+            name = store.restore(key, user, data["name"])
+            self.share_bills(key, user)
+            return name, 200, JSON
         return True, 200, JSON
 
     def reads_orders(self, key):
         return bool(self.shared) and self.store.purchasing(key)["connected"]
+
+    def share_bills(self, key=None, user=None):
+        """Tell Purchasing Manager about bills that changed. Runs after each action, and every minute for new deliveries."""
+        key = key or self.store.purchasing_company()
+        if not key or not self.reads_orders(key):
+            return
+        who = user or dict(id=0, name="Ledger", email="automatic")
+        try:
+            with self.store.lock(key), closing(self.store.books(key, who, "/publish")) as db:
+                self.publisher.share(publishing.bills(db, key, self.shared.read()), f"u-{user['id']}" if user else "ledger")
+        except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
+            self.publisher.error = "The bills could not be read."
+            print(f"Bills were not shared: {error}", file=sys.stderr, flush=True)
 
     def connect(self, env, key, step, user, role):
         if role == "accountant":
@@ -352,7 +371,10 @@ class Online:
             ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
                                                   or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
             with closing(self.store.books(key, user, label[:40])) as db:
-                return app.act(db, path, data, self.shared.read() if ordered else None)
+                reply = app.act(db, path, data, self.shared.read() if ordered else None)
+            if reply[1] < 300:
+                self.share_bills(key, user)
+            return reply
 
     def books_page(self, member):
         # json.dumps quoting is not HTML quoting, so escape for the attribute.
@@ -395,6 +417,13 @@ def shared_files(setting):
     return outbox.Outbox(Path(root) / "outbox" / "purchasing", site["site"]) if site else None
 
 
+def share_forever(online, stop, every=60):
+    while True:
+        online.share_bills()
+        if stop.wait(every):
+            return
+
+
 def main():
     setting = os.environ.get
     port = int(setting("PORT", "8766"))
@@ -433,6 +462,8 @@ def main():
     from waitress import serve
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
+    if shared:
+        threading.Thread(target=share_forever, args=(online, threading.Event()), daemon=True).start()
     online.connections.start_cleaning()
     proxy = setting("LEDGER_PROXY")
     options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}

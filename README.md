@@ -94,7 +94,9 @@ Ledger refuses to bill more than was ordered. Voiding a bill frees its lines, bu
 
 A bill for an order waits for its goods. Until everything on it has arrived, Bills shows **Awaiting delivery**, and recording a payment needs **Pay before delivery** ticked, as for a deposit. The journal then says the payment was made before delivery. What arrived counts toward the oldest bill first, and items the vendor credited are no longer waited for. If Ledger can't read the order, it asks for the same tick. A payment already in the journal or on a bank statement is never held, because that money has moved.
 
-Ledger only reads the files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
+Ledger is where vendor bills and payments are kept. It shares the bills for these orders in `outbox/ledger`, with their amounts and whether they are paid, so Purchasing Manager can show which orders are billed and paid. Bills without an order are not shared. A change is shared as soon as it is saved, and a delivery that changes a bill's status within a minute. If the files can't be written, or one was changed, **Settings → Purchasing Manager** says why. Nothing in the books depends on them.
+
+Ledger only reads Purchasing Manager's files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
 
 ### Receipts
 

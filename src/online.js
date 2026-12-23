@@ -228,10 +228,11 @@ async function settings() {
       <button id="backup">Back up now</button><div class="scroll"><table><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +
-    (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them.'
+    (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them. Purchasing Manager shows which orders are billed and paid here.'
       : data.purchasing.available ? 'Show orders and deliveries from Purchasing Manager on the Bills page, and enter bills from them.'
       : 'Another company here reads these orders, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
-      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger reads them and never changes them.</p>
+      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger never changes Purchasing Manager's files. It shares only bills for those orders.</p>
+      ${data.purchasing.connected && data.purchasing.error ? `<p class="warning">Bills are not being shared: ${esc(data.purchasing.error)}</p>` : ''}
       ${data.purchasing.connected ? '<button id="orders" data-on="">Stop reading orders</button>' : data.purchasing.available ? '<button id="orders" data-on="1">Read orders</button>' : ''}`) : '') +
     card('<h2>Change history</h2><div id="history"></div><button id="older" hidden>Show older changes</button>')
   let last = null
