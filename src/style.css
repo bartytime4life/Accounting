@@ -271,3 +271,8 @@ nav button{font-size:14px;padding-left:4px;padding-right:4px}
 @media(min-width:601px){.months tr>th:first-child{min-width:170px}}
 .reversed{color:#667a78}
 article [data-reverse]{float:right}
+.jobs table{margin-top:18px}
+.jobs :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}
+.jobs td:nth-child(-n+2){min-width:110px}
+.jobs td:first-child .link{text-align:left}
+#addEntries{margin-top:16px}

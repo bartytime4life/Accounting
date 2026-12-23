@@ -5,9 +5,10 @@ import re
 from datetime import date
 
 if __package__:
-    from . import contacts, purchasing, quantities, tax
+    from . import contacts, jobs, purchasing, quantities, tax
 else:
     import contacts
+    import jobs
     import purchasing
     import quantities
     import tax
@@ -256,6 +257,8 @@ def save(db, route, obj, field, amount, post, shared=None):
                                                      rate and rate['name'],rate and rate['rate']))
         db.executemany("""INSERT INTO document_items(document,description,code,quantity,price,taxable,per)
                           VALUES(?,?,?,?,?,?,?)""",((key,*item) for item in saved))
+        if obj.get('job') is not None:
+            jobs.put(db, key, obj['job'])
         if obj.get('order') is not None:
             if invoice:
                 raise ValueError("Only a bill can be for an order.")

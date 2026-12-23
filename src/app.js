@@ -152,13 +152,28 @@ function monthlyIncome(books, start='', end='') {
     for (let month; months.length <= 60 && (month = String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')) <= last; m === 12 ? (y++, m = 1) : m++) months.push(month)
   }
   if (months.length > 60) return {months,rows:null}
-  const at = new Map(months.map((month,i) => [month,i])), blank = () => Array(months.length+1).fill(0n)
+  const at = new Map(months.map((month,i) => [month,i]))
+  return {months,rows:incomeColumns(entries,accounts,months.length,e => at.get(e.day.slice(0,7)))}
+}
+
+// The income statement with a column for each job that has something in the period, then anything on no job.
+function jobIncome(books, start, end, on) {
+  const {entries,accounts} = buildReport(books,start,end), kinds = new Map(accounts.map(a => [a.code,a.kind]))
+  const counts = entries.filter(e => e.lines.some(l => ['Revenue','Expense'].includes(kinds.get(l.code))))
+  const used = new Set(counts.map(e => on.get(e.id))), jobs = books.jobs.filter(j => used.has(j.id))
+  const at = new Map(jobs.map((j,i) => [j.id,i]))
+  return {jobs:jobs.map(j => j.name),rows:incomeColumns(counts,accounts,jobs.length+1,e => at.get(on.get(e.id)) ?? jobs.length)}
+}
+
+// Income statement rows with an amount for each column and the total. column says where an entry goes.
+function incomeColumns(entries, accounts, count, column) {
+  const blank = () => Array(count+1).fill(0n)
   const sums = new Map(accounts.filter(a => a.kind === 'Revenue' || a.kind === 'Expense').map(a => [a.code,blank()]))
   for (const e of entries) for (const l of e.lines) {
     const sum = sums.get(l.code)
     if (!sum) continue
-    sum[at.get(e.day.slice(0,7))] += BigInt(l.cents)
-    sum[months.length] += BigInt(l.cents)
+    sum[column(e)] += BigInt(l.cents)
+    sum[count] += BigInt(l.cents)
   }
   const rows = [], net = blank()
   for (const [kind,label] of [['Revenue','Revenue'],['Expense','Expenses']]) {
@@ -173,7 +188,7 @@ function monthlyIncome(books, start='', end='') {
     rows.push({style:'subtotal',label:'Total '+label.toLowerCase(),code:'',amounts:total})
   }
   rows.push({style:'total',label:'Net income',code:'',amounts:net})
-  return {months,rows}
+  return rows
 }
 
 function exportData(title,period,rows,note='') {
@@ -202,7 +217,7 @@ function csvText(data) {
   return [header.join(','),...body].join('\r\n')+'\r\n'
 }
 
-if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, monthlyIncome, exportData, csvText, entryText, searchWords}
+if (typeof module !== 'undefined') module.exports = {buildReport, presetDates, cashFlow, financialRows, monthlyIncome, jobIncome, exportData, csvText, entryText, searchWords}
 else startLedger()
 
 function startLedger() {
@@ -234,15 +249,14 @@ function startLedger() {
       : '<table class="statement"><tbody>'+body+'</tbody></table>'
   }
 
-  function monthTable({months,rows}) {
+  function columnTable(heads,rows,by) {
     const signed = n => n < 0n ? '('+money(-n)+')' : n ? money(n) : '—'
-    const heads = months.map(m => new Date(m+'-01T00:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'short',timeZone:'UTC'}))
     const body = rows.map(({style,label,code,amounts}) => style === 'group'
-      ? '<tr class="group"><th scope="rowgroup">'+label+'</th><td colspan="'+(months.length+1)+'"></td></tr>'
+      ? '<tr class="group"><th scope="rowgroup">'+label+'</th><td colspan="'+(heads.length+1)+'"></td></tr>'
       : '<tr class="'+style+'"><th scope="row">'+(code ? '<button type="button" class="link" data-code="'+code+'">'+escapeText(label)+'</button>' : label)+'</th>'
         + amounts.map(n => '<td>'+signed(n)+'</td>').join('')+'</tr>').join('')
-    return '<div class="scroll" tabindex="0" role="region" aria-label="Income statement by month"><table class="statement months"><thead><tr><th scope="col">Account</th>'
-      + [...heads,'Total'].map(h => '<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+    return '<div class="scroll" tabindex="0" role="region" aria-label="Income statement by '+by+'"><table class="statement months"><thead><tr><th scope="col">Account</th>'
+      + [...heads,'Total'].map(h => '<th scope="col">'+escapeText(h)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
   }
 
   let download
@@ -355,7 +369,7 @@ function startLedger() {
   const showEntry = id => openPanel('Journal entry #'+id,articles(report.entries.filter(e => e.id === Number(id))))
   const billingPanel = createBillingPanel({escapeText,money,decimal,table,load,
     showEntry})
-  const contactsPanel = createContactsPanel({escapeText,money,table,load})
+  const contactsPanel = createContactsPanel({escapeText,money,table,load,jobs:createJobsPanel({escapeText,money,table,load})})
   const taxPanel = createTaxPanel({escapeText,money,load,pay(amount) {
     $('#post').click()
     form.elements.description.value = 'Sales tax payment'
@@ -436,16 +450,19 @@ function startLedger() {
       return
     }
     if (page === 4 && $('#columns').value) {
-      const monthly = monthlyIncome(books,period.start,period.end)
-      if (!monthly.months.length || !monthly.rows) {
-        $('#view').innerHTML = '<p class="empty">'+(monthly.rows ? 'No entries in this period.' : 'Choose a period of five years or less to see it by month.')+'</p>'
+      const by = $('#columns').value === 'jobs' ? 'job' : 'month'
+      const {months,jobs,rows} = by === 'job' ? jobIncome(books,period.start,period.end,entryJobs(books)) : monthlyIncome(books,period.start,period.end)
+      if (!rows || months && !months.length || jobs && !jobs.length) {
+        $('#view').innerHTML = '<p class="empty">'+(!rows ? 'Choose a period of five years or less to see it by month.' : jobs ? 'Nothing in this period is on a job. Add jobs under Contacts.' : 'No entries in this period.')+'</p>'
         return
       }
-      download = {title:'Income statement by month',period:describe(period),note:'',headers:['Code','Description',...monthly.months,'Total'],
-        rows:monthly.rows.map(r => ({style:r.style,values:[r.code,r.label,...(r.amounts?.map(decimal) ?? Array(monthly.months.length+1).fill(''))]}))}
+      const heads = jobs ? [...jobs,'No job'] : months.map(m => new Date(m+'-01T00:00:00Z').toLocaleDateString('en-US',{year:'numeric',month:'short',timeZone:'UTC'}))
+      const safe = text => /^\s*[=+@-]/.test(text) ? "'"+text : text
+      download = {title:'Income statement by '+by,period:describe(period),note:'',headers:['Code','Description',...(jobs ? heads.map(h => '"'+safe(h).replaceAll('"','""')+'"') : months),'Total'],
+        rows:rows.map(r => ({style:r.style,values:[r.code,r.label,...(r.amounts?.map(decimal) ?? Array(heads.length+1).fill(''))]}))}
       $('#exports').hidden = false
       $('#pdf').hidden = true // Too many columns for the page.
-      $('#view').innerHTML = monthTable(monthly)
+      $('#view').innerHTML = columnTable(heads,rows,by)
       return
     }
     if (page >= 2) {

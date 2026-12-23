@@ -121,6 +121,16 @@ Open a bill or invoice and choose a file under **Attach receipts**. PDF, JPEG an
 - To correct an unpaid invoice or bill, open it and choose **Void**. This posts a reversing entry on the void date and keeps both entries. Documents with payments or credits and documents from opening balances cannot be voided.
 - To take part or all of an amount off an invoice or bill, open it and choose **Credit or refund**. Tick the items and enter how much to credit. Ledger works out the sales tax, reverses the income or cost, and lowers the balance. If the credit is more than what is still unpaid, the rest was already paid, so Ledger also posts a refund from the cash account you choose. The refund is its own entry, so it matches your bank statement. Credits show on the invoice PDF, statements and the sales tax report on the credit's own date. They can't be edited.
 
+## Jobs
+
+A job shows what one piece of work earned, such as a kitchen remodel or an event.
+
+1. Open **Contacts → Jobs** and add one, with its customer if you like.
+2. Choose the job when you post an invoice or bill. For anything already posted, including card purchases sorted from a bank file, select the job's name and choose **Add entries**. **Remove** takes one off.
+3. **Jobs** shows income, costs and profit for all dates. For one period, open **Income statement** and set **Columns** to **By job**.
+
+Each invoice, bill or entry goes on one job. If a bill covers several, enter it as one bill for each. Voids, credits and reversals follow what they correct, and a repeating invoice or bill keeps its job until the job is finished. Jobs are labels, so they never change your accounts and can be changed after the books are closed.
+
 ## Close a finished month or year
 
 Choose **Journal → Close books** and pick the last day that is finished. Ledger then refuses every entry, invoice, bill, payment and void dated on or before it. To correct something from a closed period, date the correction later, or have an owner reopen the books. Linking an invoice or bill to a payment already in the journal still works, because it adds no entry. Only owners can close or reopen, and the change history records both. Names, contacts and cash flow classifications can still change. Restoring a backup brings back the closed date it was saved with.
