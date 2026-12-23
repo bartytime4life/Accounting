@@ -9,6 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
+    from .central_backup import request_startup_backup
+else:
+    from central_backup import request_startup_backup
+
+if __package__:
     from . import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
     import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
@@ -359,5 +364,6 @@ if __name__ == "__main__":
     with closing(connect()) as connection:
         initialize(connection)
     with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
+        request_startup_backup()
         print("Open http://127.0.0.1:8765/  ·  Ctrl+C to stop", flush=True)
         server.serve_forever()

@@ -12,6 +12,11 @@ import traceback
 from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
+
+if __package__:
+    from .central_backup import request_startup_backup
+else:
+    from central_backup import request_startup_backup
 from urllib.parse import parse_qsl, urlsplit
 from wsgiref.util import FileWrapper
 
@@ -590,7 +595,9 @@ def main():
         return
     if len(sys.argv) > 1:
         sys.exit("Usage: online.py [add-user EMAIL NAME | reset-password EMAIL | turn-off-two-step EMAIL | connect-purchasing COMPANY | connect-shipping COMPANY | test-email ADDRESS | back-up | recover]")
-    from waitress import serve
+    import logging
+    from waitress import create_server
+    logging.basicConfig()
     online = Online(store, url, setting("LEDGER_SIGNUP", "open") != "invite", setting, shared, mail)
     threading.Thread(target=back_up_forever, args=(store, threading.Event()), daemon=True).start()
     if shared:
@@ -599,8 +606,11 @@ def main():
     proxy = setting("LEDGER_PROXY")
     options = dict(trusted_proxy=proxy, trusted_proxy_headers={"x-forwarded-for"}) if proxy else {}
     print(f"Open {url}", flush=True)
-    serve(online, host=setting("LEDGER_HOST", "127.0.0.1"), port=port, threads=8, ident="",
+    server = create_server(online, host=setting("LEDGER_HOST", "127.0.0.1"), port=port, threads=8, ident="",
           max_request_body_size=5 * 1024 * 1024, clear_untrusted_proxy_headers=True, **options)
+    server.print_listen("Serving on http://{}:{}")
+    request_startup_backup()
+    server.run()
 
 
 if __name__ == "__main__":
