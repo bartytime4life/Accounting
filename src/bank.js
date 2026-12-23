@@ -158,6 +158,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     ref('bankBody').innerHTML = `<div class="metrics">
       ${metric(card()?'Statement balance owed':'Statement ending',balance(s.ending))}${metric(card()?'Cleared in Ledger':'Cleared ledger',balance(d.cleared))}
       ${metric(card()?'Owed in Ledger':'Book balance',balance(d.book))}${metric('Difference',balance(d.gap))}</div>
+      ${d.rows.length?meterBar((d.rows.length-pending.length)/d.rows.length*100,'good'):''}
       <p>${s.finished?'Reconciled · '+s.finished+' UTC':pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(balance(s.opening))} · Prior cleared ${dollars(balance(d.base))}</p>
       ${earlier.length?`<details ${s.opening!==d.base?'open':''}><summary>Opening items · ${earlier.length} earlier postings</summary>
       <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}

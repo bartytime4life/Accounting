@@ -1,7 +1,7 @@
-:root{--ink:#1c3336;--soft:#526664;--line:#dce4e2;--hair:#e7ebea;--brand:#087455;--deep:#126245;--tint:#e6f6ef;--link:#10594c;--bad:#a1382a;--late:#a03d4d;--quiet:#f1f6f4;--panel:#edf6f2;--warn-tint:#fff0dc;--warn:#924f19}
+:root{--ink:#1c3336;--soft:#526664;--line:#dce4e2;--hair:#e7ebea;--brand:#087455;--deep:#126245;--tint:#e6f6ef;--link:#10594c;--bad:#a1382a;--late:#a03d4d;--quiet:#f1f6f4;--panel:#edf6f2;--warn-tint:#fff0dc;--warn:#924f19;--font:"Segoe UI",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f7f6;color:var(--ink);font:15px/1.45 "Segoe UI",sans-serif}
-.wrap{width:min(1080px,94%);margin:auto}
+body{margin:0;background:#f5f7f6;color:var(--ink);font:15px/1.45 var(--font)}
+.wrap{width:min(1180px,94%);margin:auto}
 header{background:#132f33;color:white}
 .bar,.heading,nav,#filters:not([hidden]),strong{display:flex;align-items:center;gap:12px}
 .bar,.heading{justify-content:space-between}
@@ -29,12 +29,13 @@ td:first-child{width:15%;color:#59706e}
 td:nth-child(2){width:43%}
 td:last-child,th:last-child{text-align:right}
 td span{border-radius:5px;padding:4px 9px;font-size:13px;font-weight:600}
-.Asset{color:#245991;background:#e8f1ff}
-.Liability{color:var(--warn);background:var(--warn-tint)}
-.Expense{color:var(--late);background:#ffeef1}
-.Equity{color:#694397;background:#f2ebff}
+.Asset{color:#1f4f8f;background:#e6eff9}
+.Liability{color:#99384c;background:#fbeaed}
+.Expense{color:#8a5410;background:#fcf0de}
+.Equity{color:#5c4190;background:#efeaf8}
 .Revenue,.total,#totals{background:var(--tint);color:var(--deep)}
 .link{color:var(--link);border:0;padding:0}
+td .link{text-align:left}
 .link:hover{text-decoration:underline;background:none}
 .empty{padding:30px;text-align:center}
 dialog{width:min(680px,96vw);padding:24px;color:inherit;margin:auto;overflow:auto}
@@ -55,17 +56,28 @@ article table{margin-top:14px}
 [hidden]{display:none!important}
 #dates{display:flex;gap:16px;align-items:end;flex-wrap:wrap;padding:20px;border-bottom:1px solid var(--line)}
 #dates label{margin:0;font-size:13px;font-weight:600;color:var(--soft)}
-#dates input,#dates select{height:42px;color:var(--ink);font:15px "Segoe UI",sans-serif}
+#dates input,#dates select{height:42px;color:var(--ink);font:15px var(--font)}
 #scope{margin:auto 0 10px auto;font-size:13px;color:#516968}
 .statement{white-space:normal}
 .statement th{font-size:15px;font-weight:500;letter-spacing:normal;text-transform:none;background:transparent;color:inherit}
-.statement td:nth-child(2){width:32%;white-space:nowrap}
+.statement td{width:32%;white-space:nowrap}
+.statement td.share{width:26%;color:var(--soft);font-size:13px;text-align:right}
+.share svg{float:left;width:calc(100% - 62px);height:6px;margin-top:7px}
+.share rect{fill:var(--c)}
+.plus::after{content:")";visibility:hidden}
+.zero{color:#667a78}
+.statement thead th{padding-top:10px;padding-bottom:10px;font-size:12px;color:var(--soft)}
+.statement thead th+th{text-align:right}
 .statement .group th{background:var(--quiet);color:#4a6762;font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
 .statement small{display:inline-block;min-width:66px;color:#667a78;font-weight:400}
 .statement .link{text-align:left;background:transparent}
 .statement .subtotal,.statement .subtotal th,.statement .total th{font-weight:700}
 .statement .total{font-size:19px}
 .statement .total th{font-size:inherit}
+/* One line above a subtotal and two under the last total, as on paper. */
+.statement .subtotal td:last-child,.months .subtotal td{border-top-color:#7d918d}
+.total td:last-child,.total td:nth-last-child(2):not(.share),.months .total td{border-bottom:3px double #6d9c8c}
+@media(hover:hover){tbody tr:where(:hover){background:#f7faf9}.months .item:hover>th:first-child{background:#f7faf9}}
 .check{color:var(--deep);text-align:right;margin:12px 22px;font-size:14px}
 [role=alert]{color:var(--bad)}
 @media(max-width:1240px){
@@ -275,23 +287,46 @@ textarea{width:100%}
 .sortRow select{width:100%}
 .bank .bankBar h3{margin:0 auto 0 0}
 @media(max-width:720px){.sortRow{grid-template-columns:1fr auto}.sortRow select{grid-column:1/-1}}
-.home{padding:22px}
-.home h2{margin:0 0 8px;font-size:18px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.tiles button{display:grid;gap:5px;text-align:left;padding:16px;background:var(--panel);border-color:transparent;white-space:normal;min-width:0;overflow-wrap:anywhere}
-.tiles button:hover{border-color:var(--link)}
+/* Home is a board of cards instead of one card. */
+section.bare{border:0;background:none;box-shadow:none;border-radius:0;overflow:visible}
+.home h2{margin:0;font-size:16px;letter-spacing:-.01em}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.tiles button,.board section{margin:0;border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 2px 6px #122b300d}
+.tiles button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:18px 20px;white-space:normal;min-width:0;overflow-wrap:anywhere;transition:border-color .15s,box-shadow .15s}
+.tiles button:hover{border-color:#8fc4b1;box-shadow:0 6px 18px #122b301a}
 .tiles span,.tiles small,.home li small{font-size:13px;color:var(--soft);font-weight:400}
-.tiles b{font-size:22px;font-variant-numeric:tabular-nums}
-.home section{margin:22px 0 0;border:1px solid var(--line);border-radius:9px;padding:16px;box-shadow:none;min-width:0}
+.tiles b{font-size:27px;line-height:1.2;letter-spacing:-.025em}
+.tiles b.long{font-size:21px}
+.tiles i{white-space:nowrap;font-style:normal;font-size:.62em;font-weight:600;color:var(--soft);letter-spacing:0}
+.tiles svg{margin-top:auto;flex:none}
+.tiles small{margin-bottom:14px}
+.board{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:18px;margin-top:18px}
+.board section{display:flex;flex-direction:column;padding:20px 22px;min-width:0;overflow:visible}
+.board h2~h2,.board ul+h2{margin-top:20px}
+.board .wide{grid-column:1/span 8}
+.board .side{grid-column:9/-1}
+.board .third{grid-column:span 4}
+.board .full{grid-column:1/-1}
+.cardTop{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-bottom:12px}
+.cardTop small{font-size:13px;color:var(--soft)}
+.cardTop .link{margin-left:auto;font-size:13px;white-space:nowrap}
+.cardTop .link::after{content:" →" / ""}
 .home ul{list-style:none;margin:0;padding:0}
 .home li{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding:10px 0;overflow-wrap:anywhere}
 .home li:first-child{border-top:0}
 .home li small{display:block}
 .home li b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.home li button{flex:none}
+.home li .link{font-weight:500;text-align:left;color:inherit}
+.home li .link:hover{color:var(--link)}
 .home .late{color:var(--late)}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
-@media(max-width:720px){.home{padding:13px}.tiles{grid-template-columns:1fr 1fr;gap:9px}.pair{grid-template-columns:1fr}}
+.home .tasks li{padding:0}
+.tasks button{display:grid;grid-template-columns:38px 1fr;gap:14px;align-items:center;width:100%;padding:12px 8px;margin:0 -8px;width:calc(100% + 16px);border:0;text-align:left;font-weight:400}
+.tasks b{display:grid;place-items:center;height:38px;border-radius:10px;background:var(--tint);color:var(--deep)}
+.tasks b.late{background:#fdeee9;color:var(--late)}
+.tasks small{font-weight:600!important;color:var(--link)!important}
+@media(max-width:1000px){.board .wide,.board .side,.board .third{grid-column:1/-1}.tiles{grid-template-columns:1fr 1fr}}
+@media(min-width:641px) and (max-width:1000px){.board .side{grid-column:span 6}.board .third{grid-column:span 6}}
+@media(max-width:640px){.tiles,.board{gap:12px}.tiles button{padding:14px}.tiles b{font-size:clamp(16px,5.4vw,21px)}.tiles b.long{font-size:15px}.board section{padding:16px}}
 nav{flex-wrap:wrap;gap:0 2px}
 nav button{font-size:14px;padding-left:4px;padding-right:4px}
 .contractors table{margin-bottom:22px}
@@ -303,27 +338,131 @@ nav button{font-size:14px;padding-left:4px;padding-right:4px}
 @media(max-width:600px){.contractors :is(td,th){padding-left:4px;padding-right:4px;letter-spacing:0}.contractors table{font-size:13px;min-width:0}}
 .months{white-space:nowrap}
 .months td,.months thead th{text-align:right;font-variant-numeric:tabular-nums}
+.months thead th{white-space:normal;overflow-wrap:anywhere;vertical-align:bottom;min-width:72px;max-width:150px}
+.twin{max-width:110px;margin-left:auto}
 .months td:nth-child(n){width:auto}
-.months :is(td,th){padding-left:12px;padding-right:12px;font-size:14px}
+/* A year of months needs more room than the rest. */
+body:has(.months thead th:nth-child(11)) .wrap{width:min(1600px,96%)}
+.months :is(td,th){padding-left:6px;padding-right:6px;font-size:13px}
+.months tr>:first-child{padding-left:22px}
+.months tr>:last-child{padding-right:22px}
 .months tr>th:first-child{position:sticky;left:0;background:#fff;text-align:left;max-width:240px;white-space:normal;box-shadow:1px 0 var(--line)}
 .months .group :is(th,td){background:var(--quiet)}
 .months :is(td,th):last-child{font-weight:700}
 @media(max-width:600px){.months tr>th:first-child{max-width:130px;min-width:110px}}
 .months .group>th:first-child{background:var(--quiet)}
-.months .total>th:first-child{background:var(--tint);font-size:14px}
+.months .total>th:first-child{background:var(--tint)}
 @media(min-width:601px){.months tr>th:first-child{min-width:170px}}
 .reversed{color:#667a78}
 article [data-reverse]{float:right}
 .jobs table{margin-top:18px}
 .jobs :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}
-.jobs td:nth-child(-n+2){min-width:110px}
-.jobs td:first-child .link{text-align:left}
+.jobs :is(td,th):nth-child(2){width:36%}
+.jobs td small{display:block;color:var(--soft)}
+.jobs td:first-child{min-width:130px}
 #addEntries{margin-top:16px}
 [data-status]{white-space:nowrap}
 .budgets .scroll{margin-top:18px}
 .budgets td{overflow-wrap:normal}
-.budgets td:first-child{min-width:130px}
-.budgets td:nth-child(2){min-width:115px}
+.budgets td:first-child{width:28%;min-width:150px}
 .budgets :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}
-.budgets td .link{text-align:left}
+.budgets :is(td,th):nth-child(2){width:36%;min-width:170px}
+.budgets td .meter{margin-bottom:6px}
+.budgets small b{font-weight:600}
+.budgets b.good{color:var(--deep)}.budgets b.high{color:var(--warn)}.budgets b.over{color:var(--late)}
 .budgets td small{display:block;color:var(--soft)}
+
+/* Pictures of the numbers. A color class says what the money is, and each drawing takes its color from there.
+   The colors were checked to stay apart for color-blind readers and to stand out on white. */
+.income{--c:#12805e}.expense{--c:#dc9139}.cash{--c:#3772bb}.debt{--c:#b84e62}.own{--c:#7657ad}.net{--c:#1c3336}
+.age0{--c:#50b39b}.age1{--c:#e6a05a}.age2{--c:#d5752f}.age3{--c:#bb4b1e}.age4{--c:#8c2e26}
+.asset0{--c:#194d8a}.asset1{--c:#3b72b3}.asset2{--c:#8eb8e6}.short{--c:#f0c9d0}
+.chart{position:relative}
+.picture svg{display:block;width:100%;height:auto;overflow:visible}
+.chart.fill{flex:1;min-height:250px}
+.fill .picture{position:absolute;inset:0}
+.fill .picture svg{height:100%}
+.picture :is(path,rect,circle),.split rect,.spark rect,.ranks rect{fill:var(--c)}
+.picture text{font-size:12px;fill:var(--soft);font-variant-numeric:tabular-nums}
+.picture .year{font-size:11px;fill:#667a78}
+.picture .mark{font-weight:600;fill:var(--ink)}
+.picture :is(.grid,.base,.join){fill:none;stroke:var(--hair);shape-rendering:crispEdges}
+.picture :is(.base,.join){stroke:#b9cbc6}
+.line{stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+:is(.picture,.spark) .line{fill:none}
+.picture .under{fill:white}
+.picture .halo{fill:none;stroke:white;stroke-width:6;stroke-linejoin:round}
+.picture .dot{stroke:white;stroke-width:2}
+:is(.picture,.spark) .area{fill:var(--c);opacity:.1}
+.reader{position:absolute;inset:0;border-radius:8px;outline-offset:3px;touch-action:pan-y;-webkit-tap-highlight-color:transparent;cursor:default}
+.reader.opens{cursor:pointer}
+.point{position:absolute;top:0;bottom:36px;border-left:1px solid #71858a;pointer-events:none}
+.point::after{content:"";position:absolute;left:-6px;top:calc(var(--y) - 6px);width:11px;height:11px;border:2px solid white;border-radius:50%;background:#3772bb}
+.point.band{border:0;border-radius:7px;background:#1c33360d}
+.point.band::after{content:none}
+.tip{position:absolute;top:0;z-index:2;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:white;box-shadow:0 10px 28px #122b3029;font-size:13px;white-space:nowrap;pointer-events:none}
+.tip p{margin:5px 0 0;color:var(--soft)}
+.tip p b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tip small{display:block;margin-top:8px;color:var(--link);font-weight:600;font-size:12px}
+.key{display:inline-block;flex:none;width:10px;height:10px;border-radius:3px;background:var(--c)}
+.key.net{height:3px;border-radius:2px}
+.tip .key{width:12px;height:3px;margin-right:8px;vertical-align:middle}
+.split,.meter{display:block;border-radius:4px;overflow:hidden}
+:is(.meter,.pairBar,.twin){display:block;width:100%}
+:is(.pairBar,.twin,.meter) rect{fill:var(--c)}
+.meter.good{--c:#12805e}.meter.high{--c:#dc9139}.meter.over{--c:#b84e62}
+.meter .track{opacity:.18}
+.meter .pace{fill:var(--ink)}
+.pairBar{min-width:120px}
+.pairBar+small{margin-top:7px}
+.howLate{margin:-4px 0 20px}
+.howLate .legend{margin-top:10px}
+.ages .split{margin-top:8px}
+.bars td,.bars th{border:0;padding-bottom:4px}
+.split .gap{fill:white!important}
+.spark{display:block;width:100%;height:30px;overflow:visible}
+:is(.spark,.picture) .past{opacity:.32}
+.legend{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none;font-size:13px;color:var(--soft)}
+.legend li,.home .legend li{display:flex;gap:8px;align-items:center;justify-content:start;padding:0;border:0}
+.legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+.legend+.chart{margin-top:14px}
+.third .legend{display:grid;gap:5px;margin:12px 0}
+.third .legend b{margin-left:auto}
+.third .legend+ul{border-top:1px solid var(--hair)}
+.board section>.link{align-self:start;margin-top:8px;font-size:13px}
+.home .ranks li{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border:0;padding:7px 0}
+.ranks svg{grid-column:1/-1;display:block;width:100%;height:8px}
+:is(.key,.tasks b){print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.summary{padding:20px 22px;border-bottom:1px solid var(--line)}
+.summary .metrics div{flex-basis:120px}
+@media(max-width:720px){.summary{padding:12px}.summary .metrics{gap:12px;padding:12px}.share svg{display:none}}
+.summary .metrics{margin-top:0}
+.keys{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 22px;margin-bottom:10px}
+.keys .link{margin-left:auto;font-size:13px}
+.summary .chart+.legend{margin:12px 0 0}
+.metrics i{font-style:normal;font-size:.68em;font-weight:600;color:var(--soft)}
+.metrics small{font-size:13px;color:var(--soft)}
+.picture .inside{font-size:13px;font-weight:600;fill:white}
+.picture :is(.asset2,.short)+.inside{fill:var(--ink)}
+@media(forced-colors:active){.key{forced-color-adjust:none}}
+
+/* On paper: the business, the title, the dates and the figures. Nothing to press. */
+@media print{
+@page{margin:14mm 12mm}
+body{background:none;font-size:12px}
+.wrap,body:has(.months thead th:nth-child(11)) .wrap{width:100%}
+header{background:none;color:inherit}
+header .bar{min-height:0;padding:0}
+header :is(span,div){color:var(--soft)}
+nav,header :is(a,button),.actions,#filters,#dates label,.billFilters,.readyNote,.keys .link,.cardTop .link,.board section>.link,.reader,.point,.tip,td button:not(.link){display:none!important}
+.heading{margin:14px 0 10px}
+h1{font-size:24px}
+#dates{border:0;padding:0 0 10px}
+#scope{margin:0;font-size:13px}
+section{border:0;border-radius:0;box-shadow:none;overflow:visible;margin:0}
+.scroll{overflow:visible}
+.wrap :is(th,td){padding-top:6px;padding-bottom:6px}
+tr,li,.summary,.tiles,.board section{break-inside:avoid}
+.summary{padding:0 0 14px;border:0}
+.tiles button,.board section{box-shadow:none}
+}

@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 globalThis.itemAmount = require('../src/tax.js').itemAmount // On the page every script shares it.
-const {ageBalances,parseCents,spreadPayment,documentSums,creditTax,pastItems,creditLimit,creditAmounts,bindCreditRow} = require('../src/billing.js')
+const {ageBalances,ageTotals,parseCents,spreadPayment,documentSums,creditTax,pastItems,creditLimit,creditAmounts,bindCreditRow} = require('../src/billing.js')
 
 test('return amounts ignore unrelated charges and payments, and subtract earlier credits by item', () => {
   const d={items:[{price:'45000',quantity:2},{price:'1000',quantity:1}],credits:[],balance:0n}
@@ -41,6 +41,7 @@ test('groups what is owed by how late it is', () => {
   const groups = ageBalances([doc(1,'2028-03-15',1n),doc(1,'2028-03-14',2n),doc(1,'2028-02-14',4n),doc(1,'2028-02-13',8n),
     doc(1,'2028-01-15',16n),doc(1,'2028-01-14',32n),doc(1,'2027-12-16',64n),doc(1,'2027-12-15',128n),doc(2,'2028-04-01',500n),doc(3,'2020-01-01',0n)],'2028-03-15')
   assert.deepEqual(groups,[{contact:2,amounts:[500n,0n,0n,0n,0n],total:500n},{contact:1,amounts:[1n,6n,24n,96n,128n],total:255n}])
+  assert.deepEqual([ageTotals(groups),ageTotals([])],[[501n,6n,24n,96n,128n],[0n,0n,0n,0n,0n]])
 })
 
 test('reads typed amounts exactly', () => {

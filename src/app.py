@@ -337,7 +337,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/importing.js": ("importing.js", "text/javascript"),
+        files = {"/charts.js": ("charts.js", "text/javascript"),
+                 "/pictures.js": ("pictures.js", "text/javascript"),
+                 "/importing.js": ("importing.js", "text/javascript"),
                  "/contacts.js": ("contacts.js", "text/javascript"),
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
