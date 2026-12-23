@@ -13,7 +13,7 @@ These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 an
 ## Set it up
 
 1. Add a DNS **A** record pointing your chosen name to your public IP address.
-2. On the server, open the [repository](https://github.com/bartytime4life/Accounting), choose **Code → Download ZIP**, and extract it.
+2. On the server, open Ledger's repository page, choose **Code → Download ZIP**, and extract it.
 3. Right-click **Start**, open **Terminal (Admin)** or **PowerShell (Admin)**, and go to the extracted folder. Change the path to match yours.
 
    ```powershell
@@ -40,7 +40,7 @@ The program is in `C:\Program Files\Ledger`. The books, backups, logs and settin
 
 Run the same `add-user` command for each business owner and send them their link privately. They add their own company and invite their own staff under **Settings**. Nobody else can sign up while `LEDGER_SIGNUP=invite`.
 
-If someone forgets their password:
+If someone forgets their password and [email](email.md) isn't set up:
 
 ```powershell
 .\ledger reset-password person@example.com
@@ -65,7 +65,7 @@ Stop-ScheduledTask Ledger; Start-ScheduledTask Ledger
 
 To let businesses connect their old accounting software, add each system's keys to this file. [Connections](connections.md) explains how to get them. Importing from files works without it.
 
-To let businesses email invoices, follow [Email](email.md).
+To let Ledger email invoices, password resets and invitations, follow [Email](email.md).
 
 ## Set up off-site backups
 

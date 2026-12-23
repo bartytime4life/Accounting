@@ -78,7 +78,7 @@ On **Chart of accounts**, choose **Export** to download the whole set of books a
 - Already recorded the payment? Select the existing journal entry under **Payment source** to link it without posting again. Eligible entries have one cash line and one corresponding receivables or payables line and must fit what that customer or vendor has outstanding. Amounts are filled in for you and must add up to the entry. Verify the party and reference before linking. For a new payment, post it here first and then match it in **Reconcile**.
 - Select a number to view items, payments and linked journal entries. Totals include all posted documents and payments, independent of the list filters. A remaining balance is overdue after the due date. A partly paid overdue document appears in both Overdue and Partial filters. A warning shows any net difference from the control account, including manual journal activity.
 - Choose **Who owes you** or **Who you owe** to see each balance by how late it is. Select a name to see its unpaid items. **↓ Statement** makes a PDF of everything one customer still owes, to attach to an email.
-- To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. In the online edition, **Email** sends the PDF for you when the server has an email service set up. Replies go to the email under **Business details**, and the invoice shows when and where each one was sent. That means the email service accepted it, not that the customer opened it.
+- To send an invoice, select its number and choose **↓ PDF**, then attach the file to an email. It shows the current balance, or that the invoice is paid or void. Add your name, address and how to pay once under **Business details**. The customer's address comes from **Contacts**. In the online edition, **Email** sends the PDF for you when the server has an email service set up. It's also on estimates, and on **Who owes you** for statements. Replies go to the email under **Business details**, and Ledger shows when each one was sent. That means the email service accepted it, not that the customer opened it.
 - Cash flow classifications follow the offsetting account. Review payments through 2000 for equipment or other nonoperating purchases because 2000 defaults to Operating.
 
 ### Bills for orders in Purchasing Manager
@@ -100,7 +100,7 @@ Ledger only reads Purchasing Manager's files. It refuses a file that is missing,
 
 ### Invoices for shipments from Shipping & Receiving
 
-With the online edition, [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) and Production Demand Desk on one computer, Ledger can create invoices from what was shipped.
+With the online edition, Shipping & Receiving and Production Demand Desk on one computer, Ledger can create invoices from what was shipped.
 
 1. Give the apps the same shared folder, as above.
 2. An owner opens **Settings → Shipping & Receiving** and chooses **Share customers and read shipments**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-shipping COMPANY`.
@@ -188,7 +188,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 - **Setup** asks for the type of business and whether it provides services, products or both, then creates matching starter accounts. Partnerships get capital and draws accounts for each partner. Reports use the same titles for every type, including nonprofits.
 - **Owners** manage people and backups. **Bookkeepers** post, import and reconcile. **Accountants** view and export without changing anything. The server enforces roles on every request.
 - **Two-step sign-in** uses codes from an authenticator app, with ten one-time recovery codes. People turn it on under **All companies**. An owner can require it for a company under **Settings**, which blocks that company's books until the person sets it up.
-- **Invitations** are links created under **Settings**. Ledger does not email them. A link works once, for whoever opens it, and expires after 7 days.
+- **Invitations** are links created under **Settings**. With an [email service](docs/email.md) set up, Ledger emails the link when you enter an email address. A link works once, for whoever opens it, and expires after 7 days.
 - **Change history** records the person, time and before and after values of every change to the books, in the same transaction as the change. It cannot be edited in Ledger and survives a restore.
 - **Backups** run daily for books that changed. Each copy must open, pass an integrity check and balance. Ledger keeps 35 daily copies and the first of each of 12 months. An owner can download or restore one. Restoring first saves the current books.
 
@@ -211,7 +211,7 @@ Try it on one computer with `.\.venv\Scripts\python.exe src/online.py`, then ope
 
 To run it on your own server with HTTPS, follow the guide for [Windows](docs/server-windows.md) or [Linux](docs/server.md).
 
-Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, `online.py connect-purchasing COMPANY` chooses the company that reads Purchasing Manager's orders, `online.py test-email ADDRESS` checks the email settings, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
+Run one server process per data folder, behind a proxy that provides HTTPS and passes the original `Host` header. On the server, with the same settings, `online.py add-user EMAIL NAME` creates an account, `online.py reset-password EMAIL` helps someone who forgot their password when email isn't set up, `online.py turn-off-two-step EMAIL` helps someone who lost both their phone and recovery codes, `online.py connect-purchasing COMPANY` chooses the company that reads Purchasing Manager's orders, `online.py test-email ADDRESS` checks the email settings, and `online.py back-up` makes a backup now. The first two print a one-time link to send to that person.
 
 Not included yet: checking that people own the email address they sign up with. Ledger does not encrypt its files, so use an encrypted disk. `online.py recover` rebuilds an empty data folder from the newest backups.
 
