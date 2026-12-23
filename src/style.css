@@ -319,3 +319,10 @@ article [data-reverse]{float:right}
 .jobs td:first-child .link{text-align:left}
 #addEntries{margin-top:16px}
 [data-status]{white-space:nowrap}
+.budgets .scroll{margin-top:18px}
+.budgets td{overflow-wrap:normal}
+.budgets td:first-child{min-width:130px}
+.budgets td:nth-child(2){min-width:115px}
+.budgets :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}
+.budgets td .link{text-align:left}
+.budgets td small{display:block;color:#526664}

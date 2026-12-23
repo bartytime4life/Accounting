@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if __package__:
-    from . import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    from . import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
-    import bank, billing, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -74,6 +74,7 @@ def initialize(db, accounts=STARTER, roles=None):
         billing.initialize_payments(db)
         quantities.initialize(db)
         jobs.initialize(db)
+        budgets.initialize(db)
         mailing.initialize(db)
         tax.initialize(db)
         purchasing.initialize(db)
@@ -122,6 +123,9 @@ def save(db, route, obj, shared=None):
         if route == "/jobs":
             db.execute("BEGIN IMMEDIATE")
             return jobs.save(db, obj, field)
+        if route == "/budgets":
+            db.execute("BEGIN IMMEDIATE")
+            return budgets.save(db, obj, field, amount)
         if route == "/reverse":
             db.execute("BEGIN IMMEDIATE")
             return reversing.save(db, obj, field, post)
@@ -217,13 +221,13 @@ def snapshot(db):
                     documents=billing.documents(db), letterhead=billing.letterhead(db), opening=opening.status(db),
                     closed=closed_books.through(db), repeats=repeating.rows(db), bank=bank.waiting(db), estimates=estimating.rows(db), receipts=receipts.rows(db),
                     contacts=contacts.rows(db), tax_rates=tax.rows(db), bill_orders=purchasing.rows(db), invoice_shipments=shipping.rows(db), return_credits=shipping.credits(db),
-                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), entry_jobs=jobs.assigned(db),
+                    reversals=reversing.rows(db), undone=reversing.undone(db), jobs=jobs.rows(db), budgets=budgets.rows(db), entry_jobs=jobs.assigned(db),
                     emails=mailing.rows(db))
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
            "/contacts", "/tax-rates", "/void", "/import", "/import/files",
-           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/shipments/close")
+           "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/budgets", "/shipments/close")
 
 
 def body_limit(path):
@@ -321,6 +325,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/repeating.js": ("repeating.js", "text/javascript"),
                  "/home.js": ("home.js", "text/javascript"),
                  "/jobs.js": ("jobs.js", "text/javascript"),
+                 "/budgets.js": ("budgets.js", "text/javascript"),
                  "/receipts.js": ("receipts.js", "text/javascript"),
                  "/estimating.js": ("estimating.js", "text/javascript"),
                  "/shipping.js": ("shipping.js", "text/javascript"),

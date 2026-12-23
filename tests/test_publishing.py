@@ -11,6 +11,8 @@ from tests.test_alignment import load
 from tests.test_online import OnlineTest
 from tests.test_purchasing import FIXTURE, bill
 
+YEAR = dict(code="5000", start="2026-01-01", end="2026-12-31", amount="12000")
+
 
 def read(folder, kind="vendor_invoice"):
     """Read a folder as another app would. Returns the newest version of each record of one kind and how many files hold them."""
@@ -187,6 +189,36 @@ class Publishing(unittest.TestCase):
             self.assertEqual((invoice["rev"], invoice["record"]["status"], invoice["record"]["paid"]), (step + 1, status, paid))
             self.assertEqual((transfer["rev"], transfer["record"]["status"]), (step, payment))
 
+    def budgets(self, company="c"):
+        self.box.share_budgets(publishing.budgets(self.db, company), "u-1")
+        self.assertIsNone(self.box.errors["budget"])
+        return {key: row["record"] for key, row in read(self.folder, "budget")[0].items()}
+
+    def test_only_chosen_budgets_are_shared(self):
+        self.send("/budgets", **YEAR)
+        self.assertEqual(self.budgets(), {})
+        self.send("/budgets", **YEAR, id=1, shared=True)
+        record = self.budgets()["BUD-0001"]
+        rules = load("records.json")
+        self.assertLessEqual(set(rules["common"] + rules["records"]["budget"]), set(record))
+        self.assertEqual([record[k] for k in ("status", "account", "period_start", "period_end", "amount", "currency")],
+                         ["active", "5000", "2026-01-01", "2026-12-31", 1200000, "USD"])
+        self.budgets()
+        self.assertEqual(read(self.folder, "budget")[1], 1)  # Nothing changed, so nothing new is written.
+
+    def test_a_budget_keeps_its_number(self):
+        self.send("/budgets", **YEAR, shared=True)
+        self.budgets()
+        self.send("/budgets", **dict(YEAR, amount="5"), id=1, shared=True)
+        self.assertEqual(self.budgets()["BUD-0001"]["amount"], 500)
+        self.send("/budgets", **YEAR, id=1)
+        self.assertEqual(self.budgets()["BUD-0001"]["status"], "inactive")
+        self.send("/budgets", **YEAR, id=1, shared=True)
+        self.assertEqual(self.budgets()["BUD-0001"]["status"], "active")
+        self.send("/budgets", id=1, remove=True)
+        self.send("/budgets", **YEAR, shared=True)  # The same dates again are still another budget.
+        self.assertEqual({key: r["status"] for key, r in self.budgets().items()}, {"BUD-0001": "inactive", "BUD-0002": "active"})
+
     def test_writes_only_what_changed(self):
         self.assertIsNone(self.share())
         self.assertEqual(read(self.folder), ({}, 0))
@@ -262,6 +294,18 @@ class Online(OnlineTest):
         path.write_bytes(path.read_bytes() + b" ")
         self.assertEqual(self.owner.post(self.base + "/void", document=1, date="2026-01-07", request_id="v2")[0], 201)
         self.assertIn("was changed", self.owner.get(self.base + "/settings/data")[1]["purchasing"]["error"])
+
+    def test_shares_budgets_and_accountants_only_read_them(self):
+        folder = self.root / "outbox" / "ledger"
+        shutil.copytree(FIXTURE, folder.parent / "purchasing")
+        self.site = self.owner.site = online.Online(self.store, shared=outbox.Outbox(folder.parent / "purchasing", "prairie-test"))
+        self.owner.post(self.base + "/purchasing/connect", on=True)
+        self.assertEqual(self.owner.post(self.base + "/budgets", **YEAR, shared=True)[0], 201)
+        self.assertEqual([(r["by"], r["record"]["amount"]) for r in read(folder, "budget")[0].values()], [("u-1", 1200000)])
+        self.assertEqual(self.owner.post(self.base + "/budgets", id=1, remove=True)[0], 201)
+        self.assertEqual(read(folder, "budget")[0]["BUD-0001"]["record"]["status"], "inactive")
+        reader = self.member("reader@example.com", "accountant")
+        self.assertEqual(reader.post(self.base + "/budgets", **YEAR)[0], 403)
 
 
 if __name__ == "__main__":

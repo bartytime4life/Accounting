@@ -187,6 +187,7 @@ const actions = {
   '/estimates':'Saved an estimate','/receipts':'Attached a file','/receipts/remove':'Removed an attached file',
   '/repeats/start':'Set up a repeating invoice or bill','/repeats/post':'Posted repeating invoices or bills',
   '/repeats/skip':'Skipped a repeating invoice or bill','/repeats/stop':'Stopped a repeating invoice or bill',
+  '/budgets':'Saved a budget','/budgets/remove':'Removed a budget',
   '/letterhead':'Changed the business details on invoices',
   '/contacts':'Saved a customer or vendor','/tax-rates':'Changed sales tax rates','/void':'Voided an invoice or bill',
   '/upgrade':'Updated these books for a new version of Ledger',
@@ -242,8 +243,8 @@ async function settings() {
     (owner && data.purchasing ? card(`<h2>Purchasing Manager</h2><p>${data.purchasing.connected ? 'Orders from Purchasing Manager show under <b>Bills → Orders</b>. Everyone with access to this company can see them. Purchasing Manager shows which orders are billed and paid here.'
       : data.purchasing.available ? 'Show orders and deliveries from Purchasing Manager on the Bills page, and enter bills from them.'
       : 'Another company here reads these orders, or there is more than one company. Whoever runs this Ledger site can choose this company.'}</p>
-      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger never changes Purchasing Manager's files. It shares only bills for those orders and their payments.</p>
-      ${data.purchasing.connected && data.purchasing.error ? `<p class="warning">Bills and payments are not being shared: ${esc(data.purchasing.error)}</p>` : ''}
+      <p class="note">Shared files for site ${esc(data.purchasing.site)}. Ledger never changes Purchasing Manager's files. It shares only bills for those orders, their payments, and budgets you choose to share.</p>
+      ${data.purchasing.connected && data.purchasing.error ? `<p class="warning">Bills, payments and budgets are not being shared: ${esc(data.purchasing.error)}</p>` : ''}
       ${data.purchasing.connected ? '<button id="orders" data-on="">Stop reading orders</button>' : data.purchasing.available ? '<button id="orders" data-on="1">Read orders</button>' : ''}`) : '') +
     (owner && data.shipping ? card(`<h2>Shipping &amp; Receiving</h2><p>${data.shipping.connected ? 'Shipments show under <b>Invoices → Shipments</b>. Everyone with access to this company can see them.'
       : data.shipping.available ? 'Show what was shipped to customers on the Invoices page, and create invoices from it.'

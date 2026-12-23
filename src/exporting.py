@@ -51,6 +51,8 @@ SHEETS = (
         FROM jobs j LEFT JOIN contacts c ON c.id=j.contact ORDER BY j.name,j.id"""),
     ("entry-jobs", "Which job each entry is on. Voids, credits and reversals follow the entry they correct", """SELECT e.entry "Entry", j.name "Job"
         FROM entry_jobs e JOIN jobs j ON j.id=e.job ORDER BY e.entry"""),
+    ("budgets", "Budgets for one account and period", """SELECT b.code "Account code", a.name "Account", b.start "From", b.end "Through",
+        b.cents "$Budget", CASE WHEN b.shared THEN 'Yes' ELSE '' END "Shared with other apps" FROM budgets b JOIN accounts a ON a.code=b.code ORDER BY b.start,b.end,b.code"""),
     ("reversals", "Entries that were mistakes and the entry that cancelled each one", 'SELECT entry "Entry", id "Reversed by" FROM reversals ORDER BY id'),
     ("undone-payments", "Payments that were reversed. They aren't in payments.csv", """SELECT p.id "Entry", j.day "Date", d.kind "Kind",
         d.number "Number", d.party "Customer or vendor", p.code "Account code", p.cents "$Amount", coalesce(p.reference,'') "Reference"
@@ -89,7 +91,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails"}
+         "receipts", "bill_orders", "invoice_shipments", "return_credits", "closed_shipments", "reversals", "undone_payments", "jobs", "entry_jobs", "emails", "budgets"}
 
 
 def cell(value):
