@@ -231,7 +231,7 @@ def body_limit(path):
 def act(db, path, body, shared=None):
     """Run one action. Returns the response data, status and content type.
 
-    shared is what Purchasing Manager has published, for a bill entered from one of its orders."""
+    shared is what Purchasing Manager has published, for a bill entered from one of its orders or a payment."""
     kind = "application/json"
     try:
         if path == "/bank":

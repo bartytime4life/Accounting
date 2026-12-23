@@ -349,7 +349,8 @@ class Online:
         with self.store.lock(key):
             # Access may have changed while this request waited for the books.
             allow(self.store.membership(user["id"], key)["role"])
-            ordered = path == "/documents" and isinstance(data, dict) and data.get("order") is not None and self.reads_orders(key)
+            ordered = isinstance(data, dict) and (path == "/documents" and data.get("order") is not None
+                                                  or path == "/payments" and data.get("existing") is None) and self.reads_orders(key)
             with closing(self.store.books(key, user, label[:40])) as db:
                 return app.act(db, path, data, self.shared.read() if ordered else None)
 

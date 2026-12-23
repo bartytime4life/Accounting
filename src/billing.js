@@ -97,6 +97,14 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     if (tab===(invoice?3:2)) tab=0
     const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates'}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
     shared=null
+    // What each unpaid bill for an order is still waiting for: a list, or null when Ledger can't tell.
+    const fromOrder=new Set(ordering && !invoice?books.bill_orders.map(o=>o.document):[])
+    const asked=open.some(d=>fromOrder.has(d.id))?readOrders().catch(()=>null):Promise.resolve()
+    let held=new Map()
+    const checked=asked.then(found=>{
+      if (found!==undefined) held=new Map(open.filter(d=>fromOrder.has(d.id) && (!found || found.waiting[d.id])).map(d=>[d.id,found && found.waiting[d.id]]))
+      if (held.size && !tab && root.isConnected) list()
+    })
     const root=document.createElement('div')
     root.className='billing'
     view.replaceChildren(root)
@@ -110,7 +118,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       <div class="actions" id="docViews">${Object.entries(views).map(([i,label])=>
         `<button data-view="${i}" aria-pressed="${Number(i)===tab}">${label}</button>`).join('')}</div>
       <div class="billFilters" id="docFilters"><input type="search" aria-label="Search ${kind}s" placeholder="Search number or ${party.toLowerCase()}" id="docSearch">
-      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Credited','Void'].map(s=>option(s,s)).join('')}</select>
+      <select id="docFilter" aria-label="Payment status">${['All','Unpaid','Overdue','Partial','Paid','Credited','Void',...(ordering && !invoice?['Awaiting delivery']:[])].map(s=>option(s,s)).join('')}</select>
       <span>All dates · USD</span></div>
       <div class="billFilters" id="orderFilters" hidden><input type="search" aria-label="Search orders" placeholder="Search order or vendor" id="orderSearch">
       <select id="orderFilter" aria-label="Order status">${['Not billed','To bill','Awaiting delivery','Billed early','Billed','All'].map(s=>option(s,s)).join('')}</select>
@@ -135,14 +143,19 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       if (tab===2) return el('docList').innerHTML=estimateList({escapeText:esc,money,table,books,today,readOnly})
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
-        (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || d.status===filter))
+        (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || (filter==='Awaiting delivery' && held.has(d.id)) || d.status===filter))
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
         <td>${esc(d.party)}<small>Issued ${d.day}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td>${d.due}</td>
-        <td><span class="${d.status}">${d.status}</span></td><td>${money(BigInt(d.total))}</td>
+        <td><span class="${d.status}">${d.status}</span>${held.has(d.id)?`<small>${held.get(d.id)?'Awaiting delivery':'Delivery not checked'}</small>`:''}</td><td>${money(BigInt(d.total))}</td>
         <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
         <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
       el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
+    }
+    async function readOrders() {
+      const response=await fetch('purchasing')
+      if (!response.ok) throw Error(await response.json())
+      return response.json()
     }
     async function orders() {
       const show=()=>{el('docList').innerHTML=orderList({escapeText:esc,money,table,shared,filter:el('orderFilter').value,query:el('orderSearch').value.toLowerCase().trim(),readOnly})}
@@ -150,9 +163,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       el('docList').innerHTML='<p class="empty">Reading orders…</p>'
       let found
       try {
-        const response=await fetch('purchasing')
-        if (!response.ok) throw Error(await response.json())
-        found=await response.json()
+        found=await readOrders()
       } catch(err) {found={error:err instanceof TypeError?'Could not reach Ledger. Reload and try again.':err.message}}
       if (tab!==3 || !root.isConnected) return
       if (found.error) return el('docList').innerHTML=`<p class="empty" role="alert">${esc(found.error)}</p>`
@@ -328,6 +339,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
         ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
         <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
+        ${held.has(d.id)?`<p class="warning">${esc(deliveryNote(held.get(d.id)))}</p>`:''}
         ${table(['Description','Qty','Unit price','Amount'],rows)}
         <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
         <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount',...(readOnly?[]:[''])],payments):'<p>No payments recorded.</p>'}
@@ -445,7 +457,9 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
     }
 
     // Starts from one item, or from everything a customer or vendor has unpaid.
-    function payment(contact,chosen) {
+    async function payment(contact,chosen) {
+      await checked
+      if (!root.isConnected) return
       const unpaid=open.filter(d=>d.contact===contact).sort((a,b)=>(b===chosen)-(a===chosen))
       const first=unpaid.reduce((day,d)=>d.day<day?d.day:day,today), from=chosen?.day||first
       const used=new Set([...books.documents.flatMap(x=>[x.id,...x.payments.map(p=>p.id)]),...books.reversals.flatMap(r=>[r.id,r.entry])])
@@ -463,15 +477,16 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         <fieldset id="paymentFields"><div class="docFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose ${invoice?'cash account':'account'}</option>${accountOptions(cash)}${cards.length?`<optgroup label="Credit cards and loans">${accountOptions(cards)}</optgroup>`:''}</select></label>
         <label>Payment date<input type="date" name="date" min="${from}" max="${today}" required value="${today}"></label></div></fieldset>
         <fieldset id="applies"><legend>${unpaid.length>1?`${title}s this payment covers`:title}</legend>${unpaid.map(d=>`<div class="applyRow">
-          <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${d.due}<small>${money(d.balance)} unpaid</small></span></label>
+          <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${d.due}<small>${money(d.balance)} unpaid</small>${held.has(d.id)?`<small class="late">${esc(deliveryNote(held.get(d.id)))}</small>`:''}</span></label>
           <input aria-label="Amount for ${kind} ${esc(d.number)}" inputmode="decimal" maxlength="13" placeholder="0.00" value="${d===chosen?decimal(d.balance):''}"></div>`).join('')}</fieldset>
         <p class="billTotal" id="payTotal" aria-live="polite"></p>
+        <label class="tick" id="payEarly" hidden><input type="checkbox" required disabled><span>Pay before delivery<small>The journal will say so.</small></span></label>
         <label>Reference (optional)<input name="reference" maxlength="80" placeholder="Check number"></label>
         <p>${eligible.length} eligible existing postings. Select one above if already entered. This records a payment in Ledger only. No money moves.</p>`,
       'Record payment',({existing,...fields})=>{
         const applies=rows.flatMap(({tick,box},i)=>tick.checked?[{document:unpaid[i].id,amount:box.value.trim()}]:[])
         if (!applies.length) throw Error(`Choose at least one ${kind}.`)
-        return ['payments',{...fields,applies,...(existing?{existing:Number(existing)}:{})}]
+        return ['payments',{...fields,applies,...(existing?{existing:Number(existing)}:{}),...(el('payEarly').hidden?{}:{early:true})}]
       })
       const rows=[...el('applies').querySelectorAll('.applyRow')].map(row=>({tick:row.querySelector('[type=checkbox]'),box:row.querySelector('[inputmode]')}))
       const linked=()=>eligible.find(e=>e.id===Number(el('existing').value))
@@ -479,6 +494,8 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         const amounts=rows.filter(r=>r.tick.checked).map(r=>parseCents(r.box.value))
         const total=amounts.reduce((n,v)=>n+(v||0n),0n), entry=linked()
         el('billError').textContent=''
+        // A payment that is already in the journal has been made, so there is nothing to hold.
+        el('payEarly').hidden=el('payEarly').querySelector('input').disabled=!!entry || !rows.some((r,i)=>r.tick.checked && held.has(unpaid[i].id))
         el('payTotal').textContent=amounts.includes(null)?`Enter an amount for each ${kind} you chose.`:
           entry?`${money(total)} of the ${money(applied(entry))} payment applied`:`Total ${invoice?'received':'paid'} ${money(total)}`
       }

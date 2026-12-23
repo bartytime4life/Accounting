@@ -88,9 +88,11 @@ With the online edition and Purchasing Manager on one computer, Ledger can read 
 1. Give both apps the same shared folder: set `LEDGER_DATA_ROOT` here and `PURCHASING_DATA_ROOT` there, with a `site.json` in the folder. Restart both.
 2. An owner opens **Settings → Purchasing Manager** and chooses **Read orders**. If this Ledger has more than one company, whoever runs it chooses instead, with `online.py connect-purchasing COMPANY`. One company reads the orders, and everyone with access to it can see them.
 3. **Bills → Orders** lists orders sent to vendors, with what was ordered, received and billed. **To bill** means something arrived that isn't on a bill yet.
-4. Choose **Enter bill**. The form starts with what arrived. Check it against the vendor's bill, add shipping or other charges, choose the accounts and post. Each line notes when the quantity is more than has arrived or the price differs from the order. Those are warnings, so check before you pay.
+4. Choose **Enter bill**. The form starts with what arrived. Check it against the vendor's bill, add shipping or other charges, choose the accounts and post. Each line notes when the quantity is more than has arrived or the price differs from the order. Those are warnings.
 
 Ledger refuses to bill more than was ordered. Voiding a bill frees its lines, but a credit doesn't. The first bill links the vendor here to the vendor there by number, so either name can change later. If the vendor is already in Ledger under another name, choose that name on the first bill.
+
+A bill for an order waits for its goods. Until everything on it has arrived, Bills shows **Awaiting delivery**, and recording a payment needs **Pay before delivery** ticked, as for a deposit. The journal then says the payment was made before delivery. What arrived counts toward the oldest bill first, and items the vendor credited are no longer waited for. If Ledger can't read the order, it asks for the same tick. A payment already in the journal or on a bank statement is never held, because that money has moved.
 
 Ledger only reads the files. It refuses a file that is missing, altered or out of order, shows a warning above the orders, and leaves out later changes of that kind until the file is fixed.
 
