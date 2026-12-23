@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {shipmentStatus,linesToInvoice,creditForReturn,shippedWarnings,shipmentList} = require('../src/shipping.js')
+const {shipmentStatus,shipmentLineSummary,linesToInvoice,creditForReturn,shippedWarnings,shipmentList} = require('../src/shipping.js')
 
 const line = change => ({line:1,item:'B',description:'Bike',sent:4,invoiced:0,returned:0,credited:0,price:'45000',...change})
 const shipment = change => {
@@ -15,6 +15,13 @@ test('says what is left to invoice', () => {
   assert.deepEqual([status({}),status({lines:[line({invoiced:1})]}),status({lines:[line({invoiced:4})]}),status({cancelled:true})],
     ['To invoice','Partly invoiced','Invoiced','Cancelled'])
   assert.deepEqual(linesToInvoice(shipment({lines:[line({invoiced:1}),line({line:2,invoiced:4})]})).map(l => [l.line,l.quantity]),[[1,3]])
+})
+
+test('the list and draft explain adjustments to the shipped quantity', () => {
+  const item = line({sent:8,invoiced:4,returned:3,credited:1})
+  assert.equal(shipmentLineSummary(item),'8 shipped · 4 invoiced · 3 came back · 1 credited')
+  assert.equal(linesToInvoice(shipment({lines:[item]}))[0].quantity,2)
+  assert.equal(shipmentLineSummary(line({})),'4 shipped · 0 invoiced')
 })
 
 test('what came back needs no invoice, or a credit', () => {

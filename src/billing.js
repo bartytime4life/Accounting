@@ -262,7 +262,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         for (const row of el('items').children) row.querySelector('.taxBox').hidden=!rate
         if (order) for (const row of el('items').querySelectorAll('[data-line]')) {
           const line=order.lines.find(l=>l.line===Number(row.dataset.line))
-          row.querySelector('.orderNote').innerHTML=esc(invoice?`${line.sent} shipped · ${line.invoiced} invoiced`:`${line.limit} ordered · ${line.received} received · ${line.billed} billed`)+
+          row.querySelector('.orderNote').innerHTML=esc(invoice?`${shipmentLineSummary(line)} · ${unitsLeft(line)} to invoice`:`${line.limit} ordered · ${line.received} received · ${line.billed} billed`)+
             (invoice?shippedWarnings:lineWarnings)(line,Number(row.querySelector('.qty').value)||0,parseCents(row.querySelector('.price').value),money).map(n=>`<b>${esc(n)}</b>`).join('')
         }
         for (const row of el('items').children) {
@@ -589,6 +589,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
       if (b.dataset.returned) {
         const found=creditForReturn(shared.shipments.find(s=>s.id===b.dataset.returned),books)
         if (found) credit(docs.find(d=>d.id===found.document),found)
+        else panel('Check the invoice','<p role="alert">This return has no matching invoice in the loaded books. Reload the page and check the shipment again.</p>')
       }
       if (b.dataset.closeShipment) {
         const s=shared.shipments.find(s=>s.id===b.dataset.closeShipment)

@@ -230,3 +230,5 @@ This section describes the single-user app. The server listens only on 127.0.0.1
 ## Tests
 
 Run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. Tests create temporary databases separate from your books. Run `node --test` with each `tests/*.test.js` file and Node.js 20+ to check statement, date and tax calculations. GitHub runs all of them on every pull request.
+
+To check the shipment list, return credit and invoice forms at desktop, tablet and phone widths, install Google Chrome and run `python -m pip install playwright==1.62.0` in your test environment. From the repository root, run `python -m tests.browser_shipping`. This uses temporary books and synthetic shipment files. The screenshots go in `reports/`. Chrome and Playwright are only needed for this browser check.
