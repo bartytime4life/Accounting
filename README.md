@@ -4,7 +4,9 @@ USD bookkeeping for small businesses. Run it for one person on one computer, or 
 
 ## Run
 
-From the repository root on Windows, run the first two commands once and the last command each time you start Ledger.
+On Windows, run **Install.cmd** to set up backups and install missing packages in **.venv**. Start Ledger with **Launch.cmd** or use **Launch.cmd online** for the online edition. Both commands check requirements.txt before starting, including ReportLab for PDF exports and Waitress for the online server. The first installation needs internet access for missing packages.
+
+For manual setup, run the first two commands once and the last command each time you start Ledger.
 
 ```powershell
 python -m venv .venv

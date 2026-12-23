@@ -1,5 +1,7 @@
 """The repository is a clean copy for any business: no real people, books or keys."""
+import hashlib
 import re
+import zipfile
 import subprocess
 import unittest
 from pathlib import Path
@@ -31,9 +33,30 @@ class PrivateTest(unittest.TestCase):
     def test_no_books_bank_files_or_settings(self):
         for path in tracked():
             with self.subTest(file=path.name):
+                if path == ROOT / "CentralStorage.zip":
+                    self.check_installer(path)
+                    continue
                 self.assertNotIn(path.suffix.lower(), BOOKS)
                 self.assertFalse(path.name == ".env" or path.name in ("settings.env", "connections.env"))
         self.assertEqual([p.name for p in tracked() if p.parent == ROOT / "data"], [".gitkeep"])
+
+    def check_installer(self, path):
+        # Only the reviewed, source-only installer is permitted. Recheck on bundle updates.
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(digest, "322f499d352f3cc326addd16495cec13390ffab56ca27e861930a29cca7df2e5")
+        self.assertIn(f"$hash = '{digest}'", (ROOT / "Install-Backup.ps1").read_text("utf-8"))
+        with zipfile.ZipFile(path) as archive:
+            self.assertCountEqual(archive.namelist(), [
+                "Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1",
+                "Central.pyw", "live.py", "backup.py", "README.md", "integrate.py", "app-backup.mjs",
+                "central-backup.cjs", "central_backup.py",
+            ])
+            for name in archive.namelist():
+                text = archive.read(name).decode("utf-8")
+                self.assertNotIn(chr(0), text)
+                for match in EMAIL.finditer(text):
+                    self.assertIn(match[1].lower(), MADE_UP, "Use an example.com address instead.")
+                self.assertFalse(any(value.strip() for _, value in SECRET.findall(text)))
 
     def test_example_settings_have_no_keys(self):
         examples = [p for p in tracked() if p.name.endswith(".env.example")]
