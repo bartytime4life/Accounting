@@ -20,7 +20,7 @@ class Files(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name) / "purchasing"
-        shutil.copytree(FIXTURE, self.folder)
+        shutil.copytree(FIXTURE, self.folder, copy_function=shutil.copyfile)  # New files, whatever the age of the originals.
         self.box = outbox.Outbox(self.folder, "prairie-test")
 
     def orders(self):
