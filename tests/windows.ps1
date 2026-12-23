@@ -30,7 +30,24 @@ if ((Test-Path $data) -or (Test-Path "$env:ProgramFiles\Ledger") -or
     (Get-ScheduledTask | Where-Object { $_.TaskName -in 'Ledger', 'Ledger web', 'Ledger backup' })) {
     throw 'Use a fresh disposable Windows runner with no Ledger installation.'
 }
+# Exercise the actual server handoff with a downloaded, unsigned desktop helper.
+# CI stops the helper before any desktop task or project registration.
+$helper = (Resolve-Path "$PSScriptRoot\..\Install-Backup.ps1").Path
+$policies = Get-ExecutionPolicy -List | Out-String
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    Assert ($env:CI -eq 'true') 'the desktop task guard is enabled'
+    Set-Content -LiteralPath $helper -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+    & cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File `"$helper`" >nul 2>&1"
+    Assert ($LASTEXITCODE -ne 0) 'the old handoff rejects the marked helper'
+}
 & $setup -Domain 'ledger.localhost'
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    Assert ($LASTEXITCODE -eq 0) 'the marked backup helper exits cleanly under server setup'
+    Assert ((Get-ExecutionPolicy -List | Out-String) -eq $policies) 'execution policy scopes are unchanged'
+    $task = Get-ScheduledTask -TaskName 'Ledger backup' -TaskPath '\'
+    Assert ($task.Actions.Arguments -match 'run\.py" nightly$') 'the independent nightly action remains in place'
+    Assert ($task.Triggers[0].DaysInterval -eq 1 -and ([datetime]$task.Triggers[0].StartBoundary).TimeOfDay -eq [timespan]'02:00:00') 'the server task runs daily at 2 AM'
+}
 Wait-For { Test-Site } 'the site answers over HTTPS'
 Assert ((Get-Owner (Get-Running 'python\python.exe')[0]) -eq 'LOCAL SERVICE') 'Ledger runs as LOCAL SERVICE'
 Assert ((Get-Owner (Get-Running 'caddy.exe')[0]) -eq 'NETWORK SERVICE') 'Caddy runs as NETWORK SERVICE'
