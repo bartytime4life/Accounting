@@ -142,8 +142,9 @@ nav button{white-space:nowrap;padding:13px 7px}
 #shipmentSearch{width:min(100%,280px)}
 .shipmentList td small{white-space:normal;overflow-wrap:anywhere}
 .shipmentList td span{display:inline-block;margin-bottom:4px}
-@media(min-width:801px){
+@media(width > 1000px){
 /* A long tracking number must not push the buttons into the status column. */
+.shipmentList th{white-space:nowrap}
 .shipmentList td:nth-child(3) small{max-width:13em}
 .shipmentList td:nth-child(5){min-width:150px}
 .shipmentActions{min-width:145px}
@@ -186,6 +187,8 @@ nav button{font-size:14px;padding:8px 2px}
 .billing{padding:12px}
 .billing td:first-child{min-width:85px}
 .billing td:nth-child(2){min-width:130px}
+}
+@media(max-width:1000px){
 .shipmentList table,.shipmentList tbody{display:block}
 /* Keep the column headers available to screen readers. */
 .shipmentList thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

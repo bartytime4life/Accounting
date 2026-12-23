@@ -125,5 +125,5 @@ def check(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         with playwright.chromium.launch(channel="chrome") as browser:
-            for viewport in [(1440, 900), (801, 900), (768, 1024), (390, 844), (320, 640)]:
+            for viewport in [(1440, 900), (1001, 900), (801, 900), (768, 1024), (390, 844), (320, 640)]:
                 check(browser, *viewport)
