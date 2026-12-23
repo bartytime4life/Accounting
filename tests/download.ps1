@@ -39,7 +39,7 @@ Assert (Opens 'Demo.cmd' 8770 '/healthz') 'Demo.cmd opens the made-up company'
 # Opened above without one, the online edition left a folder that would stop it starting empty.
 $shared = Join-Path $env:RUNNER_TEMP 'Shared site'
 New-Item -ItemType Directory $shared | Out-Null
-Remove-Item "$copy\data\online" -Recurse -Force
+Move-Item -LiteralPath "$copy\data\online" -Destination "$env:RUNNER_TEMP\Saved online fixture"
 $env:LEDGER_DATA_ROOT = $shared
 Assert (Opens 'Launch.cmd' 8766 '/healthz') 'Launch.cmd opens the online edition when the shared folder is set'
 Assert (Test-Path "$shared\ledger\directory.sqlite3") 'the books are in the shared folder'
