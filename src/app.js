@@ -74,7 +74,7 @@ function decimal(n) {
 
 // Everything about an entry that the Journal search looks at.
 function entryText(entry, names) {
-  return ['#'+entry.id,entry.day,entry.memo,...entry.lines.flatMap(l => {
+  return ['#'+entry.id,entry.day,dayLabel(entry.day),entry.memo,...entry.lines.flatMap(l => {
     const cents = BigInt(l.cents)
     return [l.code,names.get(l.code),decimal(cents < 0n ? -cents : cents)]
   })].join(' ').toLowerCase()
@@ -126,7 +126,7 @@ function financialRows(page, report, flow) {
       add('group',review ? 'Needs review — provisional' : group+' activities')
       let sum = 0n
       for (const {entry,code,amount} of items) {
-        const label = entry.day+' · #'+entry.id+' · '+(code ? names.get(code) : 'Mixed entry')+' · '+entry.memo
+        const label = dayLabel(entry.day)+' · #'+entry.id+' · '+(code ? names.get(code) : 'Mixed entry')+' · '+entry.memo
         add('item',label,amount,code,null,entry.id)
         sum += amount
       }
@@ -404,7 +404,7 @@ function startLedger() {
     const correct = corrections()
     return entries.map(e => {
       const rows = e.lines.map(l => '<tr><td>'+l.code+'</td><td>'+names.get(l.code)+'</td>'+sides(BigInt(l.cents))+'</tr>').join('')
-      return '<article><b>#'+e.id+' · '+e.day+'</b> '+escapeText(e.memo)+correct(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
+      return '<article><b>#'+e.id+' · '+dayLabel(e.day)+'</b> '+escapeText(e.memo)+correct(e)+table(['Code','Account','Debit','Credit'],rows)+'</article>'
     }).join('') || '<p class="empty">No matching entries.</p>'
   }
 
@@ -567,7 +567,7 @@ function startLedger() {
       return
     }
     if (page === 1) {
-      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+books.closed+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
+      $('#view').innerHTML = (books.closed ? '<p class="check">Books closed through '+dayLabel(books.closed)+'. Nothing on or before that date can be added or changed.</p>' : '')+batch('')
       const shown = journalEntries().length
       if (shown !== report.entries.length) $('#scope').textContent = describe(period) + ' · ' + shown + ' of ' + report.entries.length + ' entries'
       return
@@ -651,7 +651,7 @@ function startLedger() {
   function reverseEntry(id) {
     const e = books.entries.find(e => e.id === id), now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
     form.dataset.token = crypto.randomUUID()
-    openPanel('Reverse entry #'+id,'<p><b>'+e.day+'</b> '+escapeText(e.memo)+'</p><p>Use this for a mistake. Ledger adds a second entry that cancels this one, and both stay in the journal. Then post the correct entry.</p>'
+    openPanel('Reverse entry #'+id,'<p><b>'+dayLabel(e.day)+'</b> '+escapeText(e.memo)+'</p><p>Use this for a mistake. Ledger adds a second entry that cancels this one, and both stay in the journal. Then post the correct entry.</p>'
       + '<label>Date of the reversal<input type="date" name="date" id="reverseDate" data-entry-id="'+id+'" required min="'+e.day+'" max="'+(e.day > today ? e.day : today)+'" value="'+(e.day > (books.closed || '') ? e.day : today)+'"></label>','Reverse entry')
   }
   $('#create').onclick = () => openPanel('Add account',
@@ -679,7 +679,7 @@ function startLedger() {
   $('#closeBooks').onclick = () => {
     const now = new Date(), lastMonth = new Date(Date.UTC(now.getFullYear(),now.getMonth(),0)).toISOString().slice(0,10)
     const closed = books.closed
-    openPanel('Close books','<p>'+(closed ? 'The books are closed through <b>'+closed+'</b>. Choose a later date to close more, or an earlier one to reopen what came after it.'
+    openPanel('Close books','<p>'+(closed ? 'The books are closed through <b>'+dayLabel(closed)+'</b>. Choose a later date to close more, or an earlier one to reopen what came after it.'
         : 'Closing keeps finished months from changing, for example after you file taxes. Reconcile your bank accounts and check your reports first.')+'</p>'
       + '<label>Close through<input type="date" name="through" id="through" required value="'+(closed > lastMonth ? closed : lastMonth)+'"></label>'
       + '<p>Entries, invoices, bills and payments dated on or before this day will be refused. You can reopen the books at any time, and the change history records it.</p>','Close books')

@@ -62,10 +62,10 @@ function agingExport(report,format,decimal) {
   add('total','Total outstanding',balance)
   for (const g of groups) {
     add('group',g.contact.name)
-    for (const d of g.items) add('item',`${d.number} · Due ${d.due} · ${buckets[d.index]}`,d.balance)
+    for (const d of g.items) add('item',`${d.number} · Due ${dayLabel(d.due)} · ${buckets[d.index]}`,d.balance)
     add('subtotal','Subtotal',g.balance)
   }
-  return {title,note,headers:['Code','Description','Amount'],rows,period:'As of '+asOf}
+  return {title,note,headers:['Code','Description','Amount'],rows,period:'As of '+dayLabel(asOf)}
 }
 
 if (typeof module !== 'undefined') module.exports={agingReport,agingExport}

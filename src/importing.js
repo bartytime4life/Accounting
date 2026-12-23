@@ -133,7 +133,7 @@ function createImportPanel({escapeText:esc,money,decimal,load,getBooks,openOpeni
       return n < 0n ? money(-n)+' Cr' : n ? money(n)+' Dr' : money(0n)
     }
     const invoices = total('invoice'), bills = total('bill'), balances = !found.opened && (accounts.length || found.documents.length)
-    frame('Check before importing',`<p>From <b>${esc(found.source)}</b>, as of ${found.date}: ${plural(accounts.length,'account')},
+    frame('Check before importing',`<p>From <b>${esc(found.source)}</b>, as of ${dayLabel(found.date)}: ${plural(accounts.length,'account')},
       ${plural(invoices.length,'unpaid invoice')} (${sum(invoices)}), ${plural(bills.length,'unpaid bill')} (${sum(bills)}) and ${plural(found.contacts.length,'new contact')}.${found.known ? ` ${plural(found.known,'contact')} already saved.` : ''}</p>
       ${found.opened ? '<p><b>Opening balances are already entered</b>, so this adds only accounts and contacts. To replace the balances, undo them first under Opening balances.</p>' : ''}
       ${found.notes.length ? `<ul class="importNotes">${found.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}

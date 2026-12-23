@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {shipmentStatus,shipmentLineSummary,linesToInvoice,returnInvoices,shippedWarnings,shipmentList} = require('../src/shipping.js')
+globalThis.dayLabel = require('../src/charts.js').dayLabel // On the page this is shared by every script.
 
 const line = change => ({line:1,item:'B',description:'Bike',sent:4,invoiced:0,returned:0,credited:0,price:'45000',...change})
 const shipment = change => {

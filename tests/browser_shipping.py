@@ -1,4 +1,5 @@
 """Exercise the real Ledger UI with temporary books and synthetic outbox files."""
+import re
 import threading
 from contextlib import ExitStack
 from pathlib import Path
@@ -94,6 +95,13 @@ def check(browser, width, height):
             expect(page.locator("#view tbody tr").first).to_be_visible()
             client, content = page.locator("#view .scroll").evaluate("e => [e.clientWidth, e.scrollWidth]")
             assert content <= client + 1, (width, place, client, content)
+        # So does an open invoice, down to what is still owed.
+        page.locator("[data-detail]").first.click()
+        expect(page.locator(".sums div").last).to_contain_text(re.compile(r"^Balance\$[\d,]+\.\d\d$"))
+        for box in page.locator("#billingDialog, #billingDialog .scroll").all():
+            client, content = box.evaluate("e => [e.clientWidth, e.scrollWidth]")
+            assert content <= client + 1, (width, "open invoice", client, content)
+        page.locator("#dismissBill").click()
         if width == 1440:
             page.locator('[data-view="5"]').click()
             page.locator('#agingDate').fill("2099-12-31")

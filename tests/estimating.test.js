@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {estimateStatus,estimateList} = require('../src/estimating.js')
+globalThis.dayLabel = require('../src/charts.js').dayLabel // On the page this is shared by every script.
 
 test('names where an estimate stands', () => {
   const status = change => estimateStatus({document:null,declined:0,expires:'2026-01-31',...change},'2026-01-31')
