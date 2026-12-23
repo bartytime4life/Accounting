@@ -56,6 +56,8 @@ SHEETS = (
         cents "$Amount" FROM credit_items ORDER BY credit,item"""),
     ("receipts", "Files attached to invoices and bills. They are in the receipts folder", """SELECT r.document "Invoice or bill entry", d.kind "Kind",
         d.number "Number", r.name "Name", 'receipts/'||r.id||'-'||r.name "File", r.size "Bytes" FROM receipts r JOIN documents d ON d.id=r.document ORDER BY r.id"""),
+    ("emails", "Invoices emailed from Ledger", """SELECT e.document "Invoice entry", d.number "Number", e.recipient "To", e.sent "Sent (UTC)"
+        FROM emails e JOIN documents d ON d.id=e.document ORDER BY e.id"""),
     ("estimates", "Estimates and the invoice each one became", """SELECT e.id "Estimate", e.number "Number", e.party "Customer", e.day "Date",
         coalesce(e.expires,'') "Valid until", e.total-e.tax "$Before tax", coalesce(e.tax_name,'') "Sales tax rate", e.tax "$Sales tax", e.total "$Total",
         CASE WHEN e.document IS NOT NULL THEN 'Invoiced' WHEN e.declined THEN 'Declined' ELSE 'Open' END "Status", coalesce(e.document,'') "Invoice entry"
@@ -80,7 +82,7 @@ SHEETS = (
 LEFT_OUT = {"audit"}
 SHOWN = {"journal", "lines", "accounts", "flow_roles", "opening_entries", "documents", "document_items", "payments", "credits", "credit_items",
          "contacts", "tax_rates", "statements", "bank_rows", "opening_items", "letterhead", "closed_books", "estimates", "estimate_items",
-         "receipts", "bill_orders", "reversals", "undone_payments", "jobs", "entry_jobs"}
+         "receipts", "bill_orders", "reversals", "undone_payments", "jobs", "entry_jobs", "emails"}
 
 
 def cell(value):
