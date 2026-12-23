@@ -14,7 +14,8 @@ function linesToInvoice(s) {
 function shippedWarnings(line,quantity,price,money) {
   const notes = [], left = Math.max(0,line.sent-line.invoiced)
   if (quantity > left) notes.push(`Only ${left} shipped and not invoiced yet.`)
-  if (line.price === null) notes.push('The sale has no price. Enter the one you agreed.')
+  if (line.warning) notes.push(line.warning+' Check the agreed price before posting.')
+  else if (line.price === null) notes.push('The sale has no price. Enter the one you agreed.')
   else if (price !== null && price !== BigInt(line.price)) notes.push(`The sale says ${money(BigInt(line.price))} each.`)
   return notes
 }
@@ -30,7 +31,8 @@ function shipmentList({escapeText:esc,table,shared,filter,query,readOnly}) {
   const body = rows.map(s => `<tr><td>${esc(s.id)}${s.reference ? `<small>Their order ${esc(s.reference)}</small>` : ''}</td>
     <td>${esc(s.party || (s.customer ? `Customer ${s.customer} isn't in these books` : 'No customer given'))}<small>${esc(s.address || '')}</small></td>
     <td>${esc(s.date || '–')}<small>${esc([s.carrier,s.tracking].filter(Boolean).join(' · '))}</small></td>
-    <td>${s.lines.map(l => `${esc(l.description)}<small>${l.sent} shipped · ${l.invoiced} invoiced</small>`).join('')}</td>
+    <td>${s.lines.map(l => `${esc(l.description)}<small>${l.sent} shipped · ${l.invoiced} invoiced</small>${
+      l.warning ? `<small class="warning">${esc(l.warning)}</small>` : ''}`).join('')}</td>
     <td><span class="${s.status.replace(' ','')}">${s.status}</span>${s.cancelled ? '<small>It is still on an invoice. Void that invoice.</small>' : ''}</td>
     <td>${readOnly || s.cancelled || s.status === 'Invoiced' ? '' : `<button data-shipment="${esc(s.id)}">Create invoice</button>`}</td></tr>`).join('')
   return problems+(body ? table(['Shipment','Customer','Shipped','Items','Status',''],body)

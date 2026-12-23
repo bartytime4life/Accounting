@@ -189,6 +189,45 @@ class Shipping(OnlineTest):
         self.assertIn("Only an invoice", self.post("/documents", 400, **bill))
         self.assertEqual(self.shipments()[0]["lines"][0]["invoiced"], 0)
 
+    def test_an_unrelated_sale_cannot_supply_a_price_or_order_number(self):
+        self.connect()
+        line = shipment()["record"]["lines"][0]
+        for change, fields, reason in (
+            (dict(kind="forecast"), {}, "sale"),
+            (dict(status="draft"), {}, "draft"),
+            (dict(status="cancelled"), {}, "cancelled"),
+            (dict(item="WHEEL"), {}, "item"),
+            (dict(customer="CUS-0002"), {}, "customer"),
+            ({}, dict(stock_module="purchasing"), "stock"),
+            ({}, dict(demand_signal="DS-0099"), "find"),
+        ):
+            with self.subTest(change=change, fields=fields):
+                publish(self.out, "desk", "demand_signal", sale(**change))
+                publish(self.out, "shipping", "shipment", shipment(lines=[dict(line, **fields)]))
+                found, = self.shipments()
+                item, = found["lines"]
+                self.assertEqual((found["reference"], item["price"], item["sent"]), (None, None, 4))
+                self.assertIn(reason, item["warning"])
+        # A person can still check the agreed price and enter it by hand.
+        self.post("/documents", **invoice(2))
+        self.assertEqual(self.shipments()[0]["lines"][0]["invoiced"], 2)
+
+    def test_checks_each_sale_separately_and_keeps_fulfilled_prices(self):
+        self.connect()
+        line = shipment()["record"]["lines"][0]
+        publish(self.out, "shipping", "shipment", shipment(lines=[line, dict(line, line=2, demand_signal="DS-0002")]))
+        good = sale("DS-0002", status="fulfilled", customer="CUS-0001", price=50000, order_reference="PO 8")
+        publish(self.out, "desk", "demand_signal", sale(customer="CUS-0002"), good)
+        found, = self.shipments()
+        self.assertEqual(found["reference"], "PO 8")
+        self.assertEqual([l["price"] for l in found["lines"]], [None, "50000"])
+        self.assertNotIn("warning", found["lines"][1])
+        # Two different orders cannot be represented by a single order number.
+        publish(self.out, "desk", "demand_signal", sale(customer=None), good)
+        found, = self.shipments()
+        self.assertIsNone(found["reference"])
+        self.assertEqual([l["price"] for l in found["lines"]], ["45000", "50000"])
+
     def test_what_waits_or_goes_to_vendors_is_left_out(self):
         self.connect()
         publish(self.out, "shipping", "shipment", shipment(status="packed", shipped_date=None),

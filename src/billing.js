@@ -274,7 +274,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
         // Only fills what is still empty, so nothing a person typed changes.
         row.querySelector('input').onchange=e=>{
           const last=past.get(e.target.value.trim().toLowerCase()), code=row.querySelector('select'), price=row.querySelector('.price')
-          if (!last || code.value || price.value) return
+          if (item?.warning || !last || code.value || price.value) return
           code.value=last.code
           price.value=decimal(BigInt(last.price))
           if (el('taxRate')?.value) row.querySelector('.taxable').checked=last.taxable
@@ -290,7 +290,7 @@ function createBillingPanel({escapeText:esc,money,decimal,table,load,showEntry})
           row.querySelector('.qty').value=itemQuantity(item)
           row.querySelector('.price').value=item.price===null?'':decimal(BigInt(item.price))
           row.querySelector('.taxable').checked=!!item.taxable || !from.tax_name
-          if (item.line) {
+          if (item.line != null) {
             row.dataset.line=item.line
             row.insertAdjacentHTML('beforeend','<small class="orderNote" aria-live="polite"></small>')
           }
