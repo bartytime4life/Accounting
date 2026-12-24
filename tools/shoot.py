@@ -35,6 +35,8 @@ PAGES = {"Home": 11, "Chart of accounts": 0, "Journal": 1, "Trial balance": 2, "
 
 def go(page, name, tab=None, **choose):
     """Open one of Ledger's pages, then a tab on it, then set the lists named in choose."""
+    if page.locator("#menu").is_visible():
+        page.click("#menu")
     page.click(f'nav [data-page="{PAGES[name]}"]')
     if tab:
         page.click(f'main button:text-is("{tab}")')

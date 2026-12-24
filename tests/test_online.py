@@ -232,7 +232,7 @@ class Companies(OnlineTest):
         page = self.owner.get(self.base + "/")[1].decode()
         self.assertIn('data-company="Acme &quot;&amp;&quot; &lt;Co>" data-role="owner"', page)
         self.assertIn(f'src="{self.base}/company.js"', page)
-        self.assertIn("</span></div></header>", page)
+        self.assertRegex(page, r'<div id="who"><span>[^<]*</span><div><a id="help"')  # company.js fills this in.
         for name in ("app", "charts", "pictures", "bank", "billing", "opening", "contacts", "tax", "company"):
             self.assertEqual(self.owner.get(f"{self.base}/{name}.js")[0], 200)
             self.assertIn(f'src="{self.base}/{name}.js"', page)

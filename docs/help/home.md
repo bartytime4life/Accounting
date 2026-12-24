@@ -27,6 +27,8 @@ Profit includes invoices and bills that aren't paid yet, so it can differ from t
 
 ## The pages
 
+They're in a row at the top. On a phone, choose **Menu** to see them.
+
 | Page | Use it to |
 | --- | --- |
 | **Chart of accounts** | See every account and its balance, add accounts, import, export and enter opening balances |

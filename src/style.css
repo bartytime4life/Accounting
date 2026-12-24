@@ -8,8 +8,10 @@ header{background:#132f33;color:white}
 header .bar{min-height:74px}
 strong{font-size:22px;letter-spacing:-.6px}
 header span,#count{font-size:13px;color:#b8cecd}
-header span a{margin-left:12px;color:white;font-weight:600;text-decoration:none}
-header span a:hover{text-decoration:underline}
+#who,#who div{display:flex;align-items:center;gap:0 14px;flex-wrap:wrap}
+#who :is(a,button){color:white;background:none;border:0;padding:6px 0;font-weight:600;text-decoration:none}
+#who :is(a,button):hover{text-decoration:underline}
+@media(max-width:500px){#who span{flex-basis:100%}}
 button,input,select,textarea{font:inherit;border:1px solid #d4dddc;background:white;border-radius:7px;color:inherit;padding:9px 14px;min-width:0}
 button{font-weight:600;cursor:pointer}
 button:hover{background:#e5f3ec}
@@ -336,6 +338,22 @@ section.bare{border:0;background:none;box-shadow:none;border-radius:0;overflow:v
 nav{flex-wrap:wrap;gap:0 2px}
 nav button{font-size:14px;padding-left:4px;padding-right:4px}
 @media(min-width:801px) and (max-width:1120px){nav{justify-content:start;column-gap:14px}}
+/* On a phone, upright or on its side, the pages are behind one button. The figures come first. */
+#menu{display:none}
+@media(max-width:640px),(max-width:950px) and (max-height:500px){
+.books .bar{display:grid;grid-template-columns:1fr auto;gap:0 12px;min-height:0;padding:12px 0}
+#menu{display:flex;align-items:center;gap:10px;grid-area:1/2/3;min-height:44px;color:white;background:#ffffff14;border-color:#ffffff40}
+#menu:hover{background:#ffffff26}
+#menu[aria-expanded=false]~nav,#menu[aria-expanded=false]~#who div,#menu[aria-expanded=false] path:last-child,#menu[aria-expanded=true] path:first-child{display:none}
+.books #who{display:contents}
+.books #who span{grid-area:2/1;margin-left:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu[aria-expanded=true]~#who span{white-space:normal}
+.books #who div{grid-area:4/1/auto/-1;gap:0 24px;padding:4px 12px 0;border-top:1px solid #ffffff26}
+.books #who a{padding:12px 0}
+nav{display:grid;grid-area:3/1/auto/-1;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:2px 8px;margin-top:12px;padding:8px 0;border-top:1px solid #ffffff26;overflow:visible}
+nav button{min-height:44px;padding:10px 12px;border:0;border-radius:8px;font-size:15px;text-align:left}
+nav button.active{background:#ffffff1f}
+}
 .contractors table{margin-bottom:22px}
 .contractors .notes{color:#526461;font-size:13px;line-height:1.6;padding-left:18px}
 .contractors summary{cursor:pointer}

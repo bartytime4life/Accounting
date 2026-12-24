@@ -465,6 +465,7 @@ function startLedger() {
     document.querySelectorAll('nav button').forEach(button => {
       const current = Number(button.dataset.page) === page
       button.classList.toggle('active', current)
+      button.setAttribute('aria-current', current ? 'page' : 'false')
       if (current) {
         $('h1').textContent = button.textContent
         $('#help').hash = button.textContent.toLowerCase().replaceAll(' ','-') // Help opens at the topic for this page.
@@ -750,8 +751,18 @@ function startLedger() {
       event.submitter.disabled = false
     }
   }
+  // On a phone the pages are behind one button. Choosing one folds them away again.
+  const menu = $('#menu')
+  function fold() {
+    if (menu.getAttribute('aria-expanded') === 'false') return
+    menu.setAttribute('aria-expanded',false)
+    menu.focus()
+  }
+  menu.onclick = () => menu.getAttribute('aria-expanded') === 'true' ? fold() : menu.setAttribute('aria-expanded',true)
+  $('header').onkeydown = event => { if (event.key === 'Escape') fold() }
   document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
     if (books) { page = Number(button.dataset.page); render() }
+    fold()
   })
   $('#columns').onchange = render
   $('#preset').onchange = event => {
