@@ -342,7 +342,8 @@ class Online:
                             purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=next((e for e in map(self.publisher.errors.get, ("vendor_invoice", "payment", "budget")) if e), None)),
                             shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
                             backups=store.backups(key) if role == "owner" else [],
-                            backup_error=store.backup_errors.get(key) if role == "owner" else None), 200, JSON
+                            backup_error=store.backup_errors.get(key) if role == "owner" else None,
+                            backup_warning=store.backup_warning(key) if role == "owner" else None), 200, JSON
             if path.startswith("/backups/") and role == "owner":
                 name = path[9:]
                 content = store.backup_path(key, name).read_bytes()
@@ -549,7 +550,7 @@ class Online:
 def back_up_forever(store, stop, every=900):
     while True:
         for company, error in store.back_up_due():
-            print(f"Backup failed for {company}: {error}", file=sys.stderr, flush=True)
+            print(f"Backup problem for {company}: {error}", file=sys.stderr, flush=True)
         if stop.wait(every):
             return
 
@@ -635,14 +636,14 @@ def main():
     if len(sys.argv) == 2 and sys.argv[1] == "back-up":
         failures = store.back_up_due(age=0)
         for company, error in failures:
-            print(f"Backup failed for {company}: {error}", file=sys.stderr)
-        sys.exit("Some backups failed." if failures else print("Everything that changed is backed up."))
+            print(f"Backup problem for {company}: {error}", file=sys.stderr)
+        sys.exit("Some backups failed or are missing attached files." if failures else print("Everything that changed is backed up."))
     if len(sys.argv) == 2 and sys.argv[1] == "recover":
         if problems := store.recover():
             # Exits as a failure, so neither a person nor a script takes this for a complete recovery.
             sys.exit("RECOVERY IS NOT COMPLETE. Everything else is back, but these are not:\n\n- " + "\n- ".join(problems) +
-                     f"\n\nThis list is saved as {store.root / tenancy.REPORT}. Ledger can start, but it can't back up books with a "
-                     "missing attached file. The Backups part of docs/troubleshooting.md says how to put things right.")
+                     f"\n\nThis list is saved as {store.root / tenancy.REPORT}. You can start Ledger. "
+                     "The Backups part of docs/troubleshooting.md says how to put things right.")
         print("Recovered from the newest backups. Start Ledger and check each company.")
         return
     if len(sys.argv) > 1:

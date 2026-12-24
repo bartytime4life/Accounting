@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from src import app, online, receipts, tenancy
+from tests.test_online import Browser
 
 
 class ReceiptBackup(unittest.TestCase):
@@ -57,51 +58,63 @@ class ReceiptBackup(unittest.TestCase):
                 self.store.back_up(self.company, "manual")
         self.assertEqual(self.store.backups(self.company), [])
 
-    def test_same_size_corrupt_file_blocks_safety_snapshot(self):
+    def warning(self):
+        return self.store.backup_warning(self.company)
+
+    def test_a_damaged_backup_copy_is_named_and_kept_until_deleted(self):
         self.folder.mkdir()
         receipts.write(self.folder / "files", self.digest, b"x" * len(self.content))
         place = f"{self.company}/files/{self.digest}"
-        with self.assertRaisesRegex(ValueError, f"In the backup folder, Test.pdf, attached to invoice LAB-1, .* can delete {place}"):
-            self.store.back_up(self.company, "safety")
-        self.assertEqual(self.store.backups(self.company), [])
+        self.store.back_up(self.company, "safety")
+        self.assertRegex(self.warning(), f"^Test.pdf, attached to invoice LAB-1, is fine here, .* can delete {place}")
+        self.assertEqual((self.store.backup_dir / place).read_bytes(), b"x" * len(self.content))
         # What the message says to do works.
         (self.store.backup_dir / place).unlink()
-        self.store.back_up(self.company, "safety")
+        self.assertEqual(self.store.back_up_due(), [])
+        self.assertIsNone(self.warning())
         self.assertEqual((self.store.backup_dir / place).read_bytes(), self.content)
 
-    def test_repairing_a_corrupt_source_allows_retry(self):
+    def test_books_are_backed_up_without_a_damaged_file_and_it_follows_once_repaired(self):
         live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
         live.write_bytes(b"x" * len(self.content))
-        with self.assertRaisesRegex(ValueError, "could not be backed up"):
-            self.store.back_up(self.company)
-        self.assertEqual(self.store.backups(self.company), [])
+        for _ in range(2):  # The second time nothing is due, and it still says so.
+            [(company, problem)] = self.store.back_up_due()
+            self.assertEqual(company, self.company)
+            self.assertIn("Test.pdf, attached to invoice LAB-1, is missing or damaged. Remove the file from the invoice", str(problem))
+        self.assertEqual(self.store.backup_errors, {})
+        [backup] = self.store.backups(self.company)
+        self.assertFalse((self.folder / "files" / self.digest).exists())
+        # Another process, such as the site beside the nightly command, sees it too.
+        self.assertEqual(tenancy.Store(self.store.root, self.store.backup_dir).backup_warning(self.company), self.warning())
         live.write_bytes(self.content)
-        self.store.back_up(self.company)
+        self.assertEqual(self.store.back_up_due(), [])
+        self.assertIsNone(self.warning())
+        self.assertEqual(self.store.backups(self.company), [backup])
         self.assertEqual((self.folder / "files" / self.digest).read_bytes(), self.content)
 
     def test_attaching_a_lost_or_damaged_file_again_repairs_it(self):
         live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
         for ruin in (live.unlink, lambda: live.write_bytes(b"x" * len(self.content))):
             ruin()
-            with self.assertRaisesRegex(ValueError, "^Test.pdf, attached to invoice LAB-1, is missing or damaged, .* Remove the file from the invoice"):
-                self.store.back_up(self.company)
+            self.store.back_up(self.company)
+            self.assertRegex(self.warning(), "^Test.pdf, attached to invoice LAB-1, is missing or damaged. Remove the file from the invoice")
             with closing(self.store.books(self.company, self.user, "/receipts")) as db, db:
                 [row] = receipts.rows(db)
                 receipts.save(db, dict(remove=row["id"]), app.field)
                 receipts.save(db, dict(document=row["document"], name=row["name"],
                                        data=base64.b64encode(self.content).decode()), app.field)
             self.assertEqual(live.read_bytes(), self.content)
-        self.store.back_up(self.company)
+            self.store.back_up(self.company)
+            self.assertIsNone(self.warning())
+            (self.folder / "files" / self.digest).unlink()
 
     def test_a_failed_automatic_backup_is_remembered_until_one_works(self):
-        live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
-        live.unlink()
-        self.assertEqual(len(self.store.back_up_due()), 1)
-        self.assertIn("attached to invoice LAB-1", self.store.backup_errors[self.company])
+        with patch.object(self.store, "back_up", side_effect=ValueError("The books contain an unbalanced entry.")):
+            self.assertEqual(len(self.store.back_up_due()), 1)
+        self.assertIn("unbalanced", self.store.backup_errors[self.company])
         with patch.object(self.store, "back_up", side_effect=PermissionError(13, "Permission denied", "/srv/private")):
             self.store.back_up_due()
         self.assertNotIn("private", self.store.backup_errors[self.company])
-        live.write_bytes(self.content)
         self.assertEqual(self.store.back_up_due(), [])
         self.assertEqual(self.store.backup_errors, {})
 
@@ -136,11 +149,13 @@ class ReceiptBackup(unittest.TestCase):
             self.assertTrue(fresh.login(self.user["email"], "Fictional books only"))
             self.assertEqual({p: p.read_bytes() for p in self.store.backup_dir.rglob("*") if p.is_file()}, before)
         # The books still list the file, so its owner is told until it is put right as the guide says.
-        with self.assertRaisesRegex(ValueError, "Test.pdf, attached to invoice LAB-1"):
-            fresh.back_up(self.company)
-        for place in (saved, files / self.digest):
-            place.write_bytes(self.content)
+        self.assertIn("Test.pdf, attached to invoice LAB-1", fresh.backup_warning(self.company))
         fresh.back_up(self.company)
+        self.assertIn("Test.pdf, attached to invoice LAB-1", fresh.backup_warning(self.company))
+        (files / self.digest).write_bytes(self.content)
+        self.assertEqual(fresh.back_up_due(), [])
+        self.assertIsNone(fresh.backup_warning(self.company))
+        self.assertEqual(saved.read_bytes(), self.content)
 
     def test_a_damaged_file_on_two_invoices_is_listed_for_both(self):
         with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
@@ -224,20 +239,30 @@ class ReceiptBackup(unittest.TestCase):
         live = receipts.folder(books) / self.digest
         live.write_bytes(b"damaged live file")
         (self.folder / "files" / self.digest).write_bytes(b"x" * len(self.content))
-        with self.assertRaisesRegex(ValueError, "nothing was restored"):
-            self.store.restore(self.company, self.user, name)
+        safety = self.store.restore(self.company, self.user, name)
         self.assertEqual(live.read_bytes(), b"damaged live file")
+        self.assertRegex(self.warning(), "^Test.pdf, attached to invoice LAB-1, is missing or damaged.* also delete the damaged copy")
         with closing(sqlite3.connect(books)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM receipts").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT hash FROM receipts").fetchall(), [(self.digest,)])
+        # Undoing it takes the file off the books again, and the warning with it.
+        self.store.restore(self.company, self.user, safety)
+        self.assertIsNone(self.warning())
 
-    def test_restore_leaves_live_books_intact_if_an_old_attachment_is_missing(self):
+    def test_a_restore_can_be_undone_when_a_file_was_already_lost(self):
         name = self.store.back_up(self.company)
-        live = self.store.books_dir / f"{self.company}.sqlite3"
         with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
-            db.execute("DELETE FROM receipts")
-        (receipts.folder(live) / self.digest).unlink()
-        (self.folder / "files" / self.digest).unlink()
-        with self.assertRaisesRegex(ValueError, "nothing was restored"):
-            self.store.restore(self.company, self.user, name)
-        with closing(sqlite3.connect(live)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM receipts").fetchone()[0], 0)
+            receipts.save(db, dict(document=1, name="Later.pdf", data=base64.b64encode(b"%PDF-later").decode()), app.field)
+        later = hashlib.sha256(b"%PDF-later").hexdigest()
+        (receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / later).unlink()
+        safety = self.store.restore(self.company, self.user, name)
+        self.assertIsNone(self.warning())
+        self.store.restore(self.company, self.user, safety)
+        self.assertRegex(self.warning(), "^Later.pdf, attached to invoice LAB-1, is missing")
+
+    def test_the_owner_sees_the_warning_in_settings(self):
+        (receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest).unlink()
+        self.store.back_up_due()
+        browser = Browser(online.Online(self.store))
+        self.assertEqual(browser.post("/auth/login", email="owner@example.com", password="Fictional books only")[0], 200)
+        status, data = browser.get(f"/c/{self.company}/settings/data")
+        self.assertEqual((status, data["backup_warning"], data["backup_error"]), (200, self.warning(), None))

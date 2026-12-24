@@ -11,7 +11,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -593,20 +593,49 @@ class Store:
         finally:
             partial.unlink(missing_ok=True)
 
-    def copy_books(self, source, target, source_files, target_files, *, repair_live=False, lost=None):
-        """Publish the books only after verifying all their receipts at the destination, or listing the ones lost."""
+    def copy_books(self, source, target, source_files, target_files, *, repair_live=False):
+        """Publish the books once their receipts are copied and checked. Returns the receipts that have no good copy."""
+        lost = []
+
         def check_snapshot(db):
             verify(db)
-            receipts.copy_snapshot(db, source_files, target_files, repair_live=repair_live, lost=lost)
+            lost.extend(receipts.copy_snapshot(db, source_files, target_files, repair_live=repair_live))
 
         self.copy_verified(source, target, check_snapshot)
+        return lost
+
+    # Which attached files have no good backup, kept beside the books so the nightly command and the site both see it.
+
+    def warning_path(self, company):
+        return self.books_dir / f"{company}.warning"
+
+    def backup_warning(self, company):
+        try:
+            return self.warning_path(company).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+
+    def warn(self, company, lost):
+        path = self.warning_path(company)
+        if lost:
+            path.write_text("\n".join(receipts.explain(file, company) for file in lost), encoding="utf-8")
+            os.chmod(path, 0o600)
+        else:
+            path.unlink(missing_ok=True)
+
+    def check_files(self, company):
+        """Copy any attached file the backups still need, and update the warning."""
+        with self.lock(company):
+            live = self.books_dir / f"{company}.sqlite3"
+            with closing(sqlite3.connect(live.resolve().as_uri() + "?mode=rw", uri=True)) as db:
+                self.warn(company, receipts.copy_snapshot(db, receipts.folder(live), private_dir(self.backup_dir / company) / "files"))
 
     def back_up(self, company, kind="daily", protect=None):
         folder = private_dir(self.backup_dir / company)
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + f"Z-{kind}.sqlite3"
         with self.lock(company):
             source = self.books_dir / f"{company}.sqlite3"
-            self.copy_books(source, folder / name, receipts.folder(source), folder / "files")
+            self.warn(company, self.copy_books(source, folder / name, receipts.folder(source), folder / "files"))
         self.backup_errors.pop(company, None)
         self.prune(company, protect)
         return name
@@ -647,27 +676,35 @@ class Store:
                     new.backup(current)
             finally:
                 staged.unlink(missing_ok=True)
+            # The restored books can list other files than the ones just backed up. They are back whether or not this works.
+            with suppress(OSError, ValueError, sqlite3.Error):
+                self.check_files(company)
         return safety
 
     def back_up_due(self, age=86400):
-        """Back up everything changed since its last daily copy. Returns failures without stopping."""
+        """Back up everything changed since its last daily copy. Returns failures and files not in the backups, without stopping."""
         failures = []
         with closing(self.directory()) as db:
             companies = [r[0] for r in db.execute("SELECT id FROM companies")]
         for company in companies:
             try:
+                if self.backup_warning(company):
+                    self.check_files(company)
                 last = next((b["name"] for b in self.backups(company) if b["kind"] == "daily"), None)
                 if last:
                     taken = (self.backup_dir / company / last).stat().st_mtime
                     changed = (self.books_dir / f"{company}.sqlite3").stat().st_mtime > taken
-                    if not changed or time.time() - taken < age:
-                        continue
-                self.back_up(company)
+                    due = changed and time.time() - taken >= age
+                if not last or due:
+                    self.back_up(company)
+                self.backup_errors.pop(company, None)
             except (OSError, ValueError, sqlite3.Error) as error:
                 failures.append((company, error))
                 # An owner reads this. Other errors can name folders on the server, so they stay in its log.
                 self.backup_errors[company] = str(error) if isinstance(error, ValueError) else (
                     "The copy could not be written. Whoever runs Ledger can find the reason in its log.")
+            if warning := self.backup_warning(company):
+                failures.append((company, ValueError(f"Some attached files are not in the backup. {warning}")))
         try:
             self.back_up_directory(age)
         except (OSError, ValueError, sqlite3.Error) as error:
@@ -711,13 +748,14 @@ class Store:
         chosen = next((b for b in backups if readable(folder / b["name"], verify)), None)
         if not chosen:
             return [f"{name}: every backup in {company} is damaged, so its books will start empty."]
-        problems, lost = [], []
+        problems = []
         if chosen != backups[0]:
             problems.append(f"{name}: the newest backup, {company}/{backups[0]['name']}, is damaged, so the books are as they were on "
                             f"{chosen['at']} UTC. Anything entered after that is missing.")
-        self.copy_books(folder / chosen["name"], live, folder / "files", receipts.folder(live), repair_live=True, lost=lost)
-        return problems + [f"{name}: {file}, attached to {kind} {number}, is missing or damaged in the backup folder ({company}/files/{digest})."
-                           for digest, file, kind, number in lost]
+        lost = self.copy_books(folder / chosen["name"], live, folder / "files", receipts.folder(live), repair_live=True)
+        self.warn(company, [file | dict(target=(folder / "files" / file["hash"]).exists()) for file in lost])
+        return problems + [f"{name}: {file['name']}, attached to {file['kind']} {file['number']}, is missing or damaged in the backup folder "
+                           f"({company}/files/{file['hash']})." for file in lost]
 
     def back_up_directory(self, age):
         folder = private_dir(self.backup_dir / "directory")

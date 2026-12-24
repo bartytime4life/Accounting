@@ -19,7 +19,7 @@ Losing the computer shouldn't mean losing the books. This page says what copies 
 
 ## Ledger's own backups
 
-The online edition checks every 15 minutes for books that have changed since yesterday's copy, and makes a new one. Before keeping it, Ledger opens the copy and checks that nothing is damaged, that the books balance, and that every attached file is there and unchanged.
+The online edition checks every 15 minutes for books that have changed since yesterday's copy, and makes a new one. Before keeping it, Ledger opens the copy and checks that nothing is damaged and that the books balance. It also checks every attached file, and warns you about one that is missing or damaged.
 
 It keeps:
 
@@ -30,9 +30,11 @@ It keeps:
 
 Attached files are kept once and shared by all the copies.
 
-**To go back to an earlier day,** an owner opens **Settings → Backups** and chooses **Restore** beside it. Ledger saves the current books first, so you can undo the restore the same way. The change history stays complete, including the restore itself. Everyone's sign-ins and roles stay as they are. An attached file that has been lost or damaged since then comes back too.
+**To go back to an earlier day,** an owner opens **Settings → Backups** and chooses **Restore** beside it. Ledger saves the current books first, so you can undo the restore the same way. The change history stays complete, including the restore itself. Everyone's sign-ins and roles stay as they are. An attached file that has been lost or damaged since then comes back too, if its backup copy is good.
 
-**When a backup doesn't work,** the older ones stay, Ledger tries again every 15 minutes, and **Settings → Backups** says why. One reason is an attached file that has been damaged or has gone missing, for example because antivirus software took it away. The message names the file and its invoice or bill. Remove the file there and attach it again.
+**When a backup doesn't work,** the older ones stay, Ledger tries again every 15 minutes, and **Settings → Backups** says why.
+
+**When an attached file is missing or damaged,** for example because antivirus software took it away, Ledger still backs up the books and every other file. **Settings → Backups** names the file and its invoice or bill until it is put right. Remove the file there and attach it again. The warning goes within 15 minutes, or when you choose **Back up now**.
 
 **Download** saves one copy to your computer. It holds the books without their attached files. Use **Export**, on **Chart of accounts**, to get those too.
 
