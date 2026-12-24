@@ -22,6 +22,19 @@ os.replace("started.tmp", "started.json")
 
 
 class RestartingTest(unittest.TestCase):
+    def test_standalone_drafts_without_enrollment(self):
+        import sys
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(SRC), *sys.path]):
+            from suite_restart import Guard
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"LOCALAPPDATA": tmp}), patch.object(Path, "home", return_value=Path(tmp)):
+            guard = Guard()
+            body = guard.page(b'<meta charset="utf-8">', "text/html")
+            self.assertIn(b"/_suite/", body)
+            self.assertEqual(guard.client, (SRC / "disk-drafts.js").read_bytes())
+            self.assertFalse(guard.pages)
+            self.assertFalse(guard.ready())
+
     def test_paths_with_spaces(self):
         # The installer uses a folder named "Business Suite", with Ledger's Python in the same folder.
         with tempfile.TemporaryDirectory(prefix="Business Suite ", ignore_cleanup_errors=True) as tmp:
