@@ -81,40 +81,51 @@ def copy_missing(source, target, references):
             write(target, digest, verified_file(source / digest, digest, size))
 
 
+def intact(path, digest, size):
+    try:
+        return bool(verified_file(path, digest, size))
+    except Damaged:
+        return False
+
+
 def copy_snapshot(db, source, target, *, repair_live=False):
+    """Copy the files these books list. Returns each one that has no good copy at the target, and which copies are bad."""
     # Scheduled backups can precede the first opening of a pre-attachment book.
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
-        return
-    references = db.execute("SELECT DISTINCT hash, size FROM receipts").fetchall()
+        return []
+    references = db.execute("SELECT hash, size FROM receipts GROUP BY hash, size ORDER BY min(id)").fetchall()
     for digest, size in references:
         if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("Invalid receipt name.")
-    try:
-        copy_missing(source, target, references)
-        for digest, size in references:
-            try:
-                verified_file(target / digest, digest, size)
-            except Damaged:
-                # Only a restore may replace an existing file. Never overwrite a shared backup.
-                if not repair_live:
-                    raise
-                write(target, digest, verified_file(source / digest, digest, size))
-                verified_file(target / digest, digest, size)
-    except Damaged as error:
-        raise ValueError(explain(db, error.path, source, repair_live)) from error
+    lost = []
+    for digest, size in references:
+        try:
+            copy_missing(source, target, [(digest, size)])
+            verified_file(target / digest, digest, size)
+            continue
+        except Damaged:
+            good, there = intact(source / digest, digest, size), (target / digest).exists()
+        # Only a restore may replace an existing file. Never overwrite a shared backup.
+        if good and repair_live:
+            write(target, digest, verified_file(source / digest, digest, size))
+            verified_file(target / digest, digest, size)
+        elif good and not there:
+            raise ValueError("An attached file could not be copied, so the books could not be backed up.")
+        else:
+            lost += [dict(hash=digest, name=name, kind=kind, number=number, source=not good, target=there)
+                     for name, kind, number in db.execute("""SELECT r.name, d.kind, d.number FROM receipts r
+                     JOIN documents d ON d.id=r.document WHERE r.hash=? AND r.size=? ORDER BY r.id""", (digest, size))]
+    return lost
 
 
-def explain(db, path, source, restoring):
-    """Name the file that stopped a backup or a restore, and say what to do about it."""
-    name, kind, number = db.execute("""SELECT r.name, d.kind, d.number FROM receipts r JOIN documents d ON d.id=r.document
-                                       WHERE r.hash=? ORDER BY r.id LIMIT 1""", (path.name,)).fetchone()
-    file, place = f"{name}, attached to {kind} {number}, is missing or damaged", f"{path.parent.parent.name}/files/{path.name}"
-    if restoring:
-        return f"In the backup folder, {file}, so nothing was restored. Whoever runs Ledger can put the original back as {place} and retry."
-    if path.parent == source:
-        return f"{file}, so the books could not be backed up. Remove the file from the {kind}, attach it again and retry."
-    return (f"In the backup folder, {file}, so the books could not be backed up. "
-            f"Whoever runs Ledger can delete {place}, and the next backup saves a good copy.")
+def explain(file, company):
+    """Name a file that is not in the backups, and say what to do about it."""
+    text = f"{file['name']}, attached to {file['kind']} {file['number']}, "
+    place = f"{company}/files/{file['hash']}"
+    if file["source"]:
+        return (text + f"is missing or damaged. Remove the file from the {file['kind']} and attach it again." +
+                (f" Whoever runs Ledger should also delete the damaged copy, {place} in the backup folder." if file["target"] else ""))
+    return text + f"is fine here, but its copy in the backup folder is damaged. Whoever runs Ledger can delete {place} there, and Ledger saves a good copy."
 
 
 def save(db, obj, field):

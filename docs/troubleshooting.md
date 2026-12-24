@@ -76,9 +76,21 @@ On a server, use the commands in the [Windows](server-windows.md#add-pilot-busin
 | **Previously protected projects missing** | An app was moved or deleted. Put it back, or follow [the steps for removing one](uninstall.md#remove-only-ledger-and-keep-the-other-apps) |
 | An app is listed as deferred because a file was edited | The updater won't overwrite a program file you changed. Restore the original file, or keep the change and update by hand |
 | Ledger didn't come back after an update | Open it again from **Start → Business Suite → Accounting** |
-| **Automatic backups have stopped.** under **Settings → Backups** | The message says why. If it names an attached file, remove that file from its invoice or bill and attach it again. The warning goes once a backup works |
-| **In the backup folder**, an attached file is missing or damaged | Ledger's own backups are in `data/online/backups`, or `C:\ProgramData\Ledger\backups` on a Windows server. If a backup failed, delete the file the message names, and the next backup saves a good copy. If a restore or recovery failed, save the original there under exactly that name, and try again |
+| **Automatic backups have stopped.** under **Settings → Backups** | The message says why. The warning goes once a backup works |
+| **Backups are still being made, but without these attached files** | Remove each file from the invoice or bill it names and attach it again. The books and all other files are backed up meanwhile |
+| A file's copy in the backup folder is damaged | Ledger's own backups are in `data/online/backups`, or `C:\ProgramData\Ledger\backups` on a Windows server. Delete the file the message names. Ledger saves a good copy within 15 minutes, once the file on the invoice or bill is good |
+| **RECOVERY IS NOT COMPLETE** after `recover` | Everything it doesn't list is back. See [After an incomplete recovery](#after-an-incomplete-recovery) |
 | The disk is filling up | Old ZIPs in `Central Storage Backups` are never deleted. Copy the ones you want to keep to another disk, then delete the oldest |
+
+### After an incomplete recovery
+
+`recover` brings back everything it can and lists the rest. The list is also saved as `not-recovered.txt` in the data folder. On a Windows server that is `C:\ProgramData\Ledger\data`. Tell each business what is missing from its books.
+
+- **An attached file is missing or damaged.** Its invoice or bill is back, without the file. **Settings → Backups** keeps warning its owners until it is put right. Delete the damaged copy from the backup folder if there is one, at the location in the list. Then an owner or bookkeeper removes the file from the invoice or bill, and attaches the original again if they have it.
+- **The newest backup is damaged, so the books are from an earlier day.** Enter again what came after that day.
+- **No backup was found, or every backup is damaged.** Look for an older off-site copy before anyone uses that company. Its books will start empty.
+
+If the newest list of people and companies is damaged, `recover` stops and changes nothing. Its message says how to use the one before it.
 
 ## A server
 
