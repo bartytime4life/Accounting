@@ -79,7 +79,7 @@ Choose **Start → Business Suite → Connect the apps**. If it isn't there, run
 | It asks for | What to type |
 | --- | --- |
 | A shared folder | Press **Enter** for `C:\SiteData`, or type another. It must be on this computer's own disk, and not in a folder that Dropbox, OneDrive or Google Drive syncs, because syncing open books can damage them |
-| Your business name | Your own. The shared files carry a short ID made from it, such as `main-street-shop`, which can't be changed later |
+| Your business name | The name your business goes by. The shared files carry a short ID made from it, such as `main-street-shop`, which can't be changed later |
 | Your time zone | Press **Enter** if the suggestion is right, or type one such as `America/New_York` |
 
 It checks everything before it changes anything. If an app already has records, it lists the files to move and stops. Close the apps, [back up](backups.md), move those files, and run it again.
