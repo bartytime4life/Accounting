@@ -1,6 +1,11 @@
 <p align="center"><img src="docs/images/banner.webp" alt="Ledger. Know where your money is. Accounting for small businesses that runs on your own computer. Behind the words, Ledger's Home page on a desktop and on a phone"></p>
 
 <p align="center">
+  <strong><a href="https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip">⬇ Download the customer demo kit (ZIP)</a></strong><br>
+  11 interactive demos, screenshots and printable briefs · Extract the ZIP and open <strong>Start here.html</strong> · No installation required
+</p>
+
+<p align="center">
   <a href="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml/badge.svg?branch=main" alt="Python, JavaScript and browser checks on main"></a>
   <a href="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows checks on main"></a>
   <a href="docs/payment.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
