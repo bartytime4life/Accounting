@@ -29,6 +29,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 - Bars show how late each customer is, what each job earned and how much of a budget is left.
 - PDFs of the reports carry your business's name.
 - On phones and tablets, wide lists become cards, so no amount is cut off ([#64](https://github.com/bartytime4life/Accounting/pull/64)).
+- On an iPad or iPhone, date fields no longer run into each other.
 - On a phone, the pages are behind one **Menu** button, so your figures come first.
 - An open invoice or bill reads like one on paper, and every date reads like Dec 17, 2026.
 - Browser tabs and bookmarks show Ledger's green mark.
