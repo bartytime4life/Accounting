@@ -1,0 +1,26 @@
+<!-- The banner at the top of the README, and the picture that shows when the repository is shared. shoot.py puts the screenshots in and takes its picture. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;position:relative;overflow:hidden;font-family:Inter,sans-serif;color:#fff;background:linear-gradient(118deg,#0a2629 0%,#0e3536 46%,#0d4438 100%);-webkit-font-smoothing:antialiased}
+.lines{position:absolute;inset:0;background:repeating-linear-gradient(#fff 0 1px,transparent 1px 32px);opacity:.035}
+.glow{position:absolute;inset:0;background:radial-gradient(620px 420px at 78% 12%,rgba(157,227,195,.26),transparent 70%),radial-gradient(480px 360px at 4% 104%,rgba(157,227,195,.16),transparent 70%)}
+.words{position:absolute;left:60px;top:66px;width:452px}
+.brand{display:flex;align-items:center;gap:14px;font-size:29px;font-weight:700;letter-spacing:-.8px}
+.brand svg{width:46px;height:46px}
+h1{margin-top:52px;font-size:62px;line-height:1.02;font-weight:750;letter-spacing:-2.4px}
+p{margin-top:24px;font-size:20.5px;line-height:1.45;color:#c4e3d7;letter-spacing:-.1px}
+ul{list-style:none;padding:0;margin-top:30px;display:grid;gap:13px}
+li{display:flex;gap:12px;align-items:center;font-size:17px;font-weight:550}
+li svg{width:22px;height:22px;color:#9de3c3;flex:none}
+.desk,.phone{position:absolute;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 34px 80px rgba(2,17,18,.6),0 8px 22px rgba(2,17,18,.4)}
+.desk{left:552px;top:70px;width:836px;border-radius:14px}
+.phone{left:1032px;top:226px;width:196px;border-radius:27px;outline:6px solid #0b1c1e;box-shadow:0 0 0 7px rgba(255,255,255,.2),0 30px 60px rgba(2,17,18,.65)}
+</style>
+<div class="lines"></div><div class="glow"></div>
+<img class="desk" src="{desk}" alt=""><img class="phone" src="{phone}" alt="">
+<div class="words">
+<div class="brand"><svg viewBox="0 0 28 28"><rect width="28" height="28" rx="6.5" fill="#9de3c3"/><path d="M8 7v14h13M13 7v9h8" fill="none" stroke="#133431" stroke-width="2.5"/></svg>Ledger</div>
+<h1>Know where your money is.</h1>
+<p>Accounting for small businesses that runs on your own computer.</p>
+<ul><li>{receipt-text}Invoices, bills and bank matching</li><li>{chart-column}Reports that always balance</li><li>{lock}Books that stay with you</li></ul>
+</div>

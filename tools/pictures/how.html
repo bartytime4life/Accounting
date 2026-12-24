@@ -1,0 +1,30 @@
+<!-- 440 high -->
+<style>.chip{position:absolute;width:214px;height:58px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;gap:11px;padding:0 10px;font-weight:600;font-size:15px;white-space:nowrap}
+.jt{font-size:13.8px;table-layout:fixed;margin-top:12px;border-collapse:collapse;width:100%}.jt td,.jt th{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.13);text-align:left;font-weight:500}.jt th{font-size:12.5px;color:var(--soft);font-weight:600}.jt td+td,.jt th+th{text-align:right;width:71px;font-variant-numeric:tabular-nums}
+.head{position:absolute;top:28px;font-size:14px;font-weight:650;color:var(--muted)}</style>
+<div class="stage"></div>
+<div class="head" style="left:36px">You record the work</div><div class="head" style="left:334px">Ledger posts a balanced entry</div><div class="head" style="left:710px">Everything adds up from it</div>
+<svg class="wires" viewBox="0 0 960 440">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0 0 10 5 0 10z"/></marker></defs>
+  <g class="wire"><path d="M250 95C290 95 284 210 328 224"/><path d="M250 167C284 167 288 226 328 228"/><path d="M250 239H328" marker-end="url(#a)"/><path d="M250 311C284 311 288 254 328 250"/><path d="M250 383C290 383 284 268 328 254"/>
+  <path d="M626 228C672 226 668 95 704 95" marker-end="url(#a)"/><path d="M626 233C670 231 672 167 704 167" marker-end="url(#a)"/><path d="M626 239H704" marker-end="url(#a)"/><path d="M626 245C670 247 672 311 704 311" marker-end="url(#a)"/><path d="M626 250C672 252 668 383 704 383" marker-end="url(#a)"/></g>
+  <path data-flow d="M250 95C290 95 284 210 328 224"/><path data-flow d="M250 167C284 167 288 226 328 228"/><path data-flow d="M250 239H320"/><path data-flow d="M250 311C284 311 288 254 328 250"/><path data-flow d="M250 383C290 383 284 268 328 254"/>
+  <path data-flow d="M626 228C672 226 668 95 694 95"/><path data-flow d="M626 233C670 231 672 167 694 167"/><path data-flow d="M626 239H694"/><path data-flow d="M626 245C670 247 672 311 694 311"/><path data-flow d="M626 250C672 252 668 383 694 383"/>
+</svg>
+<div class="chip" style="left:36px;top:66px"><span class="ico">{receipt-text}</span>Invoices</div>
+<div class="chip" style="left:36px;top:138px"><span class="ico">{receipt}</span>Bills</div>
+<div class="chip" style="left:36px;top:210px"><span class="ico">{circle-dollar-sign}</span>Payments</div>
+<div class="chip" style="left:36px;top:282px"><span class="ico">{landmark}</span>Bank files</div>
+<div class="chip" style="left:36px;top:354px"><span class="ico">{package-check}</span>Orders, shipments</div>
+<div class="card deep" style="left:334px;top:66px;width:292px;height:346px;padding:22px;border-radius:18px">
+  <div class="row"><span class="ico">{book-open}</span><h2>The journal</h2></div>
+  <table class="jt"><tr><th>INV-1151</th><th>Debit</th><th>Credit</th></tr>
+  <tr><td>Receivable</td><td>1,072.50</td><td></td></tr><tr><td>Service revenue</td><td></td><td>1,000.00</td></tr><tr><td>Sales tax</td><td></td><td>72.50</td></tr>
+  <tr><td style="border:0;color:var(--bright);font-weight:650">Balanced</td><td style="border:0;color:var(--bright);font-weight:650">1,072.50</td><td style="border:0;color:var(--bright);font-weight:650">1,072.50</td></tr></table>
+  <p style="margin-top:12px;font-size:14px">Never edited or deleted. A correction is a new entry, so both stay on record.</p>
+</div>
+<div class="chip" style="left:710px;top:66px"><span class="ico">{scale}</span>Balance sheet</div>
+<div class="chip" style="left:710px;top:138px"><span class="ico">{chart-column}</span>Income statement</div>
+<div class="chip" style="left:710px;top:210px"><span class="ico">{trending-up}</span>Cash flow</div>
+<div class="chip" style="left:710px;top:282px"><span class="ico">{briefcase}</span>Jobs and budgets</div>
+<div class="chip" style="left:710px;top:354px"><span class="ico">{file-spreadsheet}</span>PDF, CSV, export</div>

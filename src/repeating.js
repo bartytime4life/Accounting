@@ -45,7 +45,7 @@ function createRepeating({escapeText:esc,money,table,panel,books,today,kind}) {
     // A vendor's next number can't be guessed, so a bill gets its date until a person has the real one.
     const numbers = bill ? ready.map(r => r.next) : nextNumbers(books.documents.filter(d => d.kind === 'invoice'),ready.length)
     const rows = all.map(r => `<tr><td>${esc(r.party)}<small>${esc(r.description)}</small></td>
-      <td>${repeatLabel(r.every)}${r.last ? `<small>Until ${r.last}</small>` : ''}</td><td>${r.next}</td><td>${money(BigInt(r.total))}</td>
+      <td>${repeatLabel(r.every)}${r.last ? `<small>Until ${dayLabel(r.last)}</small>` : ''}</td><td>${dayLabel(r.next)}</td><td>${money(BigInt(r.total))}</td>
       <td><button type="button" data-skip="${r.id}">Skip next</button> <button type="button" data-stop="${r.id}">Stop</button></td></tr>`).join('')
     panel(`Repeating ${kind}s`,`${ready.length ? `<h3>Ready to post</h3><div id="ready">${ready.map((r,i) => `<div class="readyRow">
         <label class="tick"><input type="checkbox" checked><span>${esc(r.party)}<small>${esc(r.description)} · ${money(BigInt(r.total))}</small></span></label>
@@ -68,8 +68,8 @@ function createRepeating({escapeText:esc,money,table,panel,books,today,kind}) {
   function confirm(action,id) {
     const r = books.repeats.find(r => r.id === id), skip = action === 'skip'
     panel(skip ? 'Skip '+a : 'Stop repeating',`<p><b>${esc(r.party)}</b> · ${esc(r.description)} · ${money(BigInt(r.total))}</p>
-      <p>${skip ? `The ${kind} for ${r.next} won't be made. The schedule continues after it.` : `No more ${kind}s will be made from this one. Those already posted stay as they are.`}</p>`,
-    skip ? 'Skip '+r.next : 'Stop repeating',() => ['repeats',{action,id,next:r.next}])
+      <p>${skip ? `The ${kind} for ${dayLabel(r.next)} won't be made. The schedule continues after it.` : `No more ${kind}s will be made from this one. Those already posted stay as they are.`}</p>`,
+    skip ? 'Skip '+dayLabel(r.next) : 'Stop repeating',() => ['repeats',{action,id,next:r.next}])
   }
 
   return {count:all.length,ready,start,list,confirm}

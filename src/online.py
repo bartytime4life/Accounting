@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent
 STATUS = {200: "200 OK", 201: "201 Created", 303: "303 See Other", 400: "400 Bad Request", 401: "401 Unauthorized",
           403: "403 Forbidden", 404: "404 Not Found", 409: "409 Conflict", 413: "413 Content Too Large",
           429: "429 Too Many Requests", 500: "500 Internal Server Error", 503: "503 Service Unavailable"}
-TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
+TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml"}
 COMPANY = re.compile(r"/c/([0-9a-f]{16})(/.*)?")
 JSON = "application/json"
 
@@ -182,6 +182,8 @@ class Online:
             return True, 200, JSON
         if env.get("HTTP_HOST") != self.host:
             raise Stop(403, "Unknown address.")
+        if path == "/icon.svg" and method == "GET":
+            return self.file("icon.svg")
         if hasattr(self, "guard") and path.startswith("/_suite/") and env.get("HTTP_ORIGIN", self.origin) == self.origin:
             result = self.guard.control(path, method, env.get("HTTP_SEC_FETCH_SITE"),
                                         env.get("HTTP_X_SUITE_PAGE"))
@@ -193,8 +195,10 @@ class Online:
                 raise Stop(403, "Invalid request.")
         elif method != "GET":
             raise Stop(404, "Not found.")
-        if method == "GET" and path in ("/style.css", "/online.css", "/online.js"):
+        if method == "GET" and path in ("/style.css", "/online.css", "/online.js", "/help.css", "/help.js"):
             return self.file(path[1:])
+        if method == "GET" and path == "/help":
+            return self.file("help.html")
         if method == "GET" and path in ("/login", "/signup", "/invite", "/forgot", "/reset"):
             return self.sign_in_page()
         user = self.store.session_user(self.token(env))
@@ -298,7 +302,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member, user["id"])
-            if path in ("/app.js", "/bank.js", "/billing.js", "/aging.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/app.js", "/charts.js", "/pictures.js", "/bank.js", "/billing.js", "/aging.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.sign_in_page()

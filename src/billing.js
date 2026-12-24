@@ -15,6 +15,11 @@ function ageBalances(docs,today) {
   return [...groups.values()].sort((a,b)=>a.total<b.total?1:a.total>b.total?-1:0)
 }
 
+// Everyone's balances together, by how late they are, and as a bar with its legend.
+const ageTotals=groups=>ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
+const ageBar=(amounts,scale)=>splitBar(amounts.map((value,i)=>({value,color:'age'+i})),scale)
+const ageLegend=(amounts,labels,money)=>`<ul class="legend">${amounts.map((n,i)=>n>0n?`<li><i class="key age${i}"></i><span>${labels[i]}</span><b>${money(n)}</b></li>`:'').join('')}</ul>`
+
 // What was paid, less refunds, what was credited, and what is still owed.
 function documentSums(d) {
   const sum=(list,key)=>list.reduce((n,x)=>n+BigInt(x[key]),0n)
@@ -79,7 +84,7 @@ function bindCreditRow({tick,box},suggested,returned,update) {
     box.value=suggested
   }
 }
-if (typeof module!=='undefined') module.exports={pastItems,ageBalances,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
+if (typeof module!=='undefined') module.exports={pastItems,ageBalances,ageTotals,parseCents,spreadPayment,documentSums,creditTax,creditLimit,creditAmounts,bindCreditRow}
 
 function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,load,showEntry}) {
   const dialog=document.querySelector('#billingDialog')
@@ -126,6 +131,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     const overdue=open.filter(d=>d.late)
     const ledger=BigInt(books.accounts.find(a=>a.code===control).balance)*(invoice?1n:-1n)
     const difference=ledger-sum(open)
+    const owing=ageTotals(ageBalances(open,today))
     const repeating=createRepeating({escapeText:esc,money,table,panel,books,today,kind})
     const views=invoice?{0:'All invoices',1:'Who owes you',2:'Estimates',...(shipping?{4:'Shipments'}:{})}:{0:'All bills',1:'Who you owe',...(ordering?{3:'Orders'}:{})}
     views[5]=invoice?'A/R aging':'A/P aging'
@@ -147,6 +153,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       <div class="metrics"><div><span>Outstanding · ${open.length}</span><b>${money(sum(open))}</b></div>
       <div><span>Overdue · ${overdue.length}</span><b>${money(sum(overdue))}</b></div>
       <div><span>${invoice?'Received':'Paid'} · All dates</span><b>${money(docs.reduce((n,d)=>n+d.paid,0n))}</b></div></div>
+      ${open.length?`<div class="howLate">${ageBar(owing)}${ageLegend(owing,ages.map(([label])=>label),money)}</div>`:''}
       ${difference?`<p class="warning">Account ${control} differs from tracked balances by ${signed(difference)}. Review manual postings and link any existing payments.</p>`:''}
       ${!readOnly && repeating.ready.length?`<p class="readyNote"><span>${repeating.ready.length===1?`1 repeating ${kind} is`:`${repeating.ready.length} repeating ${kind}s are`} ready to post.</span><button id="reviewReady">Review</button></p>`:''}
       <div class="actions" id="docViews">${Object.entries(views).map(([i,label])=>
@@ -176,12 +183,13 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
         for (const format of ['pdf','csv']) {
           el('aging'+format.toUpperCase()).onclick=()=>exportReport(format,agingExport(r,format,decimal),{end:r.asOf})
         }
-        const cells=amounts=>amounts.map(n=>`<td>${n?signed(n):'–'}</td>`).join('')
-        const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}</summary>
-          ${g.items.map(d=>`<p>${esc(d.number)} · Due ${d.due} · ${signed(d.balance)}</p>`).join('')}
-          </details></td>${cells(g.amounts)}<td>${signed(g.balance)}</td></tr>`).join('')
-        results.innerHTML=`<p>Days past due · ${r.asOf} · USD</p><div class="ages">${table([party,...r.buckets,'Outstanding'],
-          rows+`<tr class="sum"><td>Total</td>${cells(r.totals)}<td>${signed(r.balance)}</td></tr>`)}</div>
+        const cells=amounts=>amounts.map((n,i)=>`<td data-label="${r.buckets[i]}"${n?'':' class="none"'}>${n?signed(n):'–'}</td>`).join('')
+        const most=r.groups.reduce((n,g)=>g.balance>n?g.balance:n,1n)
+        const rows=r.groups.map(g=>`<tr><td><details><summary>${esc(g.contact.name)}${ageBar(g.amounts,Number(g.balance)/Number(most))}</summary>
+          ${g.items.map(d=>`<p>${esc(d.number)} · Due ${dayLabel(d.due)} · ${signed(d.balance)}</p>`).join('')}
+          </details></td>${cells(g.amounts)}<td class="main"><b>${signed(g.balance)}</b></td></tr>`).join('')
+        results.innerHTML=`<p>Days past due · ${dayLabel(r.asOf)} · USD</p><div class="ages">${table([party,...r.buckets,'Outstanding'],
+          rows+`<tr class="sum"><td>Total</td>${cells(r.totals)}<td class="main"><b>${signed(r.balance)}</b></td></tr>`,'cards')}</div>
           <p class="${r.difference?'warning':''}">Account ${r.code} · ${signed(r.ledger)} · Difference ${signed(r.difference)}</p>`
       }
       date.oninput=update
@@ -189,12 +197,12 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     }
     function balances() {
       const groups=ageBalances(docs,today)
-      const cells=(amounts,total)=>amounts.map((n,i)=>`<td${i&&n?' class="late"':''}>${n?money(n):'–'}</td>`).join('')+`<td><b>${money(total)}</b></td>`
-      const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button>${emailed('statement',g.contact)}</td>${cells(g.amounts,g.total)}
+      const cells=(amounts,total)=>amounts.map((n,i)=>`<td data-label="${ages[i][0]}" class="${n?i?'late':'':'none'}">${n?money(n):'–'}</td>`).join('')+`<td class="main"><b>${money(total)}</b></td>`
+      const rows=groups.map(g=>`<tr><td><button class="link" data-party="${g.contact}">${esc(names.get(g.contact))}</button>${emailed('statement',g.contact)}${ageBar(g.amounts,Number(g.total)/Number(groups[0].total))}</td>${cells(g.amounts,g.total)}
         <td><div class="actions"><button data-settle="${g.contact}">${invoice?'Receive':'Record payment'}</button>${invoice?`<button data-statement="${g.contact}">↓ Statement</button>${mail?`<button data-email="${g.contact}" data-email-kind="statement">Email</button>`:''}`:''}</div></td></tr>`).join('')
-      const total=ages.map((_,i)=>groups.reduce((n,g)=>n+g.amounts[i],0n))
+      const total=ageTotals(groups)
       el('docList').innerHTML=rows?`<div class="ages">${table([party,...ages.map(([label])=>label),'Total',''],
-        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`)}</div><p id="listError" role="alert"></p>`:
+        rows+`<tr class="sum"><td>Total</td>${cells(total,sum(open))}<td></td></tr>`,'cards')}</div><p id="listError" role="alert"></p>`:
         `<p class="empty">${invoice?'Nobody owes you anything.':"You don't owe anything."}</p>`
     }
     let only=null // The customer or vendor chosen from the balances. Names can overlap, so the search can't stand in for it.
@@ -211,12 +219,13 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       const q=el('docSearch').value.toLowerCase().trim(), filter=el('docFilter').value
       const visible=docs.filter(d=>(only?d.contact===only:(d.number+' '+d.party+' '+names.get(d.contact)).toLowerCase().includes(q)) &&
         (filter==='All' || (filter==='Unpaid' && d.balance) || (filter==='Partial' && d.paid && d.balance) || (filter==='Awaiting delivery' && held.has(d.id)) || d.status===filter))
+        .sort(['Unpaid','Overdue'].includes(filter) ? (a,b)=>a.due<b.due?-1:a.due>b.due?1:a.id-b.id : (a,b)=>a.day<b.day?1:a.day>b.day?-1:b.id-a.id)
       const rows=visible.map(d=>`<tr><td><button class="link" data-detail="${d.id}">${esc(d.number)}</button></td>
-        <td>${esc(d.party)}<small>Issued ${d.day}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td>${d.due}</td>
-        <td><span class="${d.status}">${d.status}</span>${held.has(d.id)?`<small>${held.get(d.id)?'Awaiting delivery':'Delivery not checked'}</small>`:''}</td><td>${money(BigInt(d.total))}</td>
-        <td>${money(d.paid)}</td><td><b>${money(d.balance)}</b></td>
-        <td>${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
-      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows):
+        <td class="left">${esc(d.party)}<small>Issued ${dayLabel(d.day)}${filesOf(d.id).length?` · ${filesOf(d.id).length} file${filesOf(d.id).length>1?'s':''}`:''}</small></td><td class="left" data-label="Due">${dayLabel(d.due)}</td>
+        <td class="tag"><span class="${d.status}">${d.status}</span>${held.has(d.id)?`<small>${held.get(d.id)?'Awaiting delivery':'Delivery not checked'}</small>`:''}</td><td class="right of${d.balance===BigInt(d.total)?' same':''}">${money(BigInt(d.total))}</td>
+        <td class="wide">${money(d.paid)}</td><td class="main${d.balance?'':' zero'}"><b>${money(d.balance)}</b></td>
+        <td class="right">${d.balance?`<button data-pay="${d.id}">${invoice?'Receive':'Record payment'}</button>`:`<button data-detail="${d.id}">View</button>`}</td></tr>`).join('')
+      el('docList').innerHTML=rows?table([title,party,'Due','Status','Total',invoice?'Received':'Paid','Balance',''],rows,'cards'):
         `<p class="empty">${docs.length?'No matching records.':'No '+kind+'s yet. Create one to start tracking payments.'}</p>`
     }
     async function read(url) {
@@ -224,7 +233,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       if (!response.ok) throw Error(await response.json())
       return response.json()
     }
-    const readOrders=()=>read('purchasing')
+    function readOrders() {return read('purchasing')} // Hoisted, because a bill's delivery is checked above.
     async function fromApp(what,ask,html) {
       const show=()=>{el('docList').innerHTML=html()}, chosen=tab
       if (shared) return show()
@@ -403,29 +412,31 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       const lines=new Map([...books.bill_orders.map(o=>({...o,source:'Order '+o.purchase_order})),...books.invoice_shipments.map(o=>({...o,source:'Shipment '+o.shipment}))]
         .filter(o=>o.document===d.id).map(o=>[o.item,o]))
       const rows=d.items.map((i,n)=>`<tr><td>${esc(i.description)}<small>${accountName(i.code)}${i.taxable?' · Taxable':''}${lines.has(n)?` · ${esc(lines.get(n).source)}, line ${lines.get(n).line}`:''}</small></td>
-        <td>${itemQuantity(i)}</td><td>${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
-      const payments=d.payments.map(p=>`<tr><td>${p.day}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
+        <td data-label="Qty">${itemQuantity(i)}</td><td data-label="Unit price">${money(BigInt(i.price))}</td><td>${money(itemAmount(i))}</td></tr>`).join('')
+      const line=(name,n)=>`<div><dt>${name}</dt><dd>${money(n)}</dd></div>`
+      const payments=d.payments.map(p=>`<tr><td>${dayLabel(p.day)}</td><td>${accountName(p.code)}<small>${esc(p.reference||'')}</small>${wholes.get(p.id)>BigInt(p.cents)?`<small>Part of a ${money(wholes.get(p.id))} payment</small>`:''}</td>
         <td>${journal(p.id,'#'+p.id)}</td><td>${money(BigInt(p.cents))}</td>${readOnly?'':`<td><button type="button" data-undo="${p.id}">Undo</button></td>`}</tr>`).join('')
-      const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${p.day} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
-      const credits=d.credits.map(c=>`<tr><td>${c.day}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
+      const undone=books.undone.filter(p=>p.document===d.id).map(p=>`<li>${money(BigInt(p.cents))} on ${dayLabel(p.day)} · ${journal(p.id,'#'+p.id)}, reversed by ${journal(p.reversal,'#'+p.reversal)}</li>`).join('')
+      const credits=d.credits.map(c=>`<tr><td>${dayLabel(c.day)}</td><td>${esc(c.reason||'–')}${c.refund_entry?`<small>${money(BigInt(c.refund))} refunded · ${accountName(c.code)} · ${journal(c.refund_entry,'#'+c.refund_entry)}</small>`:''}</td>
         <td>${journal(c.id,'#'+c.id)}</td><td>${money(BigInt(c.cents))}</td></tr>`).join('')
-      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> · ${d.status}</p>
-        ${d.void_entry?`<p>Voided ${d.void_day} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
-        <p>Issued ${d.day} · Due ${d.due} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
+      panel(title+' '+d.number,`<p><b>${esc(d.party)}</b> <span class="${d.status} tag">${d.status}</span></p>
+        ${d.void_entry?`<p>Voided ${dayLabel(d.void_day)} · ${journal(d.void_entry,'Journal #'+d.void_entry)}</p>`:''}
+        <p>Issued ${dayLabel(d.day)} · Due ${dayLabel(d.due)} · ${journal(d.id,'Journal #'+d.id)}${onJob?' · Job: '+esc(onJob.name):''}</p>
         ${held.has(d.id)?`<p class="warning">${esc(deliveryNote(held.get(d.id)))}</p>`:''}
-        ${table(['Description','Qty','Unit price','Amount'],rows)}
-        <p class="billTotal">${d.tax_rate?`Subtotal ${money(BigInt(d.total)-BigInt(d.tax))} · ${esc(d.tax_name)} ${percent(d.tax_rate)} ${money(BigInt(d.tax))} · `:''}Total ${money(BigInt(d.total))} · Paid ${money(d.paid)}${d.credited?` · Credited ${money(d.credited)}`:''} · Balance ${money(d.balance)}</p>
-        <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount',...(readOnly?[]:[''])],payments):'<p>No payments recorded.</p>'}
+        ${table(['Description','Qty','Unit price','Amount'],rows,'slim items')}
+        <dl class="sums">${d.tax_rate?line('Subtotal',BigInt(d.total)-BigInt(d.tax))+line(`${esc(d.tax_name)} ${percent(d.tax_rate)}`,BigInt(d.tax)):''}${line('Total',BigInt(d.total))}
+          ${line('Paid',d.paid)}${d.credited?line('Credited',d.credited):''}${line('Balance',d.balance)}</dl>
+        <h3>Payment history</h3>${payments?table(['Date','Account / reference','Journal','Amount',...(readOnly?[]:[''])],payments,'slim buttoned'):'<p>No payments recorded.</p>'}
         ${undone?`<h3>Undone payments</h3><ul>${undone}</ul>`:''}
-        ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits)}`:''}
+        ${credits?`<h3>Credits</h3>${table(['Date','Reason','Journal','Amount'],credits,'slim')}`:''}
         ${fileSection(filesOf(d.id),readOnly,esc)}
         ${books.emails.filter(e=>e.kind==='invoice' && e.item===d.id).map(e=>`<p>Emailed to ${esc(e.recipient)} on ${sentOn(e)}</p>`).join('')}
-        ${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
+        <div class="actions">${invoice?`<button type="button" data-pdf="${d.id}">↓ PDF</button>`:''}
         ${invoice && !readOnly && !d.void_entry && mail?`<button type="button" data-email="${d.id}" data-email-kind="invoice">Email</button>`:''}
         ${!readOnly && !d.void_entry && !d.opening?`<button type="button" data-repeat="${d.id}">Repeat</button>`:''}
         ${d.balance?`<button class="primary" type="button" data-pay="${d.id}">Record payment</button>`:''}
         ${!readOnly && !d.void_entry && d.credited<BigInt(d.total)?`<button type="button" data-credit="${d.id}">Credit or refund</button>`:''}
-        ${!d.void_entry && !d.payments.length && !d.credits.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}`)
+        ${!d.void_entry && !d.payments.length && !d.credits.length && !d.opening?`<button type="button" data-void="${d.id}">Void ${kind}</button>`:''}</div>`)
       if (el('attach')) el('attach').onchange=e=>changeFiles(d.id,[...e.target.files].map(file=>()=>attachFile(d.id,file)))
     }
 
@@ -503,7 +514,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
     // Reverses a whole payment, so everything it covered is unpaid again.
     function undoPayment(id) {
       const parts=docs.filter(d=>d.payments.some(p=>p.id===id)), paid=parts[0].payments.find(p=>p.id===id)
-      panel('Undo payment',`<p><b>${money(wholes.get(id))}</b> on ${paid.day} · ${esc(names.get(parts[0].contact))} · ${kind}${parts.length>1?'s':''} ${parts.map(d=>esc(d.number)).join(', ')}</p>
+      panel('Undo payment',`<p><b>${money(wholes.get(id))}</b> on ${dayLabel(paid.day)} · ${esc(names.get(parts[0].contact))} · ${kind}${parts.length>1?'s':''} ${parts.map(d=>esc(d.number)).join(', ')}</p>
         <p>Use this when the payment was entered by mistake. Ledger adds an entry that reverses it, and ${parts.length>1?`these ${kind}s are`:`this ${kind} is`} unpaid again. Then you can record it correctly. No money moves.${invoice?' To send money back to a customer, use a credit instead.':''}</p>
         <label>Date of the reversal<input type="date" name="date" required min="${paid.day}" max="${today}" value="${paid.day>(books.closed||'')?paid.day:today}"></label>`,
       'Undo payment',fields=>['reverse',{entry:id,...fields}])
@@ -522,7 +533,7 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       if (choices.length===1) return open(choices[0])
       panel('Choose an invoice to credit',`<p>Shipment <b>${esc(s.id)}</b> · ${s.to_credit} ${s.to_credit===1?'unit':'units'} left to credit. Choose one invoice at a time. Item prices exclude tax.</p>
         <div class="returnChoices">${choices.map(({d,returned,left})=>`<button type="button">
-          Invoice ${esc(d.number)} · ${esc(d.day)} · ${money(d.balance)} unpaid
+          Invoice ${esc(d.number)} · ${dayLabel(d.day)} · ${money(d.balance)} unpaid
           ${returned.items.filter(r=>left[r.item]).map(({item,quantity})=>`<small>${esc(d.items[item].description)} · ${quantity} × ${money(BigInt(d.items[item].price))} · up to ${money(left[item])}</small>`).join('')}
         </button>`).join('')}</div>`)
       dialog.querySelectorAll('.returnChoices button').forEach((button,i)=>{button.onclick=()=>{
@@ -583,16 +594,16 @@ function createBillingPanel({exportReport,escapeText:esc,money,decimal,table,loa
       panel(invoice?'Record receipt':'Record bill payment',`<p><b>${esc(names.get(contact))}</b> · ${money(sum(unpaid))} unpaid</p>
         <label>Payment source<select name="existing" id="existing">
         <option value="">Post a new payment</option>${eligible.map(e=>option(e.id,
-          '#'+e.id+' · '+e.day+' · '+money(applied(e))+' · '+e.memo)).join('')}</select></label>
+          '#'+e.id+' · '+dayLabel(e.day)+' · '+money(applied(e))+' · '+e.memo)).join('')}</select></label>
         <fieldset id="paymentFields"><div class="docFields"><label>${invoice?'Deposit to':'Paid from'}<select name="code" required><option value="">Choose ${invoice?'cash account':'account'}</option>${accountOptions(cash)}${cards.length?`<optgroup label="Credit cards and loans">${accountOptions(cards)}</optgroup>`:''}</select></label>
         <label>Payment date<input type="date" name="date" min="${from}" max="${today}" required value="${today}"></label></div></fieldset>
         <fieldset id="applies"><legend>${unpaid.length>1?`${title}s this payment covers`:title}</legend>${unpaid.map(d=>`<div class="applyRow">
-          <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${d.due}<small>${money(d.balance)} unpaid</small>${held.has(d.id)?`<small class="late">${esc(deliveryNote(held.get(d.id)))}</small>`:''}</span></label>
+          <label class="tick"><input type="checkbox" ${d===chosen?'checked':''}><span>${esc(d.number)} · Due ${dayLabel(d.due)}<small>${money(d.balance)} unpaid</small>${held.has(d.id)?`<small class="late">${esc(deliveryNote(held.get(d.id)))}</small>`:''}</span></label>
           <input aria-label="Amount for ${kind} ${esc(d.number)}" inputmode="decimal" maxlength="13" placeholder="0.00" value="${d===chosen?decimal(d.balance):''}"></div>`).join('')}</fieldset>
         <p class="billTotal" id="payTotal" aria-live="polite"></p>
         <label class="tick" id="payEarly" hidden><input type="checkbox" required disabled><span>Pay before delivery<small>The journal will say so.</small></span></label>
         <label>Reference (optional)<input name="reference" maxlength="80" placeholder="Check number"></label>
-        <p>${eligible.length} eligible existing postings. Select one above if already entered. This records a payment in Ledger only. No money moves.</p>`,
+        <p>${eligible.length?`Already in the journal? Choose it under Payment source. `:''}This records a payment in Ledger only. No money moves.</p>`,
       'Record payment',({existing,...fields})=>{
         const applies=rows.flatMap(({tick,box},i)=>tick.checked?[{document:unpaid[i].id,amount:box.value.trim()}]:[])
         if (!applies.length) throw Error(`Choose at least one ${kind}.`)

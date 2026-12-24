@@ -1,0 +1,66 @@
+# What has changed
+
+The newest changes are first. Books upgrade themselves when a newer Ledger opens them. [Update Ledger](docs/install.md#keep-it-up-to-date) to get these.
+
+## December 2026
+
+### Charts and lists
+
+- **Home** shows income, expenses and profit for each month, and your cash from day to day ([#62](https://github.com/bartytime4life/Accounting/pull/62)).
+- The income statement, balance sheet and cash flow open with a chart, and compare with a year earlier.
+- Bars show how late each customer is, what each job earned and how much of a budget is left.
+- PDFs of the reports carry your business's name.
+- On phones and tablets, wide lists become cards, so no amount is cut off ([#64](https://github.com/bartytime4life/Accounting/pull/64)).
+- An open invoice or bill reads like one on paper, and every date reads like Dec 17, 2026.
+- Browser tabs and bookmarks show Ledger's green mark.
+
+### Guides, help and a demo
+
+- **Help** is built into both editions. It opens at the topic for the page you're on, and works offline.
+- `Demo.cmd` opens Ledger on two years of made-up books, with orders and shipments from the other apps.
+- The [tour](docs/tour.md) starts with one sale you can watch from start to finish, and there is a [two-page overview](docs/ledger-overview.pdf) to print or send.
+- New guides cover installing, uninstalling, the Business Suite, how Ledger works, security, backups, troubleshooting and what has been tested.
+- **Bills** opens again for a company with an unpaid bill for a Purchasing Manager order ([#61](https://github.com/bartytime4life/Accounting/pull/61)).
+
+### Invoices and bills
+
+- See who owes what, by how late it is, and send each customer a statement ([#13](https://github.com/bartytime4life/Accounting/pull/13)). See the same as of any past date ([#54](https://github.com/bartytime4life/Accounting/pull/54)).
+- Download invoices as PDFs with your own business details ([#9](https://github.com/bartytime4life/Accounting/pull/9)), or have Ledger email them ([#39](https://github.com/bartytime4life/Accounting/pull/39)), along with estimates and statements ([#42](https://github.com/bartytime4life/Accounting/pull/42)).
+- Quote a price with an estimate, then turn it into an invoice ([#23](https://github.com/bartytime4life/Accounting/pull/23)).
+- Repeat invoices ([#19](https://github.com/bartytime4life/Accounting/pull/19)) and bills ([#34](https://github.com/bartytime4life/Accounting/pull/34)). A person still posts each one.
+- Pay several invoices or bills with one payment ([#17](https://github.com/bartytime4life/Accounting/pull/17)).
+- Give credits and refunds ([#21](https://github.com/bartytime4life/Accounting/pull/21)), and undo a wrong payment or entry ([#32](https://github.com/bartytime4life/Accounting/pull/32)).
+- Attach receipts to bills and invoices ([#24](https://github.com/bartytime4life/Accounting/pull/24)).
+- Bill part quantities, and reuse past descriptions and prices ([#33](https://github.com/bartytime4life/Accounting/pull/33)).
+
+### Bank and card statements
+
+- Import the file your bank gives you, as it is: CSV, QFX, QBO or OFX ([#26](https://github.com/bartytime4life/Accounting/pull/26)).
+- Sort many transactions at once, with suggestions from last time ([#25](https://github.com/bartytime4life/Accounting/pull/25)).
+- Match one bank line to several entries ([#18](https://github.com/bartytime4life/Accounting/pull/18)).
+- Reconcile credit cards, and pay bills by card ([#28](https://github.com/bartytime4life/Accounting/pull/28)).
+
+### Reports and planning
+
+- Start on a **Home** page with cash, balances and what needs doing ([#29](https://github.com/bartytime4life/Accounting/pull/29)).
+- See the income statement month by month ([#31](https://github.com/bartytime4life/Accounting/pull/31)) or by job ([#35](https://github.com/bartytime4life/Accounting/pull/35)).
+- Set budgets, and share the ones you choose with the other apps ([#51](https://github.com/bartytime4life/Accounting/pull/51)).
+- Add up what each contractor was paid, for Form 1099-NEC ([#30](https://github.com/bartytime4life/Accounting/pull/30)).
+- Close a finished month or year ([#14](https://github.com/bartytime4life/Accounting/pull/14)).
+- Export everything as spreadsheets ([#22](https://github.com/bartytime4life/Accounting/pull/22)).
+
+### The online edition
+
+- Sign-in, several companies, a role for each person, a permanent change history, and daily backups that are checked ([#1](https://github.com/bartytime4life/Accounting/pull/1)). Two-step sign-in ([#5](https://github.com/bartytime4life/Accounting/pull/5)).
+- Setting up a company picks starter accounts for the type of business, and brings in opening balances ([#2](https://github.com/bartytime4life/Accounting/pull/2)).
+- Customers, vendors, sales tax, and voiding ([#3](https://github.com/bartytime4life/Accounting/pull/3)).
+- Move in from other accounting software, by file or by connecting once ([#6](https://github.com/bartytime4life/Accounting/pull/6)).
+- Guides and setup for a Linux server ([#4](https://github.com/bartytime4life/Accounting/pull/4)) and a Windows server without Docker ([#10](https://github.com/bartytime4life/Accounting/pull/10)).
+
+### The Business Suite
+
+- Enter bills from Purchasing Manager's orders ([#27](https://github.com/bartytime4life/Accounting/pull/27)), and hold a payment until the goods arrive ([#36](https://github.com/bartytime4life/Accounting/pull/36)). Purchasing Manager sees which orders are billed and paid ([#40](https://github.com/bartytime4life/Accounting/pull/40)).
+- Invoice what Shipping & Receiving sent ([#41](https://github.com/bartytime4life/Accounting/pull/41)), and credit what came back ([#45](https://github.com/bartytime4life/Accounting/pull/45)).
+- Connect the apps on a Windows server with one command ([#49](https://github.com/bartytime4life/Accounting/pull/49)). On a PC, `Launch.cmd` opens the connected edition ([#57](https://github.com/bartytime4life/Accounting/pull/57)).
+- Install from a downloaded ZIP, with Python and Node.js added when they're missing ([#52](https://github.com/bartytime4life/Accounting/pull/52)).
+- A daily backup of every app, automatic updates, and drafts of unfinished forms, on Windows.

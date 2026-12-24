@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -82,7 +83,11 @@ class Guard:
             return self.pending and all(v == 'locked' for v in self.pages.values())
 
     def restart(self):
-        os.execv(sys.executable, [sys.executable, *[a for a in sys.argv if a != '--open']])
+        args = [sys.executable, *[a for a in sys.argv if a != '--open']]
+        if os.name == 'nt':
+            # Windows joins these with spaces and leaves the quoting to us.
+            args = [subprocess.list2cmdline([a]) for a in args]
+        os.execv(sys.executable, args)
 
     def serve_desktop(self, server):
         if not self.initial:

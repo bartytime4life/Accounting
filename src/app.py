@@ -337,7 +337,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/books":
             with closing(connect()) as db:
                 return self.reply(snapshot(db))
-        files = {"/importing.js": ("importing.js", "text/javascript"),
+        files = {"/help": ("help.html", "text/html"), "/help.css": ("help.css", "text/css"), "/help.js": ("help.js", "text/javascript"),
+                 "/charts.js": ("charts.js", "text/javascript"),
+                 "/pictures.js": ("pictures.js", "text/javascript"),
+                 "/importing.js": ("importing.js", "text/javascript"),
                  "/contacts.js": ("contacts.js", "text/javascript"),
                  "/tax.js": ("tax.js", "text/javascript"),
                  "/opening.js": ("opening.js", "text/javascript"),
@@ -352,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/aging.js": ("aging.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-                 "/style.css": ("style.css", "text/css")}
+                 "/icon.svg": ("icon.svg", "image/svg+xml"), "/style.css": ("style.css", "text/css")}
         if self.path not in files:
             return self.reply("Unknown page", 404)
         name, mime = files[self.path]

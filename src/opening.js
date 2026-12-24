@@ -32,7 +32,7 @@ function createOpeningPanel({escapeText:esc,money,decimal,load,getBooks}) {
   }
 
   function entered({day,entries}) {
-    frame('Opening balances',`<p>Entered as of <b>${day}</b> in ${entries} journal ${entries === 1 ? 'entry' : 'entries'}. See them in the Journal.</p>
+    frame('Opening balances',`<p>Entered as of <b>${dayLabel(day)}</b> in ${entries} journal ${entries === 1 ? 'entry' : 'entries'}. See them in the Journal.</p>
       <p>You can undo them to make a correction until a payment or bank reconciliation uses them.</p>
       <footer><button class="primary">Undo opening balances</button></footer>`)
     find('form').onsubmit = event => {

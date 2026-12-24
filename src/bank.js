@@ -46,7 +46,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     root.innerHTML = `<div class="bankBar">
       <label>Account<select id="bankAccount">${[['Bank and other assets','Asset'],['Credit cards and loans','Liability']].map(([label,kind])=>
         `<optgroup label="${label}">${accounts.filter(a=>a.kind===kind).map(a=>option(a.code,a.code+' · '+a.name,code===a.code)).join('')}</optgroup>`).join('')}</select></label>
-      ${latest?`<label>Statement<select id="statement">${state.history.map(s=>option(s.id,s.start+' – '+s.end+(s.finished?' · Reconciled':' · Draft'),s.id===id)).join('')}</select></label>`:''}
+      ${latest?`<label>Statement<select id="statement">${state.history.map(s=>option(s.id,dayLabel(s.start)+' – '+dayLabel(s.end)+(s.finished?' · Reconciled':' · Draft'),s.id===id)).join('')}</select></label>`:''}
       ${latest?.finished?'<button class="primary" data-do="new">Import statement</button>':''}
       </div><p id="bankError" role="alert"></p><div id="bankBody"></div>`
     ref('bankAccount').onchange = event => {
@@ -117,7 +117,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
           ${card()?'<p>Charges are negative. Payments and refunds are positive.</p>':''}
           ${data.outside?`<p>${data.outside===1?'1 transaction':data.outside+' transactions'} outside the statement dates left out.</p>`:''}
           ${table(['Date','Description','Transaction ID','Amount'],data.rows.map(r=>
-            `<tr><td>${r.day}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''))}
+            `<tr><td>${dayLabel(r.day)}</td><td>${esc(r.memo)} ${r.duplicate?'<b class="warning">Possible duplicate</b>':''}</td><td>${esc(r.ref)}</td><td>${dollars(r.cents)}</td></tr>`).join(''),'slim')}
           <div class="bankBar">${data.gap!=='0'?`<b role="alert">Difference ${dollars(data.gap)}. Check the amounts, dates and file before importing.</b>`:
             (repeats?'<label class="accept"><input type="checkbox" id="keep"> I checked the repeated rows and want to keep them.</label>':'')+
             action('Import statement','import','',repeats)}</div>`
@@ -134,12 +134,12 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const available = d.ledger.filter(l=>!l.matched && !l.opening)
     const pending = d.rows.filter(r=>!r.entry)
     const earlier = d.first ? d.ledger.filter(l=>l.day<s.start && !l.matched) : []
-    const entryLabel = l=>`#${l.id} · ${l.day} · ${l.memo}`
+    const entryLabel = l=>`#${l.id} · ${dayLabel(l.day)} · ${l.memo}`
     const byId = new Map(d.ledger.map(l=>[l.id,l]))
     const ledgerRows = items => table(['Date','Journal posting','Status','Amount'],items.map(l=>
-      `<tr><td>${l.day}</td><td><button class="link" data-entry="${l.id}">#${l.id} · ${esc(l.memo)}</button></td>
+      `<tr><td>${dayLabel(l.day)}</td><td><button class="link" data-entry="${l.id}">#${l.id} · ${esc(l.memo)}</button></td>
       <td>${!s.finished && d.first && l.day<s.start ? action(l.opening?'Undo opening':'Mark as opening','opening',l.id) : l.opening?'Opening':'Outstanding'}</td>
-      <td>${dollars(l.cents)}</td></tr>`).join(''))
+      <td>${dollars(l.cents)}</td></tr>`).join(''),'slim')
     const candidates = new Map()
     for (const l of available) {
       if (!candidates.has(l.cents)) candidates.set(l.cents,[])
@@ -152,18 +152,19 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
       const control = linked.length ? `${linked.map(l=>`<button class="link" data-entry="${l.id}">${esc(entryLabel(l))}</button>`).join(' ')} ${s.finished?'':action('Undo','undo',r.id)}` :
         matches.length ? `<select id="pick${r.id}" aria-label="Journal entry for bank row ${r.id}">${matches.length>1?option('','Choose a posting',true):''}${matches.map(l=>option(l.id,entryLabel(l),false)).join('')}</select> ${action('Match','match',r.id)}${several}` :
         action('Create entry','record',r.id)+several
-      return `<tr><td>${r.day}</td><td>${esc(r.memo)}${r.ref?'<small>'+esc(r.ref)+'</small>':''}</td><td>${control}</td><td>${dollars(r.cents)}</td></tr>`
+      return `<tr><td>${dayLabel(r.day)}</td><td>${esc(r.memo)}${r.ref?'<small>'+esc(r.ref)+'</small>':''}</td><td>${control}</td><td>${dollars(r.cents)}</td></tr>`
     }).join('')
     const adjusted = BigInt(s.ending)+BigInt(d.deposits)+BigInt(d.payments)
     ref('bankBody').innerHTML = `<div class="metrics">
       ${metric(card()?'Statement balance owed':'Statement ending',balance(s.ending))}${metric(card()?'Cleared in Ledger':'Cleared ledger',balance(d.cleared))}
       ${metric(card()?'Owed in Ledger':'Book balance',balance(d.book))}${metric('Difference',balance(d.gap))}</div>
-      <p>${s.finished?'Reconciled · '+s.finished+' UTC':pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(balance(s.opening))} · Prior cleared ${dollars(balance(d.base))}</p>
+      ${d.rows.length?meterBar((d.rows.length-pending.length)/d.rows.length*100,'good'):''}
+      <p>${s.finished?'Reconciled '+new Date(s.finished.replace(' ','T')+'Z').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):pending.length+' of '+d.rows.length+' bank transactions unmatched'} · Opening ${dollars(balance(s.opening))} · Prior cleared ${dollars(balance(d.base))}</p>
       ${earlier.length?`<details ${s.opening!==d.base?'open':''}><summary>Opening items · ${earlier.length} earlier postings</summary>
-      <p>Mark only items already cleared before ${s.start}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
+      <p>Mark only items already cleared before ${dayLabel(s.start)}. Leave checks and deposits still in transit available for matching.</p>${ledgerRows(earlier)}</details>`:''}
       ${d.base!==s.opening?'<p role="alert">Prior cleared postings must equal the opening balance. Check earlier entries in the journal.</p>':''}
       <div class="bankBar"><h3>Statement transactions</h3>${!s.finished && pending.length?`<button type="button" class="primary" data-do="sort">Sort ${pending.length} transaction${pending.length>1?'s':''}</button>`:''}</div>
-      ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows):'<p>No bank activity.</p>'}
+      ${bankRows?table(['Date','Description','Journal match','Amount'],bankRows,'slim'):'<p>No bank activity.</p>'}
       ${pending.length?'<p>Choose <b>Sort</b> to record transactions missing from Ledger, all at once. Match the ones that are. Use <b>Create entry</b> to split one between accounts.</p>':''}
       <h3>Outstanding ledger items · ${available.length}</h3>
       ${available.length?ledgerRows(available):'<p>No outstanding items.</p>'}
@@ -180,8 +181,8 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     const dialog=document.querySelector('#billingDialog'), current=root
     dialog.onclick=null
     dialog.innerHTML=`<div class="bar"><h2>Match several entries</h2><button type="button" id="shut" aria-label="Close">×</button></div>
-      <form><p><b>${esc(row.memo)}</b> · ${row.day} · ${dollars(target)}</p><p>Tick every entry this bank transaction covers.</p>
-      <div class="pickList">${items.map(l=>`<label class="tick"><input type="checkbox" value="${l.id}"><span>#${l.id} · ${l.day} · ${esc(l.memo)}</span><b>${dollars(l.cents)}</b></label>`).join('')}</div>
+      <form><p><b>${esc(row.memo)}</b> · ${dayLabel(row.day)} · ${dollars(target)}</p><p>Tick every entry this bank transaction covers.</p>
+      <div class="pickList">${items.map(l=>`<label class="tick"><input type="checkbox" value="${l.id}"><span>#${l.id} · ${dayLabel(l.day)} · ${esc(l.memo)}</span><b>${dollars(l.cents)}</b></label>`).join('')}</div>
       <p class="billTotal" aria-live="polite"></p><p role="alert"></p><footer><button class="primary">Match</button></footer></form>`
     const form=dialog.querySelector('form'), save=form.querySelector('.primary')
     const chosen=()=>items.filter(l=>form.querySelector(`[value="${l.id}"]`).checked)
@@ -222,7 +223,7 @@ function createBankPanel({escapeText:esc,money,table,load,record}) {
     }
     dialog.innerHTML=`<div class="bar"><h2>Sort bank transactions</h2><button type="button" id="shut" aria-label="Close">×</button></div>
       <form><p>Choose what each one was for. If a deposit pays an invoice, choose the invoice, so the income isn't counted twice. For money moved between your own accounts, choose the other account.</p>
-      <div>${rows.map(r=>`<div class="sortRow"><span>${esc(r.memo)}<small>${r.day}<span class="hint">${r.posted?' · An entry for this amount is already in the journal. Match it instead if it\'s the same one.':
+      <div>${rows.map(r=>`<div class="sortRow"><span>${esc(r.memo)}<small>${dayLabel(r.day)}<span class="hint">${r.posted?' · An entry for this amount is already in the journal. Match it instead if it\'s the same one.':
         r.code||r.document?' · Suggested':''}</span></small></span><b>${dollars(r.cents)}</b>
         <select aria-label="What ${esc(r.memo)} was for">${choices(r)}</select></div>`).join('')}</div>
       <p class="billTotal" aria-live="polite"></p><p role="alert"></p><footer><button class="primary"></button></footer></form>`

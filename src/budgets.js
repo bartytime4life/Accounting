@@ -12,7 +12,13 @@ function budgetUse(books) {
     return {...b,name,total,used,left:total-used,percent:used > 0n ? Number(used*100n/total) : 0}
   })
 }
-if (typeof module !== 'undefined') module.exports = {budgetUse}
+
+// How much of the period has gone, and whether spending is keeping to it. Up to 5 points ahead still counts as on track.
+function budgetPace({start,end,percent,left},today) {
+  const day = d => Date.parse(d)/864e5, gone = Math.min(100,Math.max(0,(day(today)-day(start)+1)/(day(end)-day(start)+1)*100))
+  return {gone,state:left < 0n ? 'over' : today < start ? 'soon' : percent > gone+5 ? 'high' : 'good'}
+}
+if (typeof module !== 'undefined') module.exports = {budgetUse,budgetPace}
 
 function createBudgetsPanel({escapeText:esc,money,decimal,table,load}) {
   const dialog = document.querySelector('#billingDialog'), {role,orders} = document.documentElement.dataset
@@ -56,13 +62,18 @@ function createBudgetsPanel({escapeText:esc,money,decimal,table,load}) {
   }
 
   return (view,books) => {
-    const budgets = budgetUse(books)
-    const rows = budgets.map(b => `<tr><td>${readOnly ? '' : `<button class="link" data-budget="${b.id}">`}${b.code} · ${esc(b.name)}${readOnly ? '' : '</button>'}${b.shared && orders ? '<small>Shared with the other apps</small>' : ''}</td>
-      <td><span class="months">${b.start}</span> to <span class="months">${b.end}</span></td><td>${money(b.total)}</td><td>${signed(b.used)}<small>${b.percent}%</small></td>
-      <td>${b.left < 0n ? `<b class="warning">${money(-b.left)} over</b>` : money(b.left)}</td></tr>`).join('')
+    const budgets = budgetUse(books), now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+    const dates = b => b.start.slice(0,4) === b.end.slice(0,4) ? dayLabel(b.start).split(',')[0]+' – '+dayLabel(b.end) : dayLabel(b.start)+' – '+dayLabel(b.end)
+    const progress = b => {
+      const {gone,state} = budgetPace(b,today), words = {over:'! Over budget',high:'▲ Running high',good:'✓ On track',soon:'Starts '+dayLabel(b.start)}
+      return meterBar(b.percent,state,state === 'soon' ? null : gone)+`<small>${b.percent}% used · <b class="${state}">${words[state]}</b></small>`
+    }
+    const rows = budgets.map(b => `<tr><td>${readOnly ? '' : `<button class="link" data-budget="${b.id}">`}${b.code} · ${esc(b.name)}${readOnly ? '' : '</button>'}<small>${dates(b)}${b.shared && orders ? '<br>Shared with the other apps' : ''}</small></td>
+      <td>${progress(b)}</td><td data-label="Budget">${money(b.total)}</td><td data-label="Used">${signed(b.used)}</td>
+      <td class="main"${b.left < 0n ? '' : ' data-label="Left"'}>${b.left < 0n ? `<b class="warning">${money(-b.left)} over</b>` : money(b.left)}</td></tr>`).join('')
     view.innerHTML = `<div class="contacts budgets">${readOnly ? '' : '<div class="billTop"><div class="actions"><button class="primary" id="newBudget">+ New budget</button></div></div>'}
-      ${rows ? table(['Account','Period','Budget','Used','Left'],rows) : '<p class="empty">No budgets yet. Add one to see how much of it is used.</p>'}
-      <p class="flowNote">Used is everything posted to the account in the period, including bills that aren't paid yet. Going over a budget is shown here but never blocks an entry.</p></div>`
+      ${rows ? table(['Account','Progress','Budget','Used','Left'],rows,'cards') : '<p class="empty">No budgets yet. Add one to see how much of it is used.</p>'}
+      <p class="flowNote">${rows ? 'The line on each bar marks how much of the period has gone. ' : ''}Used is everything posted to the account in the period, including bills that aren't paid yet. Going over a budget is shown here but never blocks an entry.</p></div>`
     if (readOnly) return
     view.querySelector('#newBudget').onclick = () => edit(books)
     for (const button of view.querySelectorAll('[data-budget]')) button.onclick = () => edit(books,budgets.find(b => b.id === Number(button.dataset.budget)))

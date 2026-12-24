@@ -11,7 +11,10 @@
   }
   const label = document.createElement('span')
   label.textContent = company+' · USD'+(role === 'accountant' ? ' · Read-only' : '')
-  who.append(label,link('Settings','settings'),link('All companies','/'))
+  const help = link('Help','/help')
+  help.id = 'help'
+  help.target = '_blank'
+  who.append(label,link('Settings','settings'),link('All companies','/'),help)
   document.querySelector('header .bar > span').replaceWith(who)
   document.title = company+' · Ledger'
 }

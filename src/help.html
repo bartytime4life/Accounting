@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<!-- Made from docs/help by tools/build_help.py. Change the guides there, then run it. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger help</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="help.css">
+<script defer src="help.js"></script>
+<header><div class="bar">
+<a class="brand" href="#help"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#9de3c3"/><path d="M8 7v14h13M13 7v9h8" fill="none" stroke="#133431" stroke-width="2.5"/></svg>Ledger help</a>
+<input type="search" id="find" placeholder="Search help" aria-label="Search help" autocomplete="off" hidden>
+<a class="back" href="/">Open Ledger</a>
+</div></header>
+<div class="layout">
+<nav aria-label="Help topics"><details open><summary>Topics</summary><h2>Start here</h2><ul><li><a href="#getting-started">Getting started</a></li><li><a href="#home">Finding your way around</a></li><li><a href="#moving-in">Moving in from other software</a></li></ul><h2>Money in and out</h2><ul><li><a href="#invoices">Invoices</a></li><li><a href="#estimates">Estimates</a></li><li><a href="#bills">Bills</a></li><li><a href="#bank">Bank and credit card statements</a></li></ul><h2>See how you&#x27;re doing</h2><ul><li><a href="#reports">Reports</a></li><li><a href="#budgets">Budgets</a></li><li><a href="#jobs">Jobs</a></li><li><a href="#sales-tax">Sales tax</a></li></ul><h2>Keep it tidy</h2><ul><li><a href="#contacts">Customers, vendors and 1099 totals</a></li><li><a href="#journal">Accounts and journal entries</a></li><li><a href="#fixing-mistakes">Fixing mistakes</a></li><li><a href="#closing">Closing the books, and year-end</a></li></ul><h2>People, safety and other apps</h2><ul><li><a href="#people">People and sign-in</a></li><li><a href="#backups">Backups</a></li><li><a href="#orders-and-shipments">Orders and shipments from the other apps</a></li></ul><h2>Look something up</h2><ul><li><a href="#words">Bookkeeping words</a></li><li><a href="#messages">Messages and what to do</a></li></ul></details></nav>
+<main>
+<section id="results" aria-live="polite" hidden></section>
+<section class="topic" id="help">
+<h1>How can we help?</h1>
+<p>Short guides to everything in Ledger. Search above, or choose a topic.</p>
+<h2>Start here</h2>
+<div class="cards"><a class="card" href="#getting-started"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg><b>Getting started</b><span>From your first sign-in to your first closed month</span></a><a class="card" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>Finding your way around</b><span>What each page is for</span></a><a class="card" href="#moving-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><b>Moving in from other software</b><span>Bring in balances, customers and unpaid invoices</span></a></div>
+<h2>Money in and out</h2>
+<div class="cards"><a class="card" href="#invoices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg><b>Invoices</b><span>Bill customers, record payments, chase what is late</span></a><a class="card" href="#estimates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><b>Estimates</b><span>Quote a price, then turn it into an invoice</span></a><a class="card" href="#bills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></svg><b>Bills</b><span>Track what you owe and pay it</span></a><a class="card" href="#bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg><b>Bank and credit card statements</b><span>Sort spending and check your books</span></a></div>
+<h2>See how you&#x27;re doing</h2>
+<div class="cards"><a class="card" href="#reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><b>Reports</b><span>Profit, balance sheet, cash flow and more</span></a><a class="card" href="#budgets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><b>Budgets</b><span>Set limits and see what is left</span></a><a class="card" href="#jobs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><b>Jobs</b><span>What each piece of work earned</span></a><a class="card" href="#sales-tax"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg><b>Sales tax</b><span>Charge it, and see what you owe</span></a></div>
+<h2>Keep it tidy</h2>
+<div class="cards"><a class="card" href="#contacts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg><b>Customers, vendors and 1099 totals</b><span>Names, terms and contractor payments</span></a><a class="card" href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg><b>Accounts and journal entries</b><span>Add accounts, post and find entries</span></a><a class="card" href="#fixing-mistakes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg><b>Fixing mistakes</b><span>Undo, void, credit or reverse</span></a><a class="card" href="#closing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m9 15 2 2 4-4"/></svg><b>Closing the books, and year-end</b><span>Lock finished months and hand over to your accountant</span></a></div>
+<h2>People, safety and other apps</h2>
+<div class="cards"><a class="card" href="#people"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><b>People and sign-in</b><span>Roles, invitations and two-step sign-in</span></a><a class="card" href="#backups"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 12a9 3 0 0 0 5 2.69"/><path d="M21 9.3V5"/><path d="M3 5v14a9 3 0 0 0 6.47 2.88"/><path d="M12 12v4h4"/><path d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16"/></svg><b>Backups</b><span>Copies, restoring and exports</span></a><a class="card" href="#orders-and-shipments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></svg><b>Orders and shipments from the other apps</b><span>Bills from orders, invoices from shipments</span></a></div>
+<h2>Look something up</h2>
+<div class="cards"><a class="card" href="#words"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m8 13 4-7 4 7"/><path d="M9.1 11h5.7"/></svg><b>Bookkeeping words</b><span>Plain meanings for every term</span></a><a class="card" href="#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></svg><b>Messages and what to do</b><span>What a message means and how to fix it</span></a></div>
+</section>
+<section class="topic" id="getting-started">
+<h1>Getting started</h1>
+<p>This guide takes you from your first sign-in to your first closed month. Follow it in order, and stop after any section.</p>
+<p>It is written for the online edition, where you sign in. The single-user app has no sign-in and starts with its own accounts, so skip to <a href="#getting-started-bring-in-your-starting-balances">Bring in your starting balances</a>.</p>
+<h2 id="getting-started-what-to-have-ready">What to have ready</h2>
+<p>Choose a start date first. The first day of a month is easiest, because your books then line up with your bank statements.</p>
+<ul><li>Your Ledger web address or invitation link, from the person who set you up</li><li>A phone with an authenticator app, such as Google Authenticator or Microsoft Authenticator</li><li>Your bank and credit card statements for the month before your start date</li><li>A trial balance from your old software for the day before your start date, if you have one</li><li>A list of invoices and bills still unpaid on that day</li></ul>
+<p>A brand new business needs only the first two.</p>
+<h2 id="getting-started-your-first-day">Your first day</h2>
+<h3 id="getting-started-create-your-account-and-books">Create your account and books</h3>
+<ol><li>Open the web address or link and choose <b>Create an account</b>. The password needs at least 12 characters.</li><li>Under <b>Turn on two-step sign-in</b>, enter your password and choose <b>Set up</b>. Scan the code with your authenticator app, then save the recovery codes somewhere other than your phone.</li><li>Under <b>Add a company</b>, enter the name, the type of business and what it provides. Choose <b>Create books</b>. Ledger sets up a list of accounts to match.</li></ol>
+<p>If someone invited you to a company that is already in Ledger, choose <b>Join company</b> instead of adding one.</p>
+<h3 id="getting-started-bring-in-your-starting-balances">Bring in your starting balances</h3>
+<p>Ledger asks whether the business already has records somewhere else. Pick the answer that fits:</p>
+<div class="scroll"><table><thead><tr><th>Your situation</th><th>Choose</th></tr></thead><tbody><tr><td>Brand new business</td><td><b>Start from zero</b></td></tr><tr><td>Leaving other accounting software</td><td><b>Import from other software</b>, then <b>Choose files</b></td></tr><tr><td>Records on paper or in a spreadsheet</td><td><b>Enter opening balances</b></td></tr></tbody></table></div>
+<p>You can come back to this from <b>Chart of accounts</b>. <a href="#moving-in">Moving in</a> has the details. For opening balances:</p>
+<ol><li>Set the date to the day before your start date.</li><li>Copy each balance into Debit or Credit. Leave zeros blank.</li><li>Add each unpaid invoice and bill on its own line, so you can record its payment later.</li><li>Check that the bottom line says <b>Balanced</b>, then choose <b>Post opening balances</b>. If it shows a difference, look for a missing balance before putting it in an equity account.</li></ol>
+<aside class="tip"><b>Tip</b><p>If checks you wrote or deposits you made hadn&#x27;t reached the bank by that day, ask your accountant to help with step 2. Each one needs its own entry, or your first bank statement won&#x27;t match.</p></aside>
+<h3 id="getting-started-add-your-details">Add your details</h3>
+<ol><li>On <b>Invoices</b>, choose <b>Business details</b>. Add your address, email and how customers should pay you. These print on every invoice.</li><li>If you charge sales tax, open <b>Sales tax</b> and add the combined rate you must charge. Ledger doesn&#x27;t look up rates, so confirm yours with your state or local tax agency.</li><li>To give your accountant access, open <b>Settings</b>, enter a name or email, choose <b>Accountant (read-only)</b> and create the invitation. The link works once and expires after 7 days.</li></ol>
+<h2 id="getting-started-during-the-month">During the month</h2>
+<p>Record invoices and bills as they happen. Everything else can wait for the bank statement. <b>Home</b> shows what is overdue, what is due in the next week and what needs doing.</p>
+<div class="scroll"><table><thead><tr><th>When this happens</th><th>Do this</th></tr></thead><tbody><tr><td>You finish work for a customer</td><td><b>Invoices → New invoice</b>. After posting, open it and choose <b>↓ PDF</b> to send it</td></tr><tr><td>A customer pays an invoice</td><td><b>Receive</b> beside the invoice. Choose the account the money went into</td></tr><tr><td>A bill arrives that you&#x27;ll pay later</td><td><b>Bills → New bill</b>. Open it to attach a photo or PDF of the bill</td></tr><tr><td>You pay that bill</td><td><b>Record payment</b> beside the bill</td></tr><tr><td>You buy something with a credit or debit card</td><td>Nothing yet. Sort it when the statement comes</td></tr><tr><td>You send the same invoice, or get the same bill, every month</td><td>Open it and choose <b>Repeat</b>. Ledger reminds you, and you check it before it posts</td></tr><tr><td>A customer asks for a price first</td><td><b>Invoices → Estimates → New estimate</b>. Choose <b>Make invoice</b> when they accept</td></tr></tbody></table></div>
+<p>Recording a payment doesn&#x27;t move any money. It notes a payment made through your bank, by check or in cash.</p>
+<h2 id="getting-started-your-first-month-end">Your first month-end</h2>
+<p>Start when your bank statement for the month is ready.</p>
+<h3 id="getting-started-1-check-your-books-against-the-bank">1. Check your books against the bank</h3>
+<ol><li>Download the month&#x27;s transactions from your bank&#x27;s website as CSV, QFX, QBO or OFX. Don&#x27;t edit the file.</li><li>Open <b>Reconcile</b> and choose the account. Enter the dates and the opening and ending balances from the statement, then choose the file and <b>Preview statement</b>.</li><li>If the preview looks right, choose <b>Import statement</b>.</li><li>On each account&#x27;s first statement, find your opening balances under <b>Opening items</b> and choose <b>Mark as opening</b>. New businesses that started from zero can skip this.</li><li>Choose <b>Match</b> beside each transaction you already recorded, such as an invoice payment.</li><li>Choose <b>Sort</b> for the rest. Pick what each one was for, then record them together. For money you took out for yourself, choose the owner&#x27;s draws or distributions account. For a transfer or card payment, choose the other account.</li><li>When <b>Difference</b> shows $0.00 and nothing is unmatched, choose <b>Finish reconciliation</b>.</li></ol>
+<p>Do the same for each savings account and credit card. For a card, enter what you owe as a positive amount. If you already sorted a card payment on the bank statement, match it on the card statement instead of recording it twice.</p>
+<p>Items left under <b>Outstanding ledger items</b> should be ones the bank hasn&#x27;t processed yet, such as a check that hasn&#x27;t been cashed. Anything else is probably a duplicate or a mistake.</p>
+<h3 id="getting-started-2-look-over-the-results">2. Look over the results</h3>
+<ul><li><b>Invoices → Who owes you</b>: follow up on anything late.</li><li><b>Bills → Who you owe</b>: check that nothing is missing.</li><li><b>Income statement</b>, with <b>Period</b> set to <b>Last month</b>: look for amounts that seem too high, too low or missing.</li><li><b>Balance sheet</b>, with <b>Period</b> set to <b>Last month end</b>: cash and card balances should make sense against your statements.</li><li><b>Sales tax</b>, if you charge it: see what you owe. Once you&#x27;ve paid the agency, choose <b>Record tax payment</b>.</li></ul>
+<h3 id="getting-started-3-close-the-month">3. Close the month</h3>
+<p>Have your accountant look first if you use one. Then open <b>Journal</b>, choose <b>Close books</b> and pick the last day of the month. Ledger then refuses changes dated on or before that day, so finished reports stay the same. Only an owner can close or reopen the books.</p>
+<h2 id="getting-started-if-something-goes-wrong">If something goes wrong</h2>
+<p>Posted entries can&#x27;t be edited or deleted. You cancel the wrong one and enter it again, and both stay on record. <a href="#fixing-mistakes">Fixing mistakes</a> covers every case.</p>
+<p>If you get stuck, contact the person who set you up with Ledger. Tell them the page you were on and the message you saw.</p>
+</section>
+<section class="topic" id="home">
+<h1>Finding your way around</h1>
+<p><b>Home</b> opens first. It shows how the business stands today and what needs doing next.</p>
+<h2 id="home-what-home-shows">What Home shows</h2>
+<div class="scroll"><table><thead><tr><th>Part</th><th>What it tells you</th></tr></thead><tbody><tr><td><b>Cash</b></td><td>Everything in your bank and cash accounts, counting entries dated through today</td></tr><tr><td><b>Customers owe you</b></td><td>Unpaid invoices, and how much is overdue. The bar shows how late they are</td></tr><tr><td><b>You owe vendors</b></td><td>The same for unpaid bills</td></tr><tr><td><b>Profit this month</b></td><td>Revenue less expenses so far this month, with this year&#x27;s total underneath</td></tr><tr><td><b>Income and expenses</b></td><td>Each of the last 12 months side by side, with a line for the profit</td></tr><tr><td><b>To do</b></td><td>Bank transactions to sort, repeating invoices and bills to post, overdue items and open estimates</td></tr><tr><td><b>Cash over time</b></td><td>What you had at the end of each day, and the lowest point</td></tr><tr><td><b>Cash accounts</b></td><td>The balance of each account, and what you owe on cards, loans and taxes</td></tr><tr><td><b>Where the money went</b></td><td>Your largest expenses over the same months</td></tr><tr><td><b>Money coming in</b> and <b>Bills to pay</b></td><td>How late the unpaid ones are, and the next four by due date</td></tr></tbody></table></div>
+<p>Select almost anything to open what&#x27;s behind it. An invoice opens that invoice, and a month in a chart opens that month&#x27;s report. On a touch screen, the first tap shows the figures and the second opens them. With a keyboard, use the arrow keys to move along a chart.</p>
+<p>New books show <b>Get started</b> instead, with the first steps.</p>
+<p>Profit includes invoices and bills that aren&#x27;t paid yet, so it can differ from the change in your cash.</p>
+<h2 id="home-the-pages">The pages</h2>
+<div class="scroll"><table><thead><tr><th>Page</th><th>Use it to</th></tr></thead><tbody><tr><td><b>Chart of accounts</b></td><td>See every account and its balance, add accounts, import, export and enter opening balances</td></tr><tr><td><b>Journal</b></td><td>See and search every entry, reverse one, and close the books</td></tr><tr><td><b>Trial balance</b></td><td>Check that debits equal credits</td></tr><tr><td><b>Balance sheet</b></td><td>See what the business owns and owes on a day</td></tr><tr><td><b>Income statement</b></td><td>See revenue, expenses and profit for a period</td></tr><tr><td><b>Cash flow</b></td><td>See where cash came from and went</td></tr><tr><td><b>Reconcile</b></td><td>Compare your books with a bank or card statement</td></tr><tr><td><b>Invoices</b></td><td>Bill customers, record what they pay, and make estimates</td></tr><tr><td><b>Bills</b></td><td>Track what you owe vendors and pay it</td></tr><tr><td><b>Contacts</b></td><td>Keep customers, vendors and jobs, and see 1099 totals</td></tr><tr><td><b>Sales tax</b></td><td>Set rates and see what you collected and owe</td></tr><tr><td><b>Budgets</b></td><td>Set limits for accounts and see what is left</td></tr></tbody></table></div>
+<p>In the online edition, the top of the page also shows the company name, <b>Settings</b> and <b>All companies</b>.</p>
+<h2 id="home-good-to-know">Good to know</h2>
+<ul><li>Select an account name on any report to see the entries behind the number.</li><li>Each report remembers its dates until you reload the page.</li><li>Printing works from the browser&#x27;s own print command, and leaves out the buttons and filters. Printing the journal includes every entry that matches your search.</li><li>Two people can use the online edition at once. Reload to see what others just posted.</li></ul>
+</section>
+<section class="topic" id="moving-in">
+<h1>Moving in from other software</h1>
+<p>If the business already has records elsewhere, bring in its balances once. Ledger then carries on from there.</p>
+<p>Everything here is on <b>Chart of accounts</b>. Past transactions don&#x27;t come across, so keep your old software or its exports for earlier years.</p>
+<h2 id="moving-in-import-from-files">Import from files</h2>
+<p>This works with any accounting software that exports CSV files.</p>
+<ol><li>In your old software, run these reports for the same day and save each one as CSV. The end of a month or year is easiest.<ul><li>A trial balance</li><li>Unpaid invoices and unpaid bills, with number, date, due date and open balance</li><li>Customers and vendors, if you want their contact details</li></ul></li><li>Choose <b>Import</b>, then <b>Choose files</b>. Enter the day the reports are for, how dates look in them, and add the files you have.</li><li>Choose <b>Check files</b>. Ledger lists what it found and suggests which of your accounts each one matches. Change any that are wrong, or add the account as a new one.</li><li>Choose <b>Save and review balances</b>. The opening balances screen opens, already filled in.</li><li>Compare it with your old trial balance, then choose <b>Post opening balances</b>.</li></ol>
+<p>If you only have Excel files, open each one and use <b>Save As → CSV</b> in Excel. The files can be up to 3 MB in total.</p>
+<h2 id="moving-in-import-by-connecting">Import by connecting</h2>
+<p>In the online edition, Ledger can read QuickBooks Online, Xero, FreshBooks, Wave, Zoho Books, Sage Accounting, NetSuite, Business Central and Odoo directly, if whoever runs your Ledger has set that up. Systems that are ready show <b>Connect</b>. The others show <b>Use files</b>.</p>
+<p>Ledger reads the other system once, as of today, then disconnects. It never changes anything there and doesn&#x27;t keep the access. You check everything before it is saved.</p>
+<aside class="note"><b>Note</b><p>These connections have been tested with sample answers, not yet with real accounts. Compare the result with the other system&#x27;s own trial balance before you post it.</p></aside>
+<h2 id="moving-in-enter-balances-yourself">Enter balances yourself</h2>
+<p>Choose <b>Opening balances</b>.</p>
+<ol><li>Set the date to the last day covered by your old records. It must come before your first entry in Ledger.</li><li>Copy each balance from that day&#x27;s trial balance into Debit or Credit. Mid-year, include income and expenses so far.</li><li>Choose <b>+ Unpaid invoice</b> or <b>+ Unpaid bill</b> for each one still open. They replace the accounts receivable and accounts payable balances, and let you record each payment later.</li><li>When the bottom line says <b>Balanced</b>, choose <b>Post opening balances</b>. If there is a difference, look for a missing balance first. You can also put the difference in an equity account.</li></ol>
+<h2 id="moving-in-correct-them-later">Correct them later</h2>
+<p>Choose <b>Opening balances</b> again, then <b>Undo opening balances</b>. This works until a payment or a bank reconciliation uses them.</p>
+<h2 id="moving-in-good-to-know">Good to know</h2>
+<ul><li>Account 3900 holds the other side of the unpaid items and returns to zero by itself.</li><li>Importing again later adds new accounts and contacts. Balances come in once.</li><li>US dollars only.</li></ul>
+</section>
+<section class="topic" id="invoices">
+<h1>Invoices</h1>
+<p>An invoice records what a customer owes you. Posting one adds to your income and to what customers owe you, on its issue date.</p>
+<h2 id="invoices-make-an-invoice">Make an invoice</h2>
+<ol><li>On <b>Invoices</b>, choose <b>New invoice</b>.</li><li>Enter the customer. Pick a saved name from the list to keep it consistent. A new name is saved as a customer when you post.</li><li>Check the number and dates. Ledger suggests the next number, and the customer&#x27;s payment terms fill in the due date.</li><li>Add each item with a description, account, quantity and unit price. Quantities can have two decimal places, such as 1.5 hours. A description you&#x27;ve used before fills in its account and last price.</li><li>Choose the sales tax if you charge it, and untick <b>Taxable</b> on items that aren&#x27;t. Choose a job if you track them.</li><li>Check the total, then choose <b>Post invoice</b>.</li></ol>
+<p>Posted invoices can&#x27;t be edited. If something is wrong, <a href="#fixing-mistakes">void it</a> and post it again.</p>
+<h2 id="invoices-open-an-invoice">Open an invoice</h2>
+<p>Select an invoice&#x27;s number to see everything about it: the items, what has been paid, what is still owed, its files, and the journal entries behind it. The buttons at the bottom do the rest of the jobs on this page.</p>
+<h2 id="invoices-send-it">Send it</h2>
+<p>Open the invoice, choose <b>↓ PDF</b>, and attach the file to an email. The PDF shows your business details, the current balance and how to pay. It also says when an invoice is paid or void.</p>
+<p>Add your name, address and how to pay once, under <b>Business details</b>. The customer&#x27;s address comes from <b>Contacts</b>.</p>
+<p>If your Ledger has an email service set up, <b>Email</b> sends the PDF for you. Replies go to the email under <b>Business details</b>. Ledger shows when it was sent, which means the email service accepted it, not that the customer opened it.</p>
+<h2 id="invoices-record-what-customers-pay">Record what customers pay</h2>
+<ol><li>Choose <b>Receive</b> beside the invoice.</li><li>Choose the account the money went into, and the date and amount. A partial payment is fine.</li><li>If one payment covers several invoices, tick each one. Each takes its full balance unless you change the amount.</li><li>Choose <b>Record payment</b>.</li></ol>
+<p>Ledger posts one entry for the whole payment, so it matches the one line on your bank statement.</p>
+<p>If the payment is already in the journal, choose it under <b>Payment source</b> instead. Ledger links it without posting again.</p>
+<h2 id="invoices-see-who-owes-you">See who owes you</h2>
+<ul><li><b>Who owes you</b> shows each customer&#x27;s balance by how late it is. Select a name to see the unpaid invoices. <b>↓ Statement</b> makes a PDF of everything that customer owes.</li><li><b>A/R aging</b> shows the same for any past date, and compares the total with account 1100. Download it as PDF or CSV.</li><li>The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void invoices. Unpaid and overdue ones start with the oldest due date, and the rest with the newest invoice.</li></ul>
+<h2 id="invoices-repeat-an-invoice">Repeat an invoice</h2>
+<p>Open an invoice and choose <b>Repeat</b>. Pick how often, the next date, when payment is due and an optional last date. The copy keeps the items, prices and sales tax rate.</p>
+<p>When one is due, <b>Home</b> and <b>Invoices</b> say so. Choose <b>Review</b>, check the numbers and dates, and post them together. Nothing posts on its own. <b>Repeating</b> lists every schedule, where you can skip the next one or stop. To change what one covers, stop it, post a new invoice and repeat that.</p>
+<h2 id="invoices-give-a-credit-or-a-refund">Give a credit or a refund</h2>
+<p>Open the invoice and choose <b>Credit or refund</b>. Tick the items and enter how much to take off. Ledger works out the sales tax and lowers the balance. If the credit is more than what is still unpaid, Ledger also records a refund from the cash account you choose.</p>
+<p>Credits show on the invoice PDF, on statements and on the sales tax report, on the credit&#x27;s own date. They can&#x27;t be edited.</p>
+<h2 id="invoices-attach-files">Attach files</h2>
+<p>Open an invoice and choose files under <b>Attach receipts</b>. PDF, JPEG and PNG files up to 3 MB work, up to 20 on each invoice. Large photos are made smaller first.</p>
+</section>
+<section class="topic" id="estimates">
+<h1>Estimates</h1>
+<p>An estimate tells a customer what work would cost. It doesn&#x27;t change your books until it becomes an invoice.</p>
+<h2 id="estimates-make-one">Make one</h2>
+<ol><li>On <b>Invoices</b>, choose <b>Estimates</b>, then <b>New estimate</b>.</li><li>List the work and prices as on an invoice. Add a date it&#x27;s valid until, if you like.</li><li>Choose <b>Save estimate</b>. <b>↓ PDF</b> downloads a copy to send. If your Ledger has an email service, <b>Email</b> sends it for you.</li></ol>
+<p>You can change an estimate with <b>Edit</b> until it becomes an invoice.</p>
+<h2 id="estimates-when-the-customer-answers">When the customer answers</h2>
+<ul><li>If they accept, choose <b>Make invoice</b>. Check the number, dates and items, change anything that&#x27;s different, and post it. The estimate then links to its invoice.</li><li>If they say no, choose <b>Declined</b>. You can choose <b>Reopen</b> later.</li></ul>
+<p>Voiding the invoice opens the estimate again.</p>
+<h2 id="estimates-what-the-labels-mean">What the labels mean</h2>
+<div class="scroll"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><b>Open</b></td><td>Waiting for an answer</td></tr><tr><td><b>Expired</b></td><td>Its valid-until date has passed. You can still edit it or make the invoice</td></tr><tr><td><b>Declined</b></td><td>The customer said no</td></tr><tr><td><b>Invoiced</b></td><td>It became an invoice, which is linked</td></tr></tbody></table></div>
+<p><b>Home</b> counts open estimates under <b>To do</b>.</p>
+</section>
+<section class="topic" id="bills">
+<h1>Bills</h1>
+<p>A bill records what you owe a vendor. Posting one adds the cost and what you owe, on the issue date.</p>
+<h2 id="bills-enter-a-bill">Enter a bill</h2>
+<ol><li>On <b>Bills</b>, choose <b>New bill</b>.</li><li>Enter the vendor, the number printed on the bill, and the dates. Payment terms fill in the due date.</li><li>Add each item with the account it belongs to, such as rent or supplies. Include any tax you paid in the price.</li><li>Choose a job if the cost belongs to one, then choose <b>Post bill</b>.</li></ol>
+<p>Different vendors can use the same bill number. Posted bills can&#x27;t be edited. If something is wrong, <a href="#fixing-mistakes">void it</a> and enter it again.</p>
+<p>Bought something with a credit or debit card? You don&#x27;t need a bill. <a href="#bank-sort-the-rest">Sort it</a> when the statement comes.</p>
+<h2 id="bills-attach-the-paper">Attach the paper</h2>
+<p>Open the bill and choose files under <b>Attach receipts</b>. On a phone, you can take a photo. PDF, JPEG and PNG files up to 3 MB work, up to 20 on each bill. Large photos are made smaller first.</p>
+<p><b>Remove</b> takes a file off the bill. The file itself stays in Ledger&#x27;s folder, so restoring a backup still works.</p>
+<h2 id="bills-record-what-you-pay">Record what you pay</h2>
+<ol><li>Choose <b>Record payment</b> beside the bill.</li><li>Choose the bank account or credit card you paid with, and the date and amount.</li><li>If one payment covers several bills from that vendor, tick each one.</li><li>Choose <b>Record payment</b>.</li></ol>
+<p>This notes a payment you made through your bank, by check, by card or in cash. No money moves.</p>
+<h2 id="bills-see-who-you-owe">See who you owe</h2>
+<p><b>Who you owe</b> shows each vendor&#x27;s balance by how late it is. <b>A/P aging</b> shows the same for any past date and compares the total with account 2000. Download it as PDF or CSV.</p>
+<p>The filter beside the search shows only unpaid, overdue, partly paid, paid, credited or void bills. <b>Unpaid</b> starts with the bill that is due first, so you can work down the list.</p>
+<h2 id="bills-repeat-a-bill">Repeat a bill</h2>
+<p>For a bill that comes every month, such as rent, open it and choose <b>Repeat</b>. When the next one is due, choose <b>Review</b> and check it. The date stands in for the number until you enter the vendor&#x27;s own. Nothing posts on its own.</p>
+<h2 id="bills-when-a-vendor-gives-money-back">When a vendor gives money back</h2>
+<p>Open the bill and choose <b>Credit or refund</b>. Tick the items and enter the amount. If the bill was already paid, choose the account the refund went into.</p>
+<h2 id="bills-bills-for-orders">Bills for orders</h2>
+<p>If Ledger is connected to Purchasing Manager, <b>Orders</b> lists what you ordered and what has arrived. See <a href="#orders-and-shipments">Orders and shipments</a>.</p>
+</section>
+<section class="topic" id="bank">
+<a id="reconcile"></a><h1>Bank and credit card statements</h1>
+<p>Once a month, compare each bank account and credit card with its statement. It catches missing entries, duplicates and mistakes, and it is the quickest way to record everyday spending.</p>
+<p>Open <b>Reconcile</b> and choose the account at the top.</p>
+<h2 id="bank-import-the-statement">Import the statement</h2>
+<ol><li>Download the month&#x27;s transactions from your bank&#x27;s website as CSV, QFX, QBO or OFX. Use the file as it is.</li><li>Enter the statement&#x27;s first and last day, and its opening and ending balances. After the first statement, Ledger fills in the start and opening balance for you.</li><li>Choose how dates look in the file, choose the file, then <b>Preview statement</b>.</li><li>Check the dates, amounts and signs. Money in is positive and money out is negative. If Ledger shows a difference, check the balances you typed first.</li><li>Choose <b>Import statement</b>. This saves a draft and doesn&#x27;t change your books.</li></ol>
+<p>Transactions outside the statement dates are left out, so a file that covers several months works. Files can be up to 3 MB.</p>
+<p>If you imported the wrong file, choose <b>Discard draft</b> and start again. Entries you already recorded stay in the journal.</p>
+<h2 id="bank-your-first-statement-for-an-account">Your first statement for an account</h2>
+<p>Ledger already has a starting balance for the account if you entered opening balances. Under <b>Opening items</b>, choose <b>Mark as opening</b> for each entry the bank had already processed before the statement began. They must add up to the statement&#x27;s opening balance. Leave out checks and deposits that hadn&#x27;t reached the bank yet.</p>
+<h2 id="bank-match-what-is-already-recorded">Match what is already recorded</h2>
+<p>Choose <b>Match</b> beside each bank transaction that is already in Ledger, such as an invoice payment. Ledger offers entries with exactly the same amount. Check the date and description when there are several.</p>
+<p>If one bank line covers several entries, such as checks deposited together, choose <b>Match several</b> and tick them. They must add up to the bank amount.</p>
+<p><b>Undo</b> takes a match back.</p>
+<h2 id="bank-sort-the-rest">Sort the rest</h2>
+<p>Choose <b>Sort</b> to record everything that isn&#x27;t in Ledger yet.</p>
+<ol><li>Pick what each transaction was for. It can be an account, or the unpaid invoice or bill it pays.</li><li>Ledger suggests the account you used last time for the same business. Check each suggestion. Choosing an account fills in others from the same business.</li><li>Leave anything you&#x27;re unsure about on <b>Skip for now</b>.</li><li>Choose the button at the bottom to record them all together.</li></ol>
+<p>For money moved between your own accounts, or a payment to your credit card, choose the other account. To split one transaction between accounts, use <b>Create entry</b> instead.</p>
+<h2 id="bank-finish">Finish</h2>
+<p>When <b>Difference</b> shows $0.00 and nothing is unmatched, choose <b>Finish reconciliation</b>. That blocks new entries on the account through the statement&#x27;s last day, so the finished month can&#x27;t drift.</p>
+<p><b>Outstanding ledger items</b> lists what is in your books but not on the statement. It should only hold things the bank hasn&#x27;t processed yet, such as a check that hasn&#x27;t been cashed. They carry forward to the next statement.</p>
+<p>To correct a finished statement, choose <b>Reopen statement</b>. Only the latest one can be reopened.</p>
+<h2 id="bank-credit-cards">Credit cards</h2>
+<p>Cards work the same way, with two differences.</p>
+<ul><li>Enter the previous and new balance as positive amounts owed.</li><li>Charges show as negative. Payments and refunds show as positive.</li></ul>
+<p>A payment to the card appears on both the bank statement and the card statement. Record it once, then match it on the other.</p>
+<h2 id="bank-what-files-work">What files work</h2>
+<div class="scroll"><table><thead><tr><th>File</th><th>Notes</th></tr></thead><tbody><tr><td>CSV</td><td>Needs a date, a description and an amount, under the names banks commonly use. The amount can be one column, or separate columns for money in and out. Files without a header also work</td></tr><tr><td>QFX, QBO, OFX</td><td>Work as they are, one account in each file</td></tr></tbody></table></div>
+<p>Ledger spots repeated transactions when the file gives each one an ID. Only the transactions are stored, not the file.</p>
+<aside class="note"><b>Note</b><p>Ledger has been tested with made-up files in the layouts banks use, not yet with a file from a real bank. If yours is refused, note the message and the name of your bank.</p></aside>
+</section>
+<section class="topic" id="reports">
+<h1>Reports</h1>
+<p>Every report is up to date the moment you post something. Choose the dates at the top, and select an account name to see the entries behind the number.</p>
+<p><b>↓ PDF</b> and <b>↓ CSV</b> download what is on the screen, for the dates shown.</p>
+<h2 id="reports-income-statement"><a id="income-statement"></a>Income statement</h2>
+<p>Revenue less expenses for a period. The last line is your profit, called <b>Net income</b>.</p>
+<p>The figures on top compare the period with the same one a year earlier, when the books go back that far. <b>Net margin</b> is the part of each dollar of revenue that was left after expenses. Under the chart, <b>Share of revenue</b> shows how each account compares with everything you earned.</p>
+<ul><li><b>Period</b> starts on <b>Year to date</b>. You can also choose <b>Month to date</b>, <b>Last month</b>, <b>Last year</b>, <b>All dates</b> or your own dates.</li><li>Set <b>Columns</b> to <b>By month</b> to see months side by side, for up to five years. Set it to <b>By job</b> to see one column for each job.</li><li>Select a month in the chart to see only that month. A link above the chart takes you back.</li><li>Amounts in parentheses are negative.</li></ul>
+<h2 id="reports-balance-sheet"><a id="balance-sheet"></a>Balance sheet</h2>
+<p>What the business owns, what it owes and what is left for its owners, at the end of one day. The two sides always match, so the two bars at the top are the same length.</p>
+<p><b>Cumulative earnings</b> is all profit since the books began. Select it to see how it was worked out. Money the owner takes out lowers equity.</p>
+<h2 id="reports-trial-balance"><a id="trial-balance"></a>Trial balance</h2>
+<p>Every account&#x27;s balance in a debit or a credit column. The totals must be equal. Accountants usually ask for this one first.</p>
+<h2 id="reports-cash-flow"><a id="cash-flow"></a>Cash flow</h2>
+<p>Where cash came from and where it went, using actual receipts and payments. It starts with the cash you had, and ends with the cash you have. Transfers between your own accounts are left out.</p>
+<p>Choose <b>Classify accounts</b> once to check how each account is grouped:</p>
+<div class="scroll"><table><thead><tr><th>Group</th><th>Typical accounts</th></tr></thead><tbody><tr><td><b>Cash</b></td><td>Checking, savings, cash on hand. Mark each new bank account as cash</td></tr><tr><td><b>Operating</b></td><td>Sales, everyday expenses, customers, vendors, credit cards</td></tr><tr><td><b>Investing</b></td><td>Equipment and other things you keep</td></tr><tr><td><b>Financing</b></td><td>Loans, and money owners put in or take out</td></tr><tr><td><b>Review</b></td><td>New accounts you haven&#x27;t grouped yet</td></tr></tbody></table></div>
+<p>Anything still under review shows on the report with a warning, and the totals are provisional until you group it.</p>
+<h2 id="reports-sales-tax">Sales tax</h2>
+<p>Taxable and other sales, and the tax charged, for each rate. See <a href="#sales-tax">Sales tax</a>.</p>
+<h2 id="reports-who-owes-you-and-who-you-owe">Who owes you, and who you owe</h2>
+<p>These are on <b>Invoices</b> and <b>Bills</b>. <b>A/R aging</b> and <b>A/P aging</b> show balances by how late they are, on any date.</p>
+<h2 id="reports-profit-on-each-job">Profit on each job</h2>
+<p>Open <b>Contacts → Jobs</b>, or set <b>Columns</b> to <b>By job</b> on the income statement. See <a href="#jobs">Jobs</a>.</p>
+<h2 id="reports-good-to-know">Good to know</h2>
+<ul><li>Dates follow the date on each entry, not the day it was typed in.</li><li>Reports include unpaid invoices and bills. Accountants call this the accrual basis.</li><li>Clear a date to leave that end open. <b>All dates</b> includes entries dated in the future.</li><li>In a CSV, filter <b>Row type</b> to <code>item</code> before adding up amounts, so totals aren&#x27;t counted twice.</li><li>Downloads can hold private details. Keep them somewhere safe.</li></ul>
+</section>
+<section class="topic" id="budgets">
+<h1>Budgets</h1>
+<p>A budget sets how much may go to one account in one period, and shows how much is used and left.</p>
+<h2 id="budgets-add-one">Add one</h2>
+<ol><li>On <b>Budgets</b>, choose <b>New budget</b>.</li><li>Choose an expense account, or something you buy and keep, such as equipment or inventory.</li><li>Set the dates and the amount, then choose <b>Save budget</b>.</li></ol>
+<p>Select a budget to change or remove it. Removing one leaves its entries alone.</p>
+<h2 id="budgets-read-it">Read it</h2>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Meaning</th></tr></thead><tbody><tr><td><b>Progress</b></td><td>How much of the budget is used. The small line on the bar marks how much of the period has gone</td></tr><tr><td><b>Used</b></td><td>Everything posted to the account in the period, including bills that aren&#x27;t paid yet, less voids, credits and reversals</td></tr><tr><td><b>Left</b></td><td>The budget less what is used, or how far over it you are</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>State</th><th>When</th></tr></thead><tbody><tr><td><b>On track</b></td><td>Spending is no more than 5 points ahead of the calendar</td></tr><tr><td><b>Running high</b></td><td>Spending is further ahead than that. Half the budget used in March, for example</td></tr><tr><td><b>Over budget</b></td><td>More is used than you planned</td></tr><tr><td><b>Starts …</b></td><td>The period hasn&#x27;t begun</td></tr></tbody></table></div>
+<p>Going over a budget is shown here but never blocks an entry. For equipment and inventory, only what you bought counts, so using up stock doesn&#x27;t lower the figure.</p>
+<h2 id="budgets-share-one-with-the-other-apps">Share one with the other apps</h2>
+<p>If Ledger is connected to Purchasing Manager, a budget has <b>Share with Production Demand Desk and the other apps</b>. It is off until you tick it. The account, dates and amount then go into the shared folder. What you spent isn&#x27;t shared.</p>
+</section>
+<section class="topic" id="jobs">
+<h1>Jobs</h1>
+<p>A job shows what one piece of work earned, such as a kitchen remodel or an event.</p>
+<h2 id="jobs-set-one-up">Set one up</h2>
+<ol><li>Open <b>Contacts → Jobs</b> and choose <b>New job</b>.</li><li>Give it a name, and a customer if you like. Choose <b>Save job</b>.</li></ol>
+<h2 id="jobs-put-things-on-it">Put things on it</h2>
+<ul><li>Choose the job when you post an invoice or a bill.</li><li>For anything already posted, including card purchases, select the job&#x27;s name and choose <b>Add entries</b>. <b>Remove</b> takes one off.</li></ul>
+<p>Each invoice, bill or entry goes on one job. If a bill covers several, enter it as one bill for each.</p>
+<h2 id="jobs-see-what-it-earned">See what it earned</h2>
+<p><b>Jobs</b> shows income, costs, profit and margin for all dates. For one period, open <b>Income statement</b> and set <b>Columns</b> to <b>By job</b>.</p>
+<h2 id="jobs-good-to-know">Good to know</h2>
+<ul><li>Voids, credits and reversals follow what they correct.</li><li>A repeating invoice or bill keeps its job until you untick <b>Active</b> on the job.</li><li>Jobs are labels. They never change your accounts, so you can change them after the books are closed.</li></ul>
+</section>
+<section class="topic" id="sales-tax">
+<h1>Sales tax</h1>
+<p>Ledger adds sales tax to invoices, keeps track of what you collected, and shows what you owe.</p>
+<aside class="important"><b>Important</b><p>Ledger doesn&#x27;t look up rates, decide what is taxable or file returns. Confirm the rules with your state or a tax adviser.</p></aside>
+<h2 id="sales-tax-set-up-a-rate">Set up a rate</h2>
+<p>On <b>Sales tax</b>, enter a name and the combined rate you must charge, then choose <b>Add rate</b>. Add one for each combined rate you use.</p>
+<p>To change a rate, choose <b>Turn off</b> on the old one and add a new one. Invoices already posted keep their rate.</p>
+<h2 id="sales-tax-charge-it">Charge it</h2>
+<ol><li>On a new invoice, choose the rate under <b>Sales tax</b>.</li><li>Untick <b>Taxable</b> on any item that isn&#x27;t.</li></ol>
+<p>For a customer who doesn&#x27;t pay sales tax, tick <b>Exempt from sales tax</b> under <b>Contacts</b>. Ledger then won&#x27;t let you charge it.</p>
+<h2 id="sales-tax-see-what-you-owe">See what you owe</h2>
+<p><b>Sales tax</b> shows sales and tax for each rate. It uses invoice dates, whether or not customers have paid. Voids and credits are subtracted on their own date. Sales entered without an invoice aren&#x27;t included.</p>
+<p><b>Sales tax owed</b> is the balance of account 2200, after payments.</p>
+<h2 id="sales-tax-pay-it">Pay it</h2>
+<p>Once you&#x27;ve paid the tax agency, choose <b>Record tax payment</b>. Choose the bank account, confirm the amount and date, and post it. No money moves.</p>
+<h2 id="sales-tax-tax-on-what-you-buy">Tax on what you buy</h2>
+<p>Include the tax you paid in the item&#x27;s price on the bill.</p>
+</section>
+<section class="topic" id="contacts">
+<h1>Customers, vendors and 1099 totals</h1>
+<p><b>Contacts</b> lists the people and businesses you deal with, and what each one owes or is owed.</p>
+<h2 id="contacts-add-or-change-one">Add or change one</h2>
+<p>Choose <b>Customers</b> or <b>Vendors</b>, then <b>New customer</b> or <b>New vendor</b>. Posting an invoice or bill for a new name also saves it here.</p>
+<div class="scroll"><table><thead><tr><th>Field</th><th>What it does</th></tr></thead><tbody><tr><td><b>Payment terms in days</b></td><td>Fills in the due date on new invoices or bills</td></tr><tr><td><b>Exempt from sales tax</b></td><td>Stops sales tax on this customer&#x27;s invoices</td></tr><tr><td><b>Contractor who may need a 1099</b></td><td>Adds this vendor to 1099 totals</td></tr><tr><td><b>Active</b></td><td>Untick it to stop using the name on new invoices or bills. Existing ones can still be paid</td></tr></tbody></table></div>
+<p>Renaming a contact doesn&#x27;t change invoices and bills already posted.</p>
+<h2 id="contacts-1099-totals">1099 totals</h2>
+<p><b>1099 totals</b> adds up what you paid each contractor in a year, for the Form 1099-NEC due by January 31.</p>
+<ol><li>Under <b>Vendors</b>, edit each contractor and tick <b>Contractor who may need a 1099</b>.</li><li>Choose <b>1099 totals</b> and the year.</li><li>Check the lists underneath. They show vendors you paid enough that you may have missed, and payments that name a contractor but aren&#x27;t on a bill.</li><li><b>Download CSV</b> gives you the list for your accountant.</li></ol>
+<p>The amount that generally calls for a form is $2,000 for payments made in 2026, and $600 for earlier years. Card payments show separately, because the card company reports those.</p>
+<aside class="important"><b>Important</b><p>Ledger doesn&#x27;t store tax ID numbers or file the forms. Ask each contractor for a Form W-9, and check with your accountant about who needs one.</p></aside>
+<h2 id="contacts-jobs">Jobs</h2>
+<p><b>Jobs</b> is here too. See <a href="#jobs">Jobs</a>.</p>
+</section>
+<section class="topic" id="journal">
+<h1>Accounts and journal entries</h1>
+<p>Everything in Ledger ends up in the journal. Invoices, bills, payments and bank transactions post there for you. You only need this page for things that don&#x27;t fit those, such as a loan, depreciation or an adjustment from your accountant.</p>
+<h2 id="journal-chart-of-accounts"><a id="chart-of-accounts"></a>Chart of accounts</h2>
+<p><b>Chart of accounts</b> lists every account with its type and balance. Ledger starts you with a set that fits your type of business.</p>
+<p>To add one, choose <b>Add account</b>. Give it a code of 3 to 8 digits, a name and a type:</p>
+<div class="scroll"><table><thead><tr><th>Type</th><th>What goes there</th></tr></thead><tbody><tr><td><b>Asset</b></td><td>What the business owns or is owed</td></tr><tr><td><b>Liability</b></td><td>What it owes</td></tr><tr><td><b>Equity</b></td><td>The owners&#x27; share</td></tr><tr><td><b>Revenue</b></td><td>What it earns</td></tr><tr><td><b>Expense</b></td><td>What it costs to run</td></tr></tbody></table></div>
+<p>If the new account is a bank account, mark it as cash under <b>Cash flow → Classify accounts</b>.</p>
+<p>Some codes have a fixed job: 1000 checking, 1100 what customers owe you, 2000 what you owe vendors, 2200 sales tax, 3900 opening balances.</p>
+<h2 id="journal-post-an-entry-yourself">Post an entry yourself</h2>
+<ol><li>Choose <b>New entry</b>.</li><li>Check the date and describe what happened.</li><li>Choose an account on each line and enter an amount under Debit or Credit. Choose <b>Add line</b> for more.</li><li>When the bottom line says <b>Balanced</b>, choose <b>Post entry</b>.</li></ol>
+<p>As a rule of thumb, debits increase what you own and what you spend. Credits increase what you owe and what you earn. <a href="#words">Bookkeeping words</a> explains the terms.</p>
+<h2 id="journal-find-an-entry">Find an entry</h2>
+<p>On <b>Journal</b>, type in <b>Search</b>: a word, an account, an amount, a date or an entry number. Several words narrow it down, such as <code>rent 1200</code>. The newest 100 show first, and <b>Show more</b> adds the next.</p>
+<h2 id="journal-correct-an-entry">Correct an entry</h2>
+<p>Choose <b>Reverse</b> beside it, then post the right one. Both stay in the journal. See <a href="#fixing-mistakes">Fixing mistakes</a>.</p>
+</section>
+<section class="topic" id="fixing-mistakes">
+<h1>Fixing mistakes</h1>
+<p>Posted entries can&#x27;t be edited or deleted. You cancel the wrong one and enter it again, and both stay on record. That is what lets you, your accountant and anyone else trust the books.</p>
+<div class="scroll"><table><thead><tr><th>What went wrong</th><th>How to fix it</th></tr></thead><tbody><tr><td>Wrong invoice or bill, not paid yet</td><td>Open it and choose <b>Void</b>, then enter it again</td></tr><tr><td>Wrong payment</td><td>Open the invoice or bill and choose <b>Undo</b> beside the payment. It is unpaid again, and you can record it correctly</td></tr><tr><td>Money back, or a discount after posting</td><td>Open the invoice or bill and choose <b>Credit or refund</b></td></tr><tr><td>Wrong journal entry</td><td>On <b>Journal</b>, choose <b>Reverse</b> beside it, then post the right one</td></tr><tr><td>Bank transaction matched to the wrong entry</td><td>On <b>Reconcile</b>, choose <b>Undo</b> beside it, then match the right one</td></tr><tr><td>Bank transaction sorted to the wrong account</td><td>On <b>Reconcile</b>, choose <b>Undo</b> beside it. On <b>Journal</b>, choose <b>Reverse</b> on its entry. Then sort it again</td></tr><tr><td>Wrong statement file, not finished yet</td><td>On <b>Reconcile</b>, choose <b>Discard draft</b></td></tr><tr><td>Statement already finished</td><td>On <b>Reconcile</b>, choose <b>Reopen statement</b>. Only the latest one can be reopened</td></tr><tr><td>Wrong opening balances</td><td><b>Chart of accounts → Opening balances → Undo opening balances</b>. This works until a payment or bank statement uses them</td></tr><tr><td>Month already closed</td><td>Date the fix in the current month, or have an owner reopen the books under <b>Journal → Close books</b></td></tr><tr><td>A lot went wrong at once</td><td>An owner can return the books to an earlier day under <b>Settings → Backups</b>, in the online edition</td></tr></tbody></table></div>
+<h2 id="fixing-mistakes-good-to-know">Good to know</h2>
+<ul><li>A voided number can&#x27;t be used again. Give the new invoice its own number.</li><li>An invoice or bill with payments or credits can&#x27;t be voided. Undo the payment first, or give a credit.</li><li>An entry that is matched to a bank statement has to be unmatched before you can reverse it.</li><li>Reversing doesn&#x27;t move money. If a customer is owed money back, give a credit and send the refund through your bank.</li></ul>
+</section>
+<section class="topic" id="closing">
+<h1>Closing the books, and year-end</h1>
+<p>Closing a month or year stops it from changing. Reports you already sent then stay true.</p>
+<h2 id="closing-close">Close</h2>
+<ol><li>Finish <a href="#bank">bank and card statements</a> for the period, and look over the reports.</li><li>Open <b>Journal</b> and choose <b>Close books</b>.</li><li>Pick the last day that is finished, then confirm.</li></ol>
+<p>Ledger then refuses every entry, invoice, bill, payment and void dated on or before that day. In the online edition, only an owner can close or reopen.</p>
+<p>To correct something from a closed period, date the correction later. If it has to go in the closed period, an owner can choose <b>Reopen all</b> under <b>Close books</b>, or pick an earlier day.</p>
+<p>Names, contacts and jobs can still change, because they don&#x27;t change any amounts.</p>
+<h2 id="closing-at-year-end">At year-end</h2>
+<ol><li>Finish every statement through December 31.</li><li>Check <b>1099 totals</b> under <b>Contacts</b>. Forms are due by January 31.</li><li>Choose <b>Export</b> on <b>Chart of accounts</b> and give the file to your accountant, or invite them as <b>Accountant (read-only)</b> under <b>Settings</b>.</li><li>Post the adjustments your accountant gives you.</li><li>Close the year.</li></ol>
+<p>You don&#x27;t need a special closing entry. Profit from earlier years stays in <b>Cumulative earnings</b> on the balance sheet.</p>
+<h2 id="closing-export-everything">Export everything</h2>
+<p><b>Chart of accounts → Export</b> downloads the whole set of books as spreadsheets in one ZIP file. It has every entry, account, invoice, bill, payment, credit, contact and bank transaction, along with attached receipts.</p>
+<p>Use it to work with an accountant, or to move to other software. It can&#x27;t be restored into Ledger. For that, use a <a href="#backups">backup</a>.</p>
+</section>
+<section class="topic" id="people">
+<h1>People and sign-in</h1>
+<p>This page is for the online edition. The single-user app has no sign-in.</p>
+<h2 id="people-who-can-do-what">Who can do what</h2>
+<div class="scroll"><table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><b>Owner</b></td><td>Everything, including people, backups, closing the books and connecting other apps</td></tr><tr><td><b>Bookkeeper</b></td><td>Record, import and reconcile. Can&#x27;t manage people or backups, or close the books</td></tr><tr><td><b>Accountant (read-only)</b></td><td>See and export everything. Can&#x27;t change anything</td></tr></tbody></table></div>
+<p>A person sees only the companies they created or were invited to.</p>
+<h2 id="people-invite-someone">Invite someone</h2>
+<ol><li>Open <b>Settings</b>.</li><li>Enter a name or email, choose a role, then create the link or send the invitation.</li><li>If Ledger shows a link, send it to them yourself. It works once and expires after 7 days.</li></ol>
+<p>An owner can change someone&#x27;s role or remove them at any time. Their past entries stay.</p>
+<h2 id="people-two-step-sign-in">Two-step sign-in</h2>
+<p>With two-step sign-in, a stolen password isn&#x27;t enough to open your books.</p>
+<ol><li>Open <b>All companies</b>. Under <b>Turn on two-step sign-in</b>, enter your password and choose <b>Set up</b>.</li><li>Scan the code with an authenticator app, then enter the 6-digit code it shows.</li><li>Save the ten recovery codes somewhere other than your phone. Each one works once.</li></ol>
+<p>An owner can tick <b>Require two-step sign-in for everyone in this company</b> under <b>Settings</b>. People without it then can&#x27;t open the books until they set it up.</p>
+<h2 id="people-forgot-your-password-or-lost-your-phone">Forgot your password or lost your phone?</h2>
+<ul><li>For a password, choose <b>Reset it by email</b> on the sign-in page, if it&#x27;s there. Otherwise ask whoever runs your Ledger for a reset link. It works for one hour.</li><li>For a phone, sign in with a recovery code instead of the 6-digit code. If you&#x27;ve lost those too, ask whoever runs your Ledger.</li></ul>
+<p>After ten wrong tries, wait 15 minutes and try again.</p>
+<h2 id="people-see-who-changed-what">See who changed what</h2>
+<p><b>Settings → Change history</b> lists every change to the books, with the person, the time, and the values before and after. Nobody can edit it in Ledger, and it survives restoring a backup.</p>
+<h2 id="people-more-than-one-company">More than one company</h2>
+<p>Open <b>All companies</b> to switch, or to add another. Each company has its own books, people and backups.</p>
+</section>
+<section class="topic" id="backups">
+<h1>Backups</h1>
+<h2 id="backups-online-edition">Online edition</h2>
+<p>Ledger backs up a company&#x27;s books on each day they change. It opens every copy and checks that it balances before keeping it.</p>
+<p>Owners manage them under <b>Settings → Backups</b>:</p>
+<div class="scroll"><table><thead><tr><th>Button</th><th>What it does</th></tr></thead><tbody><tr><td><b>Back up now</b></td><td>Makes a copy straight away, such as before a big import</td></tr><tr><td><b>Download</b></td><td>Saves a copy to your computer. It holds the books without attached files</td></tr><tr><td><b>Restore</b></td><td>Returns the books to that copy. Ledger saves the current books first, so you can go back</td></tr></tbody></table></div>
+<p>Ledger keeps the last 35 daily copies and one from each of the last 12 months.</p>
+<p>Backups on the same computer don&#x27;t help if that computer is lost or stolen. Whoever runs your Ledger should also keep copies somewhere else.</p>
+<h2 id="backups-single-user-app">Single-user app</h2>
+<p>The single-user app doesn&#x27;t back itself up. On Windows, <code>Install.cmd</code> sets up a separate daily backup of the whole <code>data</code> folder. Without it, stop Ledger and copy that folder to a safe place.</p>
+<h2 id="backups-backup-or-export">Backup or export?</h2>
+<div class="scroll"><table><thead><tr><th></th><th>Backup</th><th>Export</th></tr></thead><tbody><tr><td>Where</td><td><b>Settings → Backups</b></td><td><b>Chart of accounts → Export</b></td></tr><tr><td>Good for</td><td>Going back to an earlier day</td><td>Your accountant, or moving to other software</td></tr><tr><td>Can be restored into Ledger</td><td>Yes</td><td>No</td></tr><tr><td>Includes attached receipts</td><td>Kept beside the backups, not in the download</td><td>Yes</td></tr></tbody></table></div>
+</section>
+<section class="topic" id="orders-and-shipments">
+<h1>Orders and shipments from the other apps</h1>
+<p>Ledger works on its own. If your business also uses Purchasing Manager or Shipping &amp; Receiving, Ledger can enter bills from orders and invoices from shipments, so nobody types them twice.</p>
+<p>This needs the online edition, with the apps on one computer and a folder they share. Whoever set up your computer connects the folder first. Then an owner turns each one on under <b>Settings</b>.</p>
+<h2 id="orders-and-shipments-bills-from-orders">Bills from orders</h2>
+<p>Under <b>Settings → Purchasing Manager</b>, choose <b>Read orders</b>. Then <b>Bills → Orders</b> lists every order sent to a vendor, with what was ordered, received and billed.</p>
+<div class="scroll"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><b>To bill</b></td><td>Something arrived that isn&#x27;t on a bill yet</td></tr><tr><td><b>Awaiting delivery</b></td><td>Nothing has arrived that needs a bill</td></tr><tr><td><b>Billed early</b></td><td>The bill came before the goods</td></tr><tr><td><b>Billed</b></td><td>Everything is on a bill</td></tr></tbody></table></div>
+<ol><li>Choose <b>Enter bill</b>. The form starts with what arrived.</li><li>Check it against the vendor&#x27;s bill. Add delivery or other charges, and choose the accounts. Ledger notes when a quantity or price differs from the order.</li><li>Post it.</li></ol>
+<p>Ledger refuses to bill more than was ordered. If you pay a bill before its goods arrive, such as a deposit, tick <b>Pay before delivery</b>.</p>
+<h2 id="orders-and-shipments-invoices-from-shipments">Invoices from shipments</h2>
+<p>Under <b>Settings → Shipping &amp; Receiving</b>, choose <b>Share customers and read shipments</b>. Then <b>Invoices → Shipments</b> lists what left, and how much of it is on an invoice.</p>
+<div class="scroll"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><b>To invoice</b></td><td>Nothing on it is invoiced yet</td></tr><tr><td><b>Partly invoiced</b></td><td>Some of it is</td></tr><tr><td><b>Invoiced</b></td><td>All of it is</td></tr><tr><td><b>To credit</b></td><td>The customer sent something back after you invoiced it</td></tr><tr><td><b>Returned</b></td><td>Everything came back before it was invoiced</td></tr><tr><td><b>Closed</b></td><td>Someone decided it needs no invoice or credit</td></tr><tr><td><b>Check returns</b></td><td>A return doesn&#x27;t fit the shipment. Correct it in Shipping &amp; Receiving</td></tr><tr><td><b>Cancelled</b></td><td>The shipment was cancelled after it was invoiced. Void the invoice</td></tr></tbody></table></div>
+<ol><li>Choose <b>Create invoice</b>. The form starts with what isn&#x27;t invoiced yet, at the prices agreed in the sale.</li><li>Check each price, choose the account and sales tax, and post it.</li></ol>
+<p>When something comes back, choose <b>Credit return</b>. Ledger fills in what was returned at the original price. For samples and free replacements, choose <b>No invoice needed</b> and give a reason.</p>
+<p>A shipment with no invoice after five days shows how long ago it left.</p>
+<h2 id="orders-and-shipments-what-the-other-apps-can-see">What the other apps can see</h2>
+<ul><li>Purchasing Manager sees which orders are billed and paid.</li><li>The shared folder holds the name, address, payment terms and status of every customer, and budgets you chose to share. Anyone who can open the folder can read them.</li><li>Emails, phone numbers and customer balances are never shared.</li></ul>
+<p><b>Stop sharing</b> or <b>Stop reading orders</b> ends new updates. What was already shared stays in the folder.</p>
+</section>
+<section class="topic" id="words">
+<h1>Bookkeeping words</h1>
+<p>Plain meanings for the words you&#x27;ll see in Ledger.</p>
+<div class="scroll"><table><thead><tr><th>Word</th><th>What it means</th></tr></thead><tbody><tr><td>Account</td><td>A named place where amounts are added up, such as rent or your checking account</td></tr><tr><td>Accounts payable</td><td>What you owe vendors. Account 2000</td></tr><tr><td>Accounts receivable</td><td>What customers owe you. Account 1100</td></tr><tr><td>Accrual basis</td><td>Counting income when you invoice it and costs when you&#x27;re billed, not when money moves. Ledger works this way</td></tr><tr><td>Aging</td><td>Unpaid amounts, grouped by how late they are</td></tr><tr><td>Asset</td><td>Something the business owns or is owed, such as cash, equipment or unpaid invoices</td></tr><tr><td>Balance</td><td>What is left in an account after adding everything up</td></tr><tr><td>Bill</td><td>What a vendor asks you to pay</td></tr><tr><td>Chart of accounts</td><td>The list of all your accounts</td></tr><tr><td>Closing the books</td><td>Stopping a finished month or year from changing</td></tr><tr><td>Credit (on an invoice or bill)</td><td>An amount taken off after it was posted</td></tr><tr><td>Debit and credit</td><td>The two sides of every entry. They always add up to the same amount. Debits increase what you own and spend. Credits increase what you owe and earn</td></tr><tr><td>Depreciation</td><td>Spreading the cost of equipment over the years you use it</td></tr><tr><td>Draw</td><td>Money an owner takes out of the business. It isn&#x27;t an expense</td></tr><tr><td>Entry</td><td>One event in the journal, with at least one debit and one credit</td></tr><tr><td>Equity</td><td>What would be left for the owners after paying everything the business owes</td></tr><tr><td>Expense</td><td>What it costs to run the business</td></tr><tr><td>Invoice</td><td>What you ask a customer to pay</td></tr><tr><td>Journal</td><td>The full list of entries, in the order they were posted</td></tr><tr><td>Liability</td><td>Something the business owes, such as a loan, a card balance or sales tax</td></tr><tr><td>Net income</td><td>Revenue less expenses. Also called profit</td></tr><tr><td>Opening balance</td><td>What an account held when you started using Ledger</td></tr><tr><td>Outstanding</td><td>In your books, but not on the bank statement yet</td></tr><tr><td>Post</td><td>Save something to the books for good</td></tr><tr><td>Reconcile</td><td>Check your books against a bank or card statement until the difference is zero</td></tr><tr><td>Revenue</td><td>What the business earns from customers</td></tr><tr><td>Reverse</td><td>Add a second entry that cancels an earlier one</td></tr><tr><td>Trial balance</td><td>Every account&#x27;s balance in two columns that must add up to the same total</td></tr><tr><td>Void</td><td>Cancel an unpaid invoice or bill, keeping both on record</td></tr></tbody></table></div>
+</section>
+<section class="topic" id="messages">
+<h1>Messages and what to do</h1>
+<div class="scroll"><table><thead><tr><th>Message</th><th>What to do</th></tr></thead><tbody><tr><td><b>Unable to refresh books. Check the server and reload before posting.</b></td><td>Ledger isn&#x27;t answering. On your own computer, start it again. Otherwise check your internet connection, then reload</td></tr><tr><td><b>Save unconfirmed. Reload and check before retrying.</b></td><td>The connection dropped while saving. Reload and look for the entry before you enter it again</td></tr><tr><td><b>Your session has ended. Sign in again.</b></td><td>You were signed out, after 14 days or because your password changed. Sign in</td></tr><tr><td><b>Too many attempts. Wait 15 minutes and try again.</b></td><td>Too many wrong passwords or codes. Wait, or use a reset link</td></tr><tr><td><b>Your access to this company is read-only.</b></td><td>You are an accountant here. Ask an owner to change your role if you need to record things</td></tr><tr><td><b>Only an owner can close or reopen the books.</b></td><td>Ask an owner</td></tr><tr><td><b>Difference</b> on a statement preview</td><td>The transactions don&#x27;t fit the balances. Check the two balances and dates you typed, then the file</td></tr><tr><td><b>None of the transactions in this file are within the statement dates.</b></td><td>Check the dates, and whether the file puts the month or the day first</td></tr><tr><td><b>Possible duplicate</b></td><td>Two rows look the same. Tick the box if both are real, such as two identical purchases on one day</td></tr><tr><td><b>Prior cleared postings must equal the opening balance.</b></td><td>On the first statement, choose <b>Mark as opening</b> for what the bank had already processed</td></tr><tr><td>Account 1100 <b>differs from tracked balances</b></td><td>Something was posted to the account by hand. Link the payment under <b>Payment source</b>, or reverse the entry</td></tr><tr><td><b>Books closed through</b> a date</td><td>That period is finished. Use a later date, or have an owner reopen it</td></tr></tbody></table></div>
+<h2 id="messages-if-ledger-wont-open-or-start">If Ledger won&#x27;t open or start</h2>
+<p>See <a href="https://github.com/bartytime4life/Accounting/blob/main/docs/troubleshooting.md">Troubleshooting</a> for installing, starting, updating and signing in.</p>
+<h2 id="messages-get-more-help">Get more help</h2>
+<p>Contact the person who set you up with Ledger. Tell them the page you were on, what you were doing and the exact message. Don&#x27;t send passwords, recovery codes or bank files.</p>
+</section>
+</main>
+</div>
+</html>

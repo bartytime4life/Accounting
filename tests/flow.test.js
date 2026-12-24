@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {buildReport,cashFlow,financialRows,exportData,csvText,entryText,searchWords} = require('../src/app.js')
+globalThis.dayLabel = require('../src/charts.js').dayLabel // On the page this is shared by every script.
 const accounts = [
   ['1000','Checking','Asset','Cash'],['1010','Till','Asset','Cash'],
   ['1500','Equipment','Asset','Investing'],['2000','Loan','Liability','Financing'],
@@ -74,6 +75,7 @@ test('journal search finds descriptions, accounts and amounts', () => {
   assert.deepEqual(found('$1,000.00'),['Borrowing'])
   assert.deepEqual(found('90.00 rent'),['Split'])
   assert.deepEqual(found('2026-01 till'),['Transfer'])
+  assert.deepEqual(found('Jan 2026 till'),['Transfer']) // As the page writes it.
   assert.deepEqual(found('#6'),['Future'])
   assert.deepEqual(found('rent borrowing'),[])
   assert.equal(found('  ').length,entries.length)

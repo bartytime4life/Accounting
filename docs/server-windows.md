@@ -69,7 +69,7 @@ To let Ledger email invoices, password resets and invitations, follow [Email](em
 
 ## Connect the other apps
 
-Ledger can share a folder with Purchasing Manager, Production Demand Desk, Shipping & Receiving, Sales and Operations on this computer. [What each one shares](../README.md#the-other-apps) is in the README.
+Ledger can share a folder with Purchasing Manager, Production Demand Desk, Shipping & Receiving, Sales and Operations on this computer. [What each one shares](suite.md) has its own guide.
 
 1. Use the folder the other apps already share, such as `C:\SiteData`. It must hold `site.json`. If there isn't one yet, create the folder on this computer's own disk, outside Dropbox, OneDrive and Google Drive, and copy [the example](alignment/site.example.json) into it as `site.json`. Change the site, name and time zone.
 2. From the extracted Ledger folder, run setup again with that folder. It keeps your settings, address and books.

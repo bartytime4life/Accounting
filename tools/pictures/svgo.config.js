@@ -1,0 +1,1 @@
+module.exports = {multipass:true, floatPrecision:2, plugins:[{name:'preset-default',params:{overrides:{cleanupIds:{minify:true},convertPathData:{floatPrecision:2},cleanupNumericValues:{floatPrecision:2}}}},'convertStyleToAttrs','sortAttrs']}
