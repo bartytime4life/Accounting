@@ -56,6 +56,10 @@ class Exports(unittest.TestCase):
         self.assertEqual(words[0], 'Acme Studio')
         self.assertEqual([w for w in words if '%' in w], ['% OF REVENUE', '100.0%', '100.0%', '125.0%', '\u221225.0%'])
         self.assertIn('($200.00)', words)
+        # An account may have the same name as the total.
+        drawn('Income statement', ('item', '4000', 'Total revenue', '200.00'), ('item', '4100', 'Service', '600.00'),
+              ('subtotal', '', 'Total revenue', '800.00'))
+        self.assertEqual([w for w in words if '%' in w], ['% OF REVENUE', '25.0%', '75.0%', '100.0%'])
         # Nothing to compare with, and another report.
         drawn('Income statement', ('subtotal', '', 'Total revenue', '0.00'), ('item', '6000', 'Rent', '1000.00'))
         self.assertEqual((words[0], [w for w in words if '%' in w]), ('Ledger', []))
