@@ -136,7 +136,7 @@ dialog{padding:14px}
 .bank td:nth-child(2){width:30%;min-width:145px}
 .bank td button,.bank td select{max-width:260px;margin:2px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .bank td small{display:block;color:var(--soft)}
-.bank summary{cursor:pointer;color:var(--link);font-weight:600}
+:is(.bank,#payroll) summary{cursor:pointer;color:var(--link);font-weight:600}
 .metrics{background:var(--panel);padding:16px;border-radius:9px;margin:18px 0;align-items:start}
 .metrics div{display:grid;gap:6px;flex:1 1 148px;overflow-wrap:anywhere}
 .metrics span{font-size:13px;color:var(--soft)}

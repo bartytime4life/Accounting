@@ -1,10 +1,10 @@
 # Ledger and the Business Suite
 
-Ledger is complete on its own. It is also the bookkeeper in a suite of ten business apps. Seven of them follow an order together, so each step is entered once and the next app picks it up. The [other three](#equipment-safety-and-training) look after equipment, safety and training.
+Ledger is complete on its own. It is also the bookkeeper in a suite of eleven business apps. Seven of them follow an order together, so each step is entered once and the next app picks it up. [Payroll](#payroll) works out each payday. The [other three](#equipment-safety-and-training) look after equipment, safety and training.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/suite-dark.svg">
-  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="images/suite-light.svg">
+  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Payroll makes a file for each payday that you post in Ledger. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="images/suite-light.svg">
 </picture></p>
 
 - [What each app does](#what-each-app-does)
@@ -26,6 +26,12 @@ Ledger is complete on its own. It is also the bookkeeper in a suite of ten busin
 | [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next | Builds its task list from what the other apps share |
 
+### Payroll
+
+[Payroll](https://github.com/bartytime4life/Payroll) turns hours and salaries into pay, taxes and deductions, and a second person approves them. For each approved payroll it makes a file with one balanced journal. In Ledger, somebody [chooses that file, checks the entry and posts it](help/journal.md#post-a-payday-from-payroll). Nothing is posted by itself, and Ledger refuses to post the same payroll twice.
+
+Ledger gets totals only. Names, pay rates and bank details stay in Payroll, which doesn't use the shared folder. Payroll is new. [Read what it doesn't do](https://github.com/bartytime4life/Payroll/blob/main/docs/limits.md) before you pay anyone from it.
+
 ### Equipment, safety and training
 
 These three come with the suite too. They keep their own records and exchange nothing with Ledger. Each can hand a task to someone in Workflow.
@@ -38,9 +44,13 @@ These three come with the suite too. They keep their own records and exchange no
 
 A repair that cost money still needs a bill or a journal entry in Ledger.
 
+### Employee Portal
+
+The [Employee Portal](https://github.com/bartytime4life/Employee-portal) is a home page for your staff, with news, policies, shifts and links to the other apps. It exchanges no records with Ledger, and the suite installer doesn't include it. [Install it](https://github.com/bartytime4life/Employee-portal/blob/main/docs/install.md) on its own.
+
 ### What holds them together
 
-[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) saves a daily copy of all ten apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
+[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) saves a daily copy of all eleven apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
 
 Each app has its own database, and none opens another's. The seven that follow an order share files through one folder instead, called the outbox. Records are added and never edited, and each batch has a checksum, so an app can tell when something is missing or was changed. [The shared rules](alignment/README.md) describe the files.
 
@@ -84,7 +94,7 @@ Choose **Start → Business Suite → Connect the apps**. If it isn't there, run
 
 It checks everything before it changes anything. If an app already has records, it lists the files to move and stops. Close the apps, [back up](backups.md), move those files, and run it again.
 
-Only you and this computer's administrators can open the new folder. The seven apps that share files use it from now on. Maintenance, Compliance & Safety, and Continuing Education & Training keep their own.
+Only you and this computer's administrators can open the new folder. The seven apps that share files use it from now on. Payroll, Maintenance, Compliance & Safety, and Continuing Education & Training keep their own.
 
 ### 2. Open the apps again
 

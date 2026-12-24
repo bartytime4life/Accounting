@@ -35,7 +35,7 @@ Bookkeeping has one rule. Every entry has two sides, called debits and credits, 
 | Sort a purchase from a bank file | The account you choose | The bank account or credit card |
 | Void, undo or reverse something | Whatever was credited before | Whatever was debited before |
 
-Anything else, such as payroll from another service, goes in **Journal → New entry**, where you choose both sides. [Accounts and journal entries](help/journal.md) shows how.
+Anything else, such as payroll, goes in **Journal → New entry**, where you choose both sides. A file from the suite's Payroll fills them in for you. [Accounts and journal entries](help/journal.md) shows how.
 
 ## A month in Ledger
 

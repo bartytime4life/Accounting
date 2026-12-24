@@ -98,7 +98,7 @@ Ledger is complete on its own. It is also the bookkeeper for six other apps that
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/suite-dark.svg">
-  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="docs/images/suite-light.svg">
+  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Payroll makes a file for each payday that you post in Ledger. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="docs/images/suite-light.svg">
 </picture></p>
 
 The apps share files through one folder on your computer, and nothing posts to your books until a person checks it. [Ledger and the Business Suite](docs/suite.md) covers what each app does, how to connect them, and exactly what is shared.
@@ -143,7 +143,7 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 | It fits if you | It doesn't fit yet if you need |
 | --- | --- |
 | Run a small business or nonprofit in the United States | Books in more than one currency, or in anything but US dollars |
-| Want proper books that an accountant can check | Payroll, stock counts, time tracking or tax filing inside the same program |
+| Want proper books that an accountant can check | Stock counts, time tracking, tax filing or working out pay inside the same program. [The other apps](docs/suite.md) cover stock and payroll |
 | Would rather keep your records on your own machine | A company that hosts everything for you |
 
 **Tested on every change:** the bookkeeping, sign-in, backups, the Windows download and the Windows server. **Not tried in real life yet:** files from real banks, a real email service, direct connections to other accounting systems, and a public web address. [Status](docs/status.md) has the whole list, so you can decide with your eyes open.

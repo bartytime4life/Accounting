@@ -31,6 +31,20 @@ Some codes have a fixed job: 1000 checking, 1100 what customers owe you, 2000 wh
 
 As a rule of thumb, debits increase what you own and what you spend. Credits increase what you owe and what you earn. [Bookkeeping words](words.md) explains the terms.
 
+## Post a payday from Payroll
+
+If you use Payroll from the Business Suite, its file fills in the entry for you.
+
+1. In Payroll, open the approved payroll and download **Journal for Ledger**.
+2. In Ledger, open **Journal** and choose **New entry**.
+3. At the bottom, open **Fill in from Payroll** and choose the file.
+4. Check the date and the amounts against the payroll. If an account is blank, choose one.
+5. Choose **Post entry**.
+
+Ledger won't post the same payroll twice. If you corrected one in Payroll, download the reversal and the new payroll and post both the same way.
+
+When you pay the taxes and deductions you owe, post that as its own entry: debit 2300 Payroll liabilities and credit your bank account.
+
 ## Find an entry
 
 ![The journal, with the newest entry first and equal debits and credits in each one](../images/app/journal.webp)

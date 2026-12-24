@@ -13,7 +13,7 @@ Small businesses and nonprofits that keep their books in US dollars: services, s
 
 ### What doesn't it do?
 
-It doesn't run payroll, count stock, track time, handle other currencies, move money, look up sales tax rates or file taxes. For payroll, use a payroll service and post its totals each pay day. Stock, orders and shipping are what [the other business apps](suite.md) are for.
+It doesn't work out pay, count stock, track time, handle other currencies, move money, look up sales tax rates or file taxes. For payroll, use the suite's [Payroll](suite.md#payroll), whose file fills in the entry for each payday, or a payroll service whose totals you post yourself. Stock, orders and shipping are what [the other business apps](suite.md) are for.
 
 ### Can I try it with made-up books?
 

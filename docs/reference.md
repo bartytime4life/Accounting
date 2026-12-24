@@ -10,6 +10,7 @@ The exact rules, for when you need to know precisely what Ledger does. To learn 
 
 - An account has a unique name and a code of 3 to 8 digits. The single-user app starts with 14 accounts. The online edition starts with a list that fits the type of business.
 - An entry has a date, a description and at least two lines. Amounts are positive, with up to two decimal places. Each account can be used once. Debits and credits must match before the server accepts the entry.
+- **Fill in from Payroll**, in **New entry**, reads the **Journal for Ledger** file that the suite's Payroll makes. It adds up the lines for each account and fills in the form. Nothing is saved until somebody chooses **Post entry**. A payroll that is already in the journal is refused until that entry is reversed. Accountants with read-only access can't use it.
 - The chart and the journal first show all dates, including future ones. Posting an entry returns the journal to all dates.
 - Search the journal by description, account, amount, date or entry number, such as `rent 1200`. The newest 100 matches show first, and **Show more** adds the next. Printing includes every match.
 - Select an account in the chart or **Trial balance** to see its entries.
