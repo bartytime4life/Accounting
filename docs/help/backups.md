@@ -2,7 +2,7 @@
 
 ## Online edition
 
-Ledger backs up a company's books on each day they change. Before keeping a copy, it checks that the books in it balance, and that every attached file is there and unchanged.
+Ledger backs up a company's books on each day they change. Before keeping a copy, it checks that the books in it balance. It also checks every attached file.
 
 Owners manage them under **Settings → Backups**:
 
@@ -14,7 +14,9 @@ Owners manage them under **Settings → Backups**:
 
 Ledger keeps the last 35 daily copies and one from each of the last 12 months.
 
-If you see **Automatic backups have stopped.** here, the message goes on to say why. When it names an attached file, open that invoice or bill, remove the file and attach it again. Then choose **Back up now**.
+If you see **Automatic backups have stopped.** here, the message goes on to say why.
+
+If you see **Backups are still being made, but without these attached files**, the books and all other files are safe. Open each invoice or bill it names, remove the file and attach it again. Then choose **Back up now**, and the warning goes. If it says a copy in the backup folder is damaged, send the message to whoever runs your Ledger.
 
 Backups on the same computer don't help if that computer is lost or stolen. Whoever runs your Ledger should also keep copies somewhere else.
 
