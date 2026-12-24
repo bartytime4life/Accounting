@@ -156,3 +156,6 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 | **Change the program** | [Development](docs/development.md) · [What has changed](CHANGELOG.md) · [The suite's shared rules](docs/alignment/README.md) |
 
 Ledger is written in Python with SQLite and plain JavaScript. There is no framework and no build step, so an ordinary computer runs it and one person can read it.
+
+
+[Ask Qwen locally with Ollama](QWEN.md)
