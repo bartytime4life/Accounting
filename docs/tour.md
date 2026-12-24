@@ -94,7 +94,7 @@ In the online edition, everyone has their own sign-in. A bookkeeper can record, 
 
 ![Home, Invoices and Help on three phones](images/app/phones.webp)
 
-The pages fit a phone too, once Ledger runs [on a server](install.md#on-a-server).
+The pages fit a phone too, once Ledger runs [on a server](install.md#on-a-server). They're behind one **Menu** button, so the figures come first.
 
 ## Start with what you have
 

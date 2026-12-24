@@ -1,6 +1,6 @@
 # Ledger help
 
-Short guides to everything in Ledger. The same help is built into the app. Choose **Help** at the top of any page.
+Short guides to everything in Ledger. The same help is built into the app. Choose **Help** at the top of any page. On a phone, choose **Menu** first.
 
 ![The help inside Ledger, with topics on the left, a search box at the top and a guide on the right](../images/app/help.webp)
 

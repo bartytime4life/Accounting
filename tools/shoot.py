@@ -119,7 +119,6 @@ def phone(browser, port, steps):
     page.goto(f"http://127.0.0.1:{port}/demo")
     page.wait_for_selector(".home")
     steps(page)
-    page.evaluate("document.querySelector('nav [data-page]') && scrollTo(0, document.querySelector('main h1').getBoundingClientRect().top + scrollY - 26)")
     picture = shoot(page)
     page.close()
     return picture

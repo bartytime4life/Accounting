@@ -44,7 +44,7 @@ They're in a row at the top. On a phone, choose **Menu** to see them.
 | **Sales tax** | Set rates and see what you collected and owe |
 | **Budgets** | Set limits for accounts and see what is left |
 
-In the online edition, the top of the page also shows the company name, **Settings** and **All companies**.
+In the online edition, the top of the page also shows the company name, **Settings** and **All companies**. On a phone, **Settings**, **All companies** and **Help** are under **Menu** too.
 
 ## Good to know
 
