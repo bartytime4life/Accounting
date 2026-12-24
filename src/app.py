@@ -14,9 +14,9 @@ else:
     from central_backup import request_startup_backup
 
 if __package__:
-    from . import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    from . import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 else:
-    import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, purchasing, quantities, receipts, repeating, reversing, shipping, tax
+    import bank, billing, budgets, closed_books, contacts, estimating, importing, jobs, mailing, opening, payroll, purchasing, quantities, receipts, repeating, reversing, shipping, tax
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT.parent / "data" / "ledger.sqlite3"
@@ -231,7 +231,7 @@ def snapshot(db):
 
 
 ACTIONS = ("/accounts", "/entries", "/close", "/flows", "/pdf", "/bank", "/documents", "/repeats", "/payments", "/opening",
-           "/contacts", "/tax-rates", "/void", "/import", "/import/files",
+           "/contacts", "/tax-rates", "/void", "/import", "/import/files", "/payroll/file",
            "/credits", "/letterhead", "/invoice-pdf", "/statement-pdf", "/export", "/estimates", "/estimate-pdf", "/receipts", "/reverse", "/jobs", "/budgets", "/shipments/close")
 
 
@@ -258,6 +258,8 @@ def act(db, path, body, shared=None):
             return exporting.books(db), 200, "application/zip"
         if path == "/import/files":
             return importing.prepare(db, importing.from_files(body, field)), 200, kind
+        if path == "/payroll/file":
+            return payroll.prepare(db, body, field), 200, kind
         if path in ("/pdf", "/invoice-pdf", "/statement-pdf", "/estimate-pdf"):
             try:
                 if __package__:

@@ -646,11 +646,48 @@ function startLedger() {
     openPanel('New journal entry','<label>Date<input type="date" required name="date" value="'+today+'"></label>'
       + '<label>Description<input required maxlength="200" name="description" placeholder="What happened?"></label>'
       + '<div class="line"><b>Account</b><b>Debit</b><b>Credit</b></div><div id="lines"></div>'
-      + '<button type="button" id="add">+ Add line</button><p id="totals" aria-live="polite"></p>', 'Post entry')
+      + '<button type="button" id="add">+ Add line</button><p id="totals" aria-live="polite"></p>'
+      + '<details id="payroll"><summary>Fill in from Payroll</summary><label>Journal for Ledger, the file from Payroll<input type="file" accept=".csv,text/csv"></label><p role="status"></p></details>', 'Post entry')
+    $('#payroll input').onchange = event => fillPayroll(event.target)
     $('#add').onclick = () => { addLine(); globalThis.suiteDrafts?.save() }
     $('#lines').oninput = update
     addLine()
     addLine()
+  }
+  // The entry is only filled in here. Somebody checks it and posts it like any other.
+  async function fillPayroll(input) {
+    const file = input.files[0], said = $('#payroll p'), button = form.querySelector('footer .primary')
+    if (!file) return
+    $('#error').textContent = said.textContent = ''
+    button.disabled = true
+    try {
+      if (file.size > 50000) throw Error('This isn’t a journal file for Ledger. In Payroll, open the approved payroll and choose Journal for Ledger.')
+      const response = await fetch('payroll/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file:await file.text()})})
+      const found = await response.json()
+      if (!response.ok) throw Error(found)
+      if (!input.isConnected) return
+      form.dataset.token = found.request_id
+      form.elements.date.value = found.date
+      form.elements.description.value = found.description
+      $('#lines').replaceChildren()
+      for (const line of found.lines) {
+        addLine()
+        const [account,debit,credit] = $('#lines').lastElementChild.children
+        if (names.has(line.code)) account.value = line.code
+        debit.value = line.debit
+        credit.value = line.credit
+      }
+      update()
+      said.textContent = 'Filled in. Check it against the payroll, then post it.'
+        + (found.missing.length ? ' Choose an account where it is blank. Ledger has no ' + found.missing.map(a => a.code+' '+a.name).join(' or ') + '.' : '')
+      globalThis.suiteDrafts?.save()
+    } catch (error) {
+      if (!input.isConnected) return
+      input.value = ''
+      $('#error').textContent = error instanceof TypeError ? 'Could not read the file. Check your connection and try again.' : error.message
+    } finally {
+      button.disabled = false
+    }
   }
   function reverseEntry(id) {
     const e = books.entries.find(e => e.id === id), now = new Date(), today = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)

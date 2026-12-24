@@ -1,0 +1,7 @@
+Date,Description,Account code,Account,Line,Debit,Credit
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),6500,Wages,Gross pay,1750.00,
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),6550,Payroll taxes,Employer payroll taxes,179.38,
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),6600,Travel,Reimbursed expenses,12.34,
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),2300,Payroll liabilities,Taxes withheld from employees,,347.53
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),2300,Payroll liabilities,Employer payroll taxes owed,,179.38
+2026-01-23,Payroll 2026-01-05 to 2026-01-18 (#1),1000,Checking,Net pay,,1414.81

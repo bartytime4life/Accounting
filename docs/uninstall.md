@@ -69,6 +69,7 @@ What changes in the other apps:
 | Purchasing Manager | Orders no longer show as billed or paid |
 | Shipping & Receiving, Sales and Production Demand Desk | Customers stay as they were last shared. New ones no longer arrive from Ledger |
 | Operations | Its checks on bills and payments use the last files Ledger shared |
+| Payroll | Its journal files have nowhere to go. It can make them for QuickBooks Online or Xero instead |
 | Maintenance, Compliance & Safety, and Continuing Education & Training | Nothing |
 
 Leave `outbox\ledger` in the shared folder. The other apps have read those files, and removing them looks like damage. Don't run the suite installer again unless you want Ledger back.
@@ -94,7 +95,7 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
    | `CentralStorage`, `Business Central Storage Backup` and `ProductionDemandDesk`. Look in the last one's `Exports` folder first | `%LOCALAPPDATA%` |
 
    Paste a path into the address bar of any folder window to open it.
-5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete the ones that start with `SALES_`, `DESK_`, `PURCHASING_`, `SHIPPING_`, `LEDGER_`, `OPERATIONS_`, `WORKFLOW_`, `WF_`, `CMMS_`, `SAFETY_`, `TRAINING_`, `CENTRAL_` or `SUITE_`.
+5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete the ones that start with `SALES_`, `DESK_`, `PURCHASING_`, `SHIPPING_`, `LEDGER_`, `OPERATIONS_`, `WORKFLOW_`, `WF_`, `CMMS_`, `SAFETY_`, `TRAINING_`, `PAYROLL_`, `CENTRAL_` or `SUITE_`.
 
 That leaves only your data. Keep it for as long as you need your records, then delete it:
 
@@ -103,7 +104,7 @@ That leaves only your data. Keep it for as long as you need your records, then d
 | Everything the apps share, with Ledger's books | The shared folder, such as `C:\SiteData` |
 | Sales and Workflow | `.sales`, or an older folder whose name ends in `-sales`, and `.workflow`, in your user profile |
 | Maintenance | `.maintenance-desk`, in your user profile |
-| Compliance & Safety, and Continuing Education & Training | `Business Suite Data`, in your user profile |
+| Payroll, Compliance & Safety, and Continuing Education & Training | `Business Suite Data`, in your user profile |
 | Backups and unfinished forms | `Central Storage Backups`, in your user profile |
 | Cloud copies, if you turned them on | `Central Storage Backups` and `Business Suite Drafts`, in your Dropbox, Google Drive or OneDrive |
 

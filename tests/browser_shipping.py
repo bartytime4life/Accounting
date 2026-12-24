@@ -13,6 +13,8 @@ from tests.test_online import PASSWORD
 from tests.test_purchasing import FIXTURE, bill
 from tests.test_shipping import Shipping, back, invoice, publish, return_credit, sale, shipment
 
+PAYDAY = FIXTURE.parent / "payroll-journal.csv"
+
 
 class TestServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
@@ -70,7 +72,7 @@ def check(browser, width, height):
 
         def layout(name, selector):
             page.screenshot(path=Path("reports") / f"{width}-{name}.png", full_page=name == "shipments")
-            for target in ("html", ".billing", selector):
+            for target in ("html", "#modal" if selector == "#modal" else ".billing", selector):
                 client, content = page.locator(target).evaluate("e => [e.clientWidth, e.scrollWidth]")
                 assert 0 < client <= width and content <= client + 1, (width, name, target, client, content)
             print(f"{width}x{height} {name} fits ({content}px of {client}px)", flush=True)
@@ -193,6 +195,27 @@ def check(browser, width, height):
         expect(page.locator(".metrics")).to_contain_text("$1,409.85")
         go(8)
         expect(page.locator("#docList")).to_contain_text("Awaiting delivery")
+
+        # A payroll file fills in the entry form. One payday posts only once.
+        go(1)
+        page.locator("#post").click()
+        page.locator("#payroll summary").click()
+        page.locator("#payroll input").set_input_files(FIXTURE.parent / "bank-example.csv")
+        expect(page.locator("#error")).to_contain_text("journal file for Ledger")
+        page.locator("#payroll input").set_input_files(PAYDAY)
+        expect(page.locator("#payroll [role=status]")).to_contain_text("Check it against the payroll")
+        expect(page.locator("#error")).to_be_empty()
+        expect(page.locator("#lines .line")).to_have_count(5)
+        expect(page.locator("#totals")).to_contain_text("Balanced")
+        layout("payroll", "#modal")
+        with page.expect_response(lambda r: r.url == origin + case.base + "/entries") as response:
+            page.get_by_role("button", name="Post entry").click()
+        assert response.value.status == 201, response.value.text()
+        expect(page.locator("#view")).to_contain_text("Payroll 2026-01-05 to 2026-01-18")
+        page.locator("#post").click()
+        page.locator("#payroll summary").click()
+        page.locator("#payroll input").set_input_files(PAYDAY)
+        expect(page.locator("#error")).to_contain_text("already in the journal as entry #")
         assert not errors, errors
 
 

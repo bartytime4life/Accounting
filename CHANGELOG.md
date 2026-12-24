@@ -4,6 +4,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Payroll
+
+- **Journal → New entry → Fill in from Payroll** reads the file that the suite's new Payroll app makes for each payday. You check the entry and post it, and the same payroll can't be posted twice. [How it works](docs/help/journal.md#post-a-payday-from-payroll).
+
 ### Unfinished forms and an assistant
 
 - An invoice, bill, estimate or journal entry you haven't saved comes back after the browser closes or Ledger restarts, now without the other business apps too ([#71](https://github.com/bartytime4life/Accounting/pull/71)). [How it works](docs/help/home.md#if-youre-interrupted).
