@@ -30,14 +30,12 @@ class Guard:
         self.pages = {}
         self.pending = self.restarting = False
         self.last_check = 0
-        self.enabled = bool(self.initial or (Path.home() / 'Central Storage Backups/draft-sync.json').is_file())
-        if self.enabled:
-            names = ('disk-drafts.js', 'restart-client.js') if self.initial else ('disk-drafts.js',)
-            self.client = b'\n'.join(Path(__file__).with_name(name).read_bytes()
-                                     for name in names)
+        # Local draft recovery works before enrollment or Drive setup.
+        names = ('disk-drafts.js', 'restart-client.js') if self.initial else ('disk-drafts.js',)
+        self.client = b'\n'.join(Path(__file__).with_name(name).read_bytes() for name in names)
 
     def page(self, body, accept):
-        if not self.enabled or 'text/html' not in accept:
+        if 'text/html' not in accept:
             return body
         token = str(uuid.uuid4())
         tag = f'<script src="/_suite/{token}/client.js"></script>'.encode()
@@ -48,8 +46,6 @@ class Guard:
             return body
 
     def control(self, path, method, site, page_id=None):
-        if not self.enabled:
-            return None
         match = re.fullmatch(r'/_suite/([a-f0-9-]{36})/(client\.js|idle|editing|locked|closed|resume)', path)
         if not match:
             return None
