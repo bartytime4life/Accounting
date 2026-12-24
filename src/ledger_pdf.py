@@ -98,8 +98,8 @@ def render_pdf(data):
     # Each amount on an income statement is also shown as a share of revenue.
     revenue = None
     if data['title'] == 'Income statement':
-        revenue = next((r['values'][2] for r in data['rows'] if isinstance(r, dict) and isinstance(r.get('values'), list)
-                        and r['values'][1:2] == ['Total revenue'] and len(r['values']) == 3), None)
+        revenue = next((r['values'][2] for r in data['rows'] if isinstance(r, dict) and r.get('style') == 'subtotal'
+                        and isinstance(r.get('values'), list) and len(r['values']) == 3 and r['values'][1] == 'Total revenue'), None)
         revenue = revenue if isinstance(revenue, str) and number(revenue) and float(revenue) > 0 else None
 
     y = page()
