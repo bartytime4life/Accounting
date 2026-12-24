@@ -15,8 +15,9 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ### Backups and updates
 
-- A backup is kept only when every attached file is there and unchanged, and a restore puts back one that was lost or damaged ([#59](https://github.com/bartytime4life/Accounting/pull/59), [#65](https://github.com/bartytime4life/Accounting/pull/65)).
-- When an attached file stops a backup, Ledger names it and its invoice or bill. **Settings → Backups** says when automatic backups have stopped, and attaching the file again repairs it.
+- Every backup checks the attached files, and a restore puts back one that was lost or damaged ([#59](https://github.com/bartytime4life/Accounting/pull/59), [#65](https://github.com/bartytime4life/Accounting/pull/65)).
+- A missing or damaged attached file no longer stops backups. Ledger backs up the books and every other file, and **Settings → Backups** names that one and its invoice or bill until it is attached again. The same page says when automatic backups have stopped.
+- One damaged file no longer stops the recovery of a whole server. Ledger brings back everything else, says plainly that the recovery isn't complete, and [lists what is missing](docs/troubleshooting.md#after-an-incomplete-recovery).
 - Ledger comes back by itself after an update when its folder has a space in its name ([#60](https://github.com/bartytime4life/Accounting/pull/60)).
 - Setting up a Windows server from a downloaded ZIP no longer stops at the shared desktop backup ([#58](https://github.com/bartytime4life/Accounting/pull/58)).
 - In the income statement PDF, shares of revenue stay right when an account is named like the total ([#66](https://github.com/bartytime4life/Accounting/pull/66)).

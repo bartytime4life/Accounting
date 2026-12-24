@@ -110,7 +110,7 @@ Practice this once before the pilot.
    docker compose up -d
    ```
 
-If `recover` stops at an attached file, [Troubleshooting](troubleshooting.md#updates-and-backups) says how to go on.
+If something in the backups is damaged, `recover` brings back everything else and ends with **RECOVERY IS NOT COMPLETE** and a list. [Troubleshooting](troubleshooting.md#after-an-incomplete-recovery) says how to put it right.
 
 Everything since the last off-site copy is lost, so run it more often if a day is too much to re-enter. To undo a mistake in one company, use **Settings → Backups** instead.
 
