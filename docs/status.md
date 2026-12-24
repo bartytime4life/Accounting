@@ -31,7 +31,7 @@ One made-up order has also been taken through the seven business apps that follo
 | A public web address and its certificate | The server runs, but not yet at a real address | Follow the guide and open it from a phone |
 | Restarting the whole server computer | Restarting the program was tested | Restart the computer once and check that Ledger comes back |
 | Off-site backups to a cloud provider | Tested with storage on the same machine | Practice the recovery steps |
-| The daily Windows backup and the suite's updates, restarts and drafts | Tested by its own checks, not by us on a real PC | Check the date of the last backup after a day |
+| The suite's Windows installer, **Connect the apps**, daily backup, updates, restarts and drafts | Tested by its own checks, not by us on a real PC | Check the date of the last backup after a day |
 | Answers from [Ask Qwen](help/ask-qwen.md) | A real `qwen4` answered a made-up question in the single-user app. Nobody has judged how good its answers are, and `qwen2.5-coder` hasn't been tried with Ledger | Compare each answer with the record |
 | Scanning the two-step code, and receipt photos, with a real phone | Tested in a browser | Keep the recovery codes safe |
 | A Mac | Nothing in Ledger is made for one system, but nobody has tried it there | Expect small surprises, and tell us |

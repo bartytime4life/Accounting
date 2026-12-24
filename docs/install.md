@@ -70,8 +70,8 @@ Now follow [Getting started](help/getting-started.md).
 Ledger is one of ten business apps that one installer sets up, with a shared backup. Seven of them follow an order, from the first quote to the paid invoice. The other three look after equipment, safety and training.
 
 1. [Download BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) and run it while online. It isn't signed, so Windows may ask first. Choose **More info**, then **Run anyway**. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists the checksum.
-2. Open **Start → Business Suite → Accounting**. That is Ledger.
-3. [Connect the apps](suite.md#connect-them-on-one-windows-computer), so that orders and shipments reach Ledger.
+2. Choose **Start → Business Suite → Connect the apps**, so that orders and shipments reach Ledger. It asks [three questions](suite.md#connect-them-on-one-windows-computer). Do it before you enter books, because books in the single-user app can't be moved later.
+3. Open **Start → Business Suite → Accounting**. That is Ledger.
 
 The apps go in `%LOCALAPPDATA%\Programs\Business Suite`. They back up every day at 9 AM and each time one starts, and they [update themselves](#keep-it-up-to-date). If you installed the suite before Maintenance, Compliance & Safety, and Continuing Education & Training joined it, run the installer once more to add them, after the backup app has updated itself. It leaves the apps you have alone.
 

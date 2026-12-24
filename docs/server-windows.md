@@ -73,7 +73,7 @@ To let Ledger email invoices, password resets and invitations, follow [Email](em
 
 Ledger can share a folder with Purchasing Manager, Production Demand Desk, Shipping & Receiving, Sales and Operations on this computer. [What each one shares](suite.md) has its own guide.
 
-1. Use the folder the other apps already share, such as `C:\SiteData`. It must hold `site.json`. If there isn't one yet, create the folder on this computer's own disk, outside Dropbox, OneDrive and Google Drive, and copy [the example](alignment/site.example.json) into it as `site.json`. Change the site, name and time zone.
+1. Use the folder the other apps already share, such as `C:\SiteData`. It must hold `site.json`. If there isn't one yet and the suite is on this computer, **Start → Business Suite → Connect the apps** [makes both](suite.md#1-choose-the-folder-they-share). Otherwise create the folder on this computer's own disk, outside Dropbox, OneDrive and Google Drive, and copy [the example](alignment/site.example.json) into it as `site.json`. Change the site, name and time zone.
 2. From the extracted Ledger folder, run setup again with that folder. It keeps your settings, address and books.
 
    ```powershell
@@ -89,6 +89,8 @@ Ledger can share a folder with Purchasing Manager, Production Demand Desk, Shipp
    ```
 
 The books stay in `C:\ProgramData\Ledger`. In the shared folder, Ledger only writes to `outbox\ledger`. Setup gives it no access to the other apps' databases.
+
+From then on, open Ledger at its web address. **Accounting** in the Start menu is another copy, with books of its own.
 
 Ledger's web server keeps ports 80 and 443. If the other apps need web addresses of their own, their HTTPS proxy has to use a different port.
 

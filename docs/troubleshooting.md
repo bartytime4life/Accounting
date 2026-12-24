@@ -75,7 +75,9 @@ On a server, use the commands in the [Windows](server-windows.md#add-pilot-busin
 
 | What you see | What to do |
 | --- | --- |
-| **Settings** has no **Purchasing Manager** or **Shipping & Receiving** | Ledger doesn't have the shared folder. Check that it's the online edition, set the variables in [Connect them](suite.md#2-tell-each-app-where-it-is), and restart Ledger |
+| **Settings** has no **Purchasing Manager** or **Shipping & Receiving** | Ledger doesn't have the shared folder. Check that it's the online edition. Then run [**Connect the apps**](suite.md#1-choose-the-folder-they-share) and open Ledger again |
+| **These apps already have records.** in **Connect the apps** | Nothing was changed. Close the apps, [back up](backups.md), and move each file it lists to the place it names. Then run it again |
+| **The apps already use different folders** in **Connect the apps** | They were connected by hand before. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and give every setting that ends in `_DATA_ROOT` the same folder. Then run it again |
 | **This Ledger has more than one company** | Choose the company [with a command](suite.md#3-turn-on-what-they-share) |
 | **Bills → Orders** or **Invoices → Shipments** is empty | Check that the order was sent, or the shipment left, in the other app. Check that both apps use the same folder |
 | A warning above the list says a file was refused | A shared file is missing or was changed. Restart the app it came from. If the warning stays, restore the `outbox` folder from a backup. Your books aren't affected |

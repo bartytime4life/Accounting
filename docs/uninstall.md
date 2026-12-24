@@ -95,7 +95,7 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
    | `ProductionDemandDesk`, `CentralStorage` and `Business Central Storage Backup` | `%LOCALAPPDATA%` |
 
    Paste a path into the address bar of any folder window to open it. Windows also keeps a small registry entry for Production Demand Desk's notifications, which is harmless.
-5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete any that end in `_DATA_ROOT`. Also delete `CMMS_HOME`, `SAFETY_HOME` and `TRAINING_HOME`, if they are there.
+5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete any that end in `_DATA_ROOT`. Also delete `DESK_POS_TOKEN`, `SALES_DESK_ID`, `CMMS_HOME`, `SAFETY_HOME` and `TRAINING_HOME`, if they are there.
 
 That leaves only your data. Keep it for as long as you need your records, then delete it:
 

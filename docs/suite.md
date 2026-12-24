@@ -70,38 +70,27 @@ Nothing posts to your books by itself. A person checks and posts every bill and 
 The [suite installer](install.md#with-the-other-business-apps) puts the apps on the computer. Connecting them is a one-time job. Ledger's online edition is the one that connects.
 
 > [!NOTE]
-> Do you already keep real records in one of the apps? Back up first, and read [how to move them](alignment/data-root.md#moving-an-existing-installation-into-a-data-root). An app refuses to start empty while its records are still in the old place, and says where they are. Books in the single-user app can't be moved to the online edition.
+> Do this before you keep real books, if you can. Books in the single-user app can't be moved to the online edition. They stay where they are, and open with `Launch.cmd single` in the Accounting folder.
 
-### 1. Make one shared folder
+### 1. Choose the folder they share
 
-It must be on this computer's own disk. Don't use a folder that Dropbox, OneDrive or Google Drive syncs. The apps refuse to start in one, because syncing open books can damage them.
+Choose **Start → Business Suite → Connect the apps**. If it isn't there, run the [suite installer](install.md#with-the-other-business-apps) once more to add it. A window asks for three things:
 
-In PowerShell:
+| It asks for | What to type |
+| --- | --- |
+| A shared folder | Press **Enter** for `C:\SiteData`, or type another. It must be on this computer's own disk, and not in a folder that Dropbox, OneDrive or Google Drive syncs, because syncing open books can damage them |
+| Your business name | Your own. The shared files carry a short ID made from it, such as `main-street-shop`, which can't be changed later |
+| Your time zone | Press **Enter** if the suggestion is right, or type one such as `America/New_York` |
 
-```powershell
-$suite = "$env:LOCALAPPDATA\Programs\Business Suite"
-New-Item -ItemType Directory C:\SiteData
-Copy-Item "$suite\Accounting\docs\alignment\site.example.json" C:\SiteData\site.json
-notepad C:\SiteData\site.json
-```
+It checks everything before it changes anything. If an app already has records, it lists the files to move and stops. Close the apps, [back up](backups.md), move those files, and run it again.
 
-In Notepad, change three things and save:
+Only you and this computer's administrators can open the new folder. The seven apps that share files use it from now on. Maintenance, Compliance & Safety, and Continuing Education & Training keep their own.
 
-- `site`: a short ID in lowercase letters, digits and hyphens, such as `main-street-shop`. Choose it once, because every shared file carries it.
-- `name`: your business name.
-- `time_zone`: such as `America/New_York`.
+### 2. Open the apps again
 
-### 2. Tell each app where it is
+Close the apps and open them from **Start → Business Suite**. If Production Demand Desk was running, right-click its icon by the clock and choose **Restart desk**.
 
-```powershell
-foreach ($app in "LEDGER", "PURCHASING", "SHIPPING", "DESK", "SALES", "OPERATIONS", "WORKFLOW") {
-    [Environment]::SetEnvironmentVariable("${app}_DATA_ROOT", "C:\SiteData", "User")
-}
-```
-
-Those are the seven apps that share files. Maintenance, Compliance & Safety, and Continuing Education & Training keep their own folders and need no setting.
-
-Close all the apps and open them again from **Start → Business Suite**. **Accounting** now opens Ledger's online edition, with its books in `C:\SiteData\ledger`. Create your account and add your company there.
+**Accounting** now opens Ledger's online edition, with its books in `C:\SiteData\ledger`. Create your account and add your company there. Create your desk in Production Demand Desk.
 
 ### 3. Turn on what they share
 
@@ -109,9 +98,9 @@ Close all the apps and open them again from **Start → Business Suite**. **Acco
 | --- | --- | --- |
 | Production Demand Desk | **Settings → Export files → Turn on** | One desk publishes for a business, and it can't be changed later |
 | Production Demand Desk | **Purchasing → Use Purchasing Manager** | It then plans with Purchasing Manager's stock and orders |
+| **Connect the apps**, once more | Your desk's ID, when it asks | The desk shows the ID after its name. Open Sales again, and it can send orders there |
 | Ledger | **Settings → Purchasing Manager → Read orders** | An owner does this |
 | Ledger | **Settings → Shipping & Receiving → Share customers and read shipments** | An owner does this. It shares every customer's name, address and terms |
-| Sales | Its connection to the desk | It needs a private key. Follow [the Sales guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#enable-the-feeds) |
 
 If Ledger has more than one company, Settings can't choose for you. Run this from the Ledger folder instead, with the name of the company to connect:
 
@@ -125,6 +114,21 @@ If Ledger has more than one company, Settings can't choose for you. Run this fro
 Make up a customer and take one small order through all the steps [above](#one-order-from-quote-to-payment). Then void the invoice and the bill, so they don't count.
 
 To see it working first, [open the demo](install.md#try-the-demo). It has orders under **Bills → Orders** and shipments under **Invoices → Shipments**.
+
+### By hand, without the suite installer
+
+If your apps came from ZIP files or Git, this does the same as step 1. In PowerShell, in the Ledger folder:
+
+```powershell
+New-Item -ItemType Directory C:\SiteData
+Copy-Item docs\alignment\site.example.json C:\SiteData\site.json
+foreach ($app in "LEDGER", "PURCHASING", "SHIPPING", "DESK", "SALES", "OPERATIONS", "WORKFLOW") {
+    [Environment]::SetEnvironmentVariable("${app}_DATA_ROOT", "C:\SiteData", "User")
+}
+notepad C:\SiteData\site.json
+```
+
+In Notepad, change `site` to a short ID in lowercase letters, digits and hyphens, change `name` and `time_zone`, and save. Everyone who uses the computer can open a new folder on `C:`, so limit who can. [Move the records](alignment/data-root.md#moving-an-existing-installation-into-a-data-root) that the apps already have. To let Sales send orders, follow [its own guide](https://github.com/bartytime4life/Sales/blob/main/docs/companions.md#connect-sales-to-demand-desk).
 
 ## Connect them on a server
 

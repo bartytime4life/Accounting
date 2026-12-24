@@ -11,7 +11,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 - On a phone, you can scroll the last amount on a page clear of the **Ask Qwen** button.
 - A server keeps unfinished forms with the books. A Linux server no longer shows a warning in every form.
 - Try one [sample payment](docs/payment.html) without installing anything ([#69](https://github.com/bartytime4life/Accounting/pull/69)), or download a [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) with an example from every app in the suite ([#74](https://github.com/bartytime4life/Accounting/pull/74)).
-- The guides cover the three apps that joined the suite: Maintenance, Compliance & Safety, and Continuing Education & Training.
+- The guides cover the three apps that joined the suite: Maintenance, Compliance & Safety, and Continuing Education & Training. They also use the suite's new **Connect the apps**, which [asks three questions](docs/suite.md#connect-them-on-one-windows-computer) instead of needing commands.
 
 ### Backups and updates
 
