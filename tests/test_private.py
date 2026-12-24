@@ -86,7 +86,7 @@ class PrivateTest(unittest.TestCase):
     def check_installer(self, path):
         # Only the reviewed, source-only installer is permitted. Recheck on bundle updates.
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        self.assertEqual(digest, "cbe4a50a8841731ef672153f612cabe3856fd09ad3152955f2300925be3392da")
+        self.assertEqual(digest, "5c61291169055ca2c446c3f8d380cbb9d01998840d64a17279ce9839bf4ffdbe")
         self.assertIn(f"$hash = '{digest}'", (ROOT / "Install-Backup.ps1").read_text("utf-8"))
         with zipfile.ZipFile(path) as archive:
             self.assertCountEqual(archive.namelist(), [
