@@ -70,7 +70,7 @@ def copy_missing(source, target, references):
             write(target, digest, verified_file(source / digest, digest, size))
 
 
-def copy_snapshot(db, source, target):
+def copy_snapshot(db, source, target, *, repair_live=False):
     # Scheduled backups can precede the first opening of a pre-attachment book.
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
         return
@@ -80,7 +80,14 @@ def copy_snapshot(db, source, target):
             raise ValueError("Invalid receipt name.")
     copy_missing(source, target, references)
     for digest, size in references:
-        verified_file(target / digest, digest, size)
+        try:
+            verified_file(target / digest, digest, size)
+        except ValueError:
+            # Only a restore may replace an existing file. Never overwrite a shared backup.
+            if not repair_live:
+                raise
+            write(target, digest, verified_file(source / digest, digest, size))
+            verified_file(target / digest, digest, size)
 
 
 def save(db, obj, field):

@@ -85,6 +85,29 @@ class ReceiptBackup(unittest.TestCase):
         saved.write_bytes(self.content)
         self.assertEqual(fresh.recover(), [])
 
+    def test_restore_repairs_corrupt_live_receipt_from_verified_backup(self):
+        name = self.store.back_up(self.company, "manual")
+        live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
+        live.write_bytes(b"x" * len(self.content))
+        self.store.restore(self.company, self.user, name)
+        self.assertEqual(live.read_bytes(), self.content)
+        self.assertEqual((self.folder / "files" / self.digest).read_bytes(), self.content)
+
+    def test_restore_does_not_replace_live_receipt_with_corrupt_backup(self):
+        name = self.store.back_up(self.company, "manual")
+        books = self.store.books_dir / f"{self.company}.sqlite3"
+        # Only the old snapshot references this file, so the safety copy can succeed.
+        with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
+            db.execute("DELETE FROM receipts")
+        live = receipts.folder(books) / self.digest
+        live.write_bytes(b"damaged live file")
+        (self.folder / "files" / self.digest).write_bytes(b"x" * len(self.content))
+        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+            self.store.restore(self.company, self.user, name)
+        self.assertEqual(live.read_bytes(), b"damaged live file")
+        with closing(sqlite3.connect(books)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM receipts").fetchone()[0], 0)
+
     def test_restore_leaves_live_books_intact_if_an_old_attachment_is_missing(self):
         name = self.store.back_up(self.company)
         live = self.store.books_dir / f"{self.company}.sqlite3"

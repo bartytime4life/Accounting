@@ -575,11 +575,11 @@ class Store:
         finally:
             partial.unlink(missing_ok=True)
 
-    def copy_books(self, source, target, source_files, target_files):
+    def copy_books(self, source, target, source_files, target_files, *, repair_live=False):
         """Publish the books only after verifying all their receipts at the destination."""
         def check_snapshot(db):
             verify(db)
-            receipts.copy_snapshot(db, source_files, target_files)
+            receipts.copy_snapshot(db, source_files, target_files, repair_live=repair_live)
 
         self.copy_verified(source, target, check_snapshot)
 
@@ -613,7 +613,7 @@ class Store:
         with self.lock(company):
             safety = self.back_up(company, "safety", protect=name)
             try:
-                self.copy_books(source, staged, source.parent / "files", receipts.folder(live))
+                self.copy_books(source, staged, source.parent / "files", receipts.folder(live), repair_live=True)
                 # Bring the history forward before upgrading, because an upgrade adds to it.
                 with closing(sqlite3.connect(staged)) as db:
                     db.execute("ATTACH ? AS live", (str(live),))
@@ -668,7 +668,7 @@ class Store:
             if newest:
                 source = self.backup_dir / company / newest["name"]
                 live = self.books_dir / f"{company}.sqlite3"
-                self.copy_books(source, live, source.parent / "files", receipts.folder(live))
+                self.copy_books(source, live, source.parent / "files", receipts.folder(live), repair_live=True)
             else:
                 missing.append(name)
         # Last, so an interrupted recovery can simply be run again.
