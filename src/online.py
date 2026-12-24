@@ -288,6 +288,15 @@ class Online:
             if method == "GET" and path in (None, "/", "/settings"):
                 return b"", 303, "text/html", [("Location", "/#two-step")]
             raise Stop(403, "This company requires two-step sign-in. Turn it on from All companies.")
+        if method == "POST" and path == "/api/qwen":
+            if env.get("HTTP_X_SUITE_QUESTION") != "1":
+                raise Stop(403, "Invalid request.")
+            if __package__:
+                from .local_qwen import ask
+            else:
+                from local_qwen import ask
+            result, status = ask(self.body(env, 16384))
+            return result, status, JSON
         if method == "POST" and path == "/api/suite-drafts":
             if env.get("HTTP_X_SUITE_DRAFTS") != "1":
                 raise Stop(403, "Invalid request.")
@@ -302,7 +311,7 @@ class Online:
                 return b"", 303, "text/html", [("Location", f"/c/{key}/")]
             if path == "/":
                 return self.books_page(member, user["id"])
-            if path in ("/app.js", "/charts.js", "/pictures.js", "/bank.js", "/billing.js", "/aging.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
+            if path in ("/qwen.js", "/qwen.css", "/app.js", "/charts.js", "/pictures.js", "/bank.js", "/billing.js", "/aging.js", "/purchasing.js", "/shipping.js", "/repeating.js", "/estimating.js", "/receipts.js", "/home.js", "/jobs.js", "/budgets.js", "/opening.js", "/contacts.js", "/tax.js", "/importing.js", "/company.js"):
                 return self.file(path[1:])
             if path == "/settings":
                 return self.sign_in_page()
