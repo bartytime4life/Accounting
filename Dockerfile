@@ -1,5 +1,6 @@
 FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LEDGER_HOST=0.0.0.0 LEDGER_DATA=/data LEDGER_BACKUPS=/backups
+# Unfinished forms are kept in the home folder. The disk is read-only outside the volumes, so home is the data volume.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 HOME=/data LEDGER_HOST=0.0.0.0 LEDGER_DATA=/data LEDGER_BACKUPS=/backups
 # DejaVu covers more languages in PDFs than the font that comes with ReportLab.
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --no-create-home ledger && install -d -o ledger -g ledger -m 700 /data /backups

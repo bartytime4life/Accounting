@@ -354,6 +354,9 @@ nav{display:grid;grid-area:3/1/auto/-1;grid-template-columns:repeat(auto-fill,mi
 nav button{min-height:44px;padding:10px 12px;border:0;border-radius:8px;font-size:15px;text-align:left}
 nav button.active{background:#ffffff1f}
 }
+/* The assistant's button floats over the page. Leave room below the last line to scroll past it. */
+@media screen{body:has(suite-qwen) main{padding-bottom:16px}}
+@media screen and (max-width:600px){body:has(suite-qwen) main{padding-bottom:80px}}
 .contractors table{margin-bottom:22px}
 .contractors .notes{color:#526461;font-size:13px;line-height:1.6;padding-left:18px}
 .contractors summary{cursor:pointer}

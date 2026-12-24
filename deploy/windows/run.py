@@ -33,8 +33,9 @@ def load_settings():
         name, equals, value = line.strip().partition("=")
         if equals and not name.startswith("#") and value.strip():
             os.environ[name.strip()] = value.strip()
+    # Unfinished forms are kept in the user's folder, so that is the data folder too. The service account's own one is out of sight.
     os.environ.update(LEDGER_DATA=str(HOME / "data"), LEDGER_BACKUPS=str(BACKUPS), LEDGER_HOST="127.0.0.1", PORT="8766",
-                      LEDGER_PROXY="127.0.0.1", RESTIC_CACHE_DIR=str(HOME / "cache"))
+                      LEDGER_PROXY="127.0.0.1", RESTIC_CACHE_DIR=str(HOME / "cache"), USERPROFILE=str(HOME / "data"))
 
 
 def restic(*args):

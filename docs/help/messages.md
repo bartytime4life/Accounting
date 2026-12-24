@@ -21,6 +21,17 @@
 
 See [Troubleshooting](../troubleshooting.md) for installing, starting, updating and signing in.
 
+## Unfinished forms and the assistant
+
+| Message | What to do |
+| --- | --- |
+| **Draft storage unavailable or full. Keep this tab open and save your work.** | The browser can't keep a copy of your form. Save the form before you close the page. A private window or a full disk can cause this |
+| **Central draft backup unavailable. Keeping this browser copy and retrying.** | Only this browser has a copy of your form. Save it before you switch to another computer. If you see this on every form, tell whoever runs your Ledger |
+| **Central drafts unavailable. Using browser copies.** | The same. Forms you started on another computer don't show until it goes away |
+| **Google Drive is unavailable. Using local drafts.** | Your form is safe on this computer, but not in the Google Drive folder yet |
+| **No local answer.** in Ask Qwen | The assistant isn't set up or isn't running. Ask whoever runs your Ledger. The rest of Ledger works without it |
+| **Qwen is answering another question. Try again shortly.** | Someone else is asking. Wait a moment |
+
 ## Get more help
 
 Contact the person who set you up with Ledger. Tell them the page you were on, what you were doing and the exact message. Don't send passwords, recovery codes or bank files.

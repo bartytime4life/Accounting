@@ -1,7 +1,7 @@
-<!-- 548 high -->
-<style>.line{display:flex;align-items:center;gap:10px;line-height:1.2}.line::before{content:"";width:7px;height:7px;border-radius:9px;background:var(--bright)}.app{width:226px;height:112px}.app p{margin-top:9px}</style>
+<!-- 660 high -->
+<style>.line{display:flex;align-items:center;gap:10px;line-height:1.2}.line::before{content:"";width:7px;height:7px;border-radius:9px;background:var(--bright)}.app{width:226px;height:112px}.app p{margin-top:9px}.more .ico{background:color-mix(in srgb,currentColor 13%,var(--panel));color:var(--muted)}</style>
 <div class="stage"></div>
-<svg class="wires" viewBox="0 0 960 548">
+<svg class="wires" viewBox="0 0 960 660">
   <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 0 10 5 0 10z"/></marker></defs>
   <g marker-end="url(#a)">
     <path class="wire" d="M372 108H266"/><path class="wire" d="M149 164V264"/>
@@ -10,8 +10,9 @@
     <path class="wire" d="M698 306H588"/><path class="wire" d="M584 346H694"/>
     <path class="wire" d="M811 268V168"/>
     <path class="wire" d="M149 380V434"/><path class="wire" d="M480 398V434"/><path class="wire" d="M811 380V434"/>
+    <path class="wire" d="M702 554V518"/>
   </g>
-  <path data-flow d="M262 306H362"/><path data-flow d="M698 88H598"/><path data-flow d="M698 306H598"/><path data-flow d="M372 108H276"/><path data-flow d="M584 128H684"/><path data-flow d="M584 346H684"/><path data-flow d="M376 346H276"/><path data-flow d="M149 164V254"/><path data-flow d="M811 268V178"/><path data-flow d="M149 380V424"/><path data-flow d="M480 398V424"/><path data-flow d="M811 380V424"/>
+  <path data-flow d="M262 306H362"/><path data-flow d="M698 88H598"/><path data-flow d="M698 306H598"/><path data-flow d="M372 108H276"/><path data-flow d="M584 128H684"/><path data-flow d="M584 346H684"/><path data-flow d="M376 346H276"/><path data-flow d="M149 164V254"/><path data-flow d="M811 268V178"/><path data-flow d="M149 380V424"/><path data-flow d="M480 398V424"/><path data-flow d="M811 380V424"/><path data-flow d="M702 554V528"/>
 </svg>
 <div class="card app" style="left:36px;top:52px"><div class="row"><span class="ico sales">{handshake}</span><h3>Sales</h3></div><p>Quotes and orders</p></div>
 <div class="card app" style="left:36px;top:268px"><div class="row"><span class="ico desk">{factory}</span><h3>Production<br>Demand Desk</h3></div><p>What to make, and when</p></div>
@@ -35,4 +36,11 @@
 <div class="card" style="left:36px;top:438px;width:888px;height:76px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;padding:0 22px">
   <div class="row"><span class="ico checks">{list-checks}</span><div><h3>Operations</h3><p>Checks each record against the others</p></div></div>
   <div class="row"><span class="ico tasks">{clipboard-list}</span><div><h3>Workflow</h3><p>Turns what's left into a list of tasks</p></div></div>
+</div>
+<div class="tag side" style="left:58px;top:536px">Also in the suite, with their own records</div>
+<div class="tag side" style="left:715px;top:536px">Tasks</div>
+<div class="card more" style="left:36px;top:558px;width:888px;height:76px;display:grid;grid-template-columns:225px 245px 1fr;gap:22px;align-items:center;padding:0 22px">
+  <div class="row"><span class="ico">{wrench}</span><div><h3>Maintenance</h3><p>Equipment and repairs</p></div></div>
+  <div class="row"><span class="ico">{shield-check}</span><div><h3>Compliance &amp; Safety</h3><p>Incidents and inspections</p></div></div>
+  <div class="row"><span class="ico">{graduation-cap}</span><div><h3>Continuing Education &amp; Training</h3><p>Courses and renewals</p></div></div>
 </div>

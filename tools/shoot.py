@@ -33,6 +33,14 @@ PAGES = {"Home": 11, "Chart of accounts": 0, "Journal": 1, "Trial balance": 2, "
          "Invoices": 7, "Bills": 8, "Contacts": 9, "Sales tax": 10, "Budgets": 12}
 
 
+def new_page(browser, assistant=False, **looks):
+    """A page for Ledger. The assistant's button stays out of every picture but its own."""
+    page = browser.new_page(**looks)
+    if not assistant:
+        page.route("**/qwen.js", lambda route: route.fulfill(content_type="text/javascript", body=""))
+    return page
+
+
 def go(page, name, tab=None, **choose):
     """Open one of Ledger's pages, then a tab on it, then set the lists named in choose."""
     if page.locator("#menu").is_visible():
@@ -84,6 +92,14 @@ def invoice(page):
     page.wait_for_selector("dialog[open] .sums")
 
 
+def ask(page):
+    """The assistant, with the lines of one order and a question about them."""
+    go(page, "Bills", "Orders")
+    page.locator("#docList tbody tr").nth(1).evaluate("row => getSelection().setBaseAndExtent(row, 0, row, 6)")  # Up to what was received.
+    page.locator("suite-qwen .launch").click()
+    page.locator("suite-qwen #question").fill("The order is for $2,060.00 and $1,630.00 has arrived. What should I check before I enter the bill?")
+
+
 def settings(page):
     page.goto(page.url.split("#")[0] + "settings")
     page.wait_for_selector("#history .changes")
@@ -108,14 +124,14 @@ SHOTS = {
     "cash": (lambda p: go(p, "Cash flow"), 1), "reconcile": (reconcile, 1), "sort": (sort, 1), "invoices": (lambda p: go(p, "Invoices", docFilter="Unpaid"), 1),
     "new-invoice": (new_invoice, 1.16), "invoice": (invoice, 1.2), "owes": (lambda p: go(p, "Invoices", "Who owes you"), 1), "estimates": (lambda p: go(p, "Invoices", "Estimates"), 1),
     "shipments": (lambda p: go(p, "Invoices", "Shipments"), 1.1), "bills": (lambda p: go(p, "Bills", docFilter="Unpaid"), 1),
-    "orders": (lambda p: go(p, "Bills", "Orders"), 1.1), "contacts": (lambda p: go(p, "Contacts"), 1), "jobs": (lambda p: go(p, "Contacts", "Jobs"), 1),
+    "orders": (lambda p: go(p, "Bills", "Orders"), 1.1), "ask": (ask, 1), "contacts": (lambda p: go(p, "Contacts"), 1), "jobs": (lambda p: go(p, "Contacts", "Jobs"), 1),
     "contractors": (lambda p: go(p, "Contacts", "1099 totals"), 1), "tax": (lambda p: go(p, "Sales tax"), 1.08), "budgets": (lambda p: go(p, "Budgets"), 1.05),
     "settings": (settings, 1.16), "import": (moving_in, 1), "start": (new_company, 1), "help": (lambda p: p.goto(p.url.split("/c/")[0] + "/help#bank"), 1)}
 
 
 def phone(browser, port, steps):
     """What a phone shows, as a plain picture."""
-    page = browser.new_page(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = new_page(browser, viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
     page.goto(f"http://127.0.0.1:{port}/demo")
     page.wait_for_selector(".home")
     steps(page)
@@ -247,7 +263,7 @@ def main(names):
             for name, (steps, zoom) in SHOTS.items():
                 if names and name not in names:
                     continue
-                page = browser.new_page(viewport=dict(width=round(WIDTH * zoom), height=round(HEIGHT * zoom)), device_scale_factor=SCALE / zoom)
+                page = new_page(browser, name == "ask", viewport=dict(width=round(WIDTH * zoom), height=round(HEIGHT * zoom)), device_scale_factor=SCALE / zoom)
                 page.on("pageerror", lambda error: sys.exit(f"The page failed: {error}"))
                 page.goto(f"http://127.0.0.1:{port}/demo")
                 page.wait_for_selector(".home")
@@ -260,13 +276,13 @@ def main(names):
                 save(phones([phone(browser, port, steps) for steps in (
                     lambda p: go(p, "Home"), lambda p: go(p, "Invoices", "Who owes you"), lambda p: p.goto(f"http://127.0.0.1:{port}/help#bank"))]), "phones")
             if wanted("papers"):
-                page = browser.new_page()
+                page = new_page(browser)
                 page.goto(f"http://127.0.0.1:{port}/demo")
                 page.wait_for_selector(".home")
                 save(papers(page, folder), "papers")
                 page.close()
             if wanted("banner"):
-                page = browser.new_page(viewport=dict(width=WIDTH, height=1160), device_scale_factor=2)
+                page = new_page(browser, viewport=dict(width=WIDTH, height=1160), device_scale_factor=2)
                 page.goto(f"http://127.0.0.1:{port}/demo")
                 page.wait_for_selector(".home")
                 banner(browser, shoot(page), phone(browser, port, lambda p: go(p, "Home")))

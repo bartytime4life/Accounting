@@ -1,12 +1,15 @@
-"""Ledger starts itself again after an update, from the folder the suite installs into."""
+"""Ledger starts itself again after an update, from the folder the suite installs into, and keeps unfinished forms."""
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
 import unittest
 import venv
 from pathlib import Path
+from unittest.mock import patch
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 SCRIPT = """import json, os, sys
@@ -24,7 +27,6 @@ os.replace("started.tmp", "started.json")
 class RestartingTest(unittest.TestCase):
     def test_standalone_drafts_without_enrollment(self):
         import sys
-        from unittest.mock import patch
         with patch.object(sys, "path", [str(SRC), *sys.path]):
             from suite_restart import Guard
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"LOCALAPPDATA": tmp}), patch.object(Path, "home", return_value=Path(tmp)):
@@ -54,6 +56,24 @@ class RestartingTest(unittest.TestCase):
             executable, arguments = json.loads(started.read_text("utf-8"))
             self.assertEqual(Path(executable), python)
             self.assertEqual(arguments, [str(script), "two words"])
+
+
+class ServerFormsTest(unittest.TestCase):
+    """Unfinished forms are kept in the home folder. A server can only write to its data folder, so the two are the same."""
+
+    def test_docker(self):
+        settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", (SRC.parent / "Dockerfile").read_text("utf-8")))
+        self.assertEqual(settings["HOME"], settings["LEDGER_DATA"])
+
+    def test_windows(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, ProgramData=tmp):
+            spec = importlib.util.spec_from_file_location("ledger_run", SRC.parent / "deploy/windows/run.py")
+            run = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(run)
+            run.HOME.mkdir()
+            (run.HOME / "settings.env").write_text("LEDGER_URL=https://books.example.com\n", encoding="utf-8")
+            run.load_settings()
+            self.assertEqual(os.environ["USERPROFILE"], os.environ["LEDGER_DATA"])
 
 
 if __name__ == "__main__":

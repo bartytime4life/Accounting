@@ -84,7 +84,7 @@ Close the month or year when it's done. Nothing dated in it can change until an 
 | ![Four purchase orders. Two have arrived and are ready to bill, and two are awaiting delivery](images/app/orders.webp) | ![Three shipments. Two are ready to invoice, and one has a return to credit](images/app/shipments.webp) |
 | Orders from Purchasing Manager fill in the bill with what arrived. | Shipments from Shipping & Receiving fill in the invoice with what left. |
 
-[Ledger and the Business Suite](suite.md) shows how one order travels through all seven apps.
+[Ledger and the Business Suite](suite.md) shows how one order travels through seven apps, and what else is in the suite.
 
 ## Share the work safely
 
