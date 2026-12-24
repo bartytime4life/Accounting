@@ -76,7 +76,7 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
 ## Remove the whole Business Suite
 
 1. [Save your books](#save-your-books-first). Save the other apps' data too. Each app's own guide says where it is.
-2. Close every app. For Production Demand Desk, right-click its icon by the clock and choose **Quit**.
+2. Close every app. In the `Production-demand-desk` folder, double-click `uninstall.cmd`. It stops that app, and removes its icon by the clock, its shortcuts and its startup entry.
 3. Remove the scheduled tasks for backups and updates. In PowerShell:
 
    ```powershell
@@ -84,25 +84,24 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
        Unregister-ScheduledTask
    ```
 
-   It asks you to confirm each one.
+   It asks you to confirm each one. Don't open an app after this, because it would set up the daily backup again.
 4. Delete the programs and their shortcuts:
 
    | Delete | Where |
    | --- | --- |
    | `Business Suite` | `%LOCALAPPDATA%\Programs` |
-   | `Business Suite` Start menu folder, and `Production Demand Desk` | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` |
-   | `Production Demand Desk Monitor` | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` |
-   | `ProductionDemandDesk`, `CentralStorage` and `Business Central Storage Backup` | `%LOCALAPPDATA%` |
+   | `Business Suite` Start menu folder | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` |
+   | `CentralStorage`, `Business Central Storage Backup` and `ProductionDemandDesk`. Look in the last one's `Exports` folder first | `%LOCALAPPDATA%` |
 
-   Paste a path into the address bar of any folder window to open it. Windows also keeps a small registry entry for Production Demand Desk's notifications, which is harmless.
-5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete any that end in `_DATA_ROOT`. Also delete `DESK_POS_TOKEN`, `SALES_DESK_ID`, `CMMS_HOME`, `SAFETY_HOME` and `TRAINING_HOME`, if they are there.
+   Paste a path into the address bar of any folder window to open it.
+5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete the ones that start with `SALES_`, `DESK_`, `PURCHASING_`, `SHIPPING_`, `LEDGER_`, `OPERATIONS_`, `WORKFLOW_`, `WF_`, `CMMS_`, `SAFETY_`, `TRAINING_`, `CENTRAL_` or `SUITE_`.
 
 That leaves only your data. Keep it for as long as you need your records, then delete it:
 
 | Data | Where |
 | --- | --- |
 | Everything the apps share, with Ledger's books | The shared folder, such as `C:\SiteData` |
-| Sales and Workflow | The folder whose name ends in `-sales`, and `.workflow`, in your user profile |
+| Sales and Workflow | `.sales`, or an older folder whose name ends in `-sales`, and `.workflow`, in your user profile |
 | Maintenance | `.maintenance-desk`, in your user profile |
 | Compliance & Safety, and Continuing Education & Training | `Business Suite Data`, in your user profile |
 | Backups and unfinished forms | `Central Storage Backups`, in your user profile |
