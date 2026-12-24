@@ -86,14 +86,14 @@ class PrivateTest(unittest.TestCase):
     def check_installer(self, path):
         # Only the reviewed, source-only installer is permitted. Recheck on bundle updates.
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        self.assertEqual(digest, "a076b85d115ffcd2d3701e7da2545381ab082789571a61b5a525a83b5a27325e")
+        self.assertEqual(digest, "cbe4a50a8841731ef672153f612cabe3856fd09ad3152955f2300925be3392da")
         self.assertIn(f"$hash = '{digest}'", (ROOT / "Install-Backup.ps1").read_text("utf-8"))
         with zipfile.ZipFile(path) as archive:
             self.assertCountEqual(archive.namelist(), [
                 "Install.cmd", "Launch.cmd", "Schedule.ps1", "Ensure-Python.ps1", "Ensure-Node.ps1",
                 "Central.pyw", "live.py", "backup.py", "README.md", "integrate.py", "app-backup.mjs",
                 "suite_drafts.py", "draft_verify.py", "draft_history.py", "Draft-Alert.ps1",
-                "central-backup.cjs", "central_backup.py",
+                "central-backup.cjs", "central_backup.py", "central_state.py", "Central-Tasks.ps1", "local_qwen.py",
             ])
             for name in archive.namelist():
                 text = archive.read(name).decode("utf-8")
