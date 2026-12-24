@@ -69,7 +69,7 @@ Now follow [Getting started](help/getting-started.md).
 
 Ledger works together with seven other apps, from the first quote to the paid invoice. One installer sets them all up, and adds Maintenance, Compliance & Safety, and Continuing Education & Training.
 
-1. [Download BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) and run it while online. It isn't signed, so Windows may ask first. Choose **More info**, then **Run anyway**. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists the checksum.
+1. [Download BusinessSuiteSetup.ps1](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.ps1) and stay online. Then right-click it and choose **Run with PowerShell**. It's a short script that you can read first. It isn't signed, so Windows may ask before running it. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists the checksum.
 2. Open **Start → Business Suite → Accounting**. That is Ledger.
 3. [Connect the apps](suite.md#connect-them-on-one-windows-computer), so that orders and shipments reach Ledger.
 

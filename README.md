@@ -120,7 +120,7 @@ The apps share files through one folder on your computer, and nothing posts to y
 
 | Instead | Go to |
 | --- | --- |
-| Set up all the business apps together | [BusinessSuiteSetup.exe](docs/install.md#with-the-other-business-apps) |
+| Set up all the business apps together | [BusinessSuiteSetup.ps1](docs/install.md#with-the-other-business-apps) |
 | Use a Mac or Linux computer | [The manual steps](docs/install.md#on-a-mac-or-linux-computer) |
 | Let people sign in from anywhere | [Windows server](docs/server-windows.md) or [Linux server](docs/server.md) |
 | Bring your books from QuickBooks, Xero or another program | [Moving in](docs/help/moving-in.md) |
