@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from src import app, receipts, tenancy
+from src import app, online, receipts, tenancy
 
 
 class ReceiptBackup(unittest.TestCase):
@@ -105,16 +105,107 @@ class ReceiptBackup(unittest.TestCase):
         self.assertEqual(self.store.back_up_due(), [])
         self.assertEqual(self.store.backup_errors, {})
 
-    def test_recovery_rejects_a_damaged_backup_before_installing_books(self):
+    def second_company(self):
+        other = self.store.create_company(self.user, "Fictional Lantern Works")
+        with closing(self.store.books(other, self.user, "/fixture")) as db, db:
+            app.post(db, "2026-01-04", "Other sale", "sale-2", {"1100": 500, "4000": -500})
+        return other
+
+    def memos(self, store, company):
+        with closing(sqlite3.connect(store.books_dir / f"{company}.sqlite3")) as db:
+            tenancy.verify(db)
+            return [r[0] for r in db.execute("SELECT memo FROM journal ORDER BY id")]
+
+    def test_recovery_lists_a_damaged_or_missing_file_and_brings_back_the_rest(self):
+        other, good = self.second_company(), b"%PDF-1.4\nAnother\n%%EOF"
+        with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
+            receipts.save(db, dict(document=1, name="Good.pdf", data=base64.b64encode(good).decode()), app.field)
         self.assertEqual(self.store.back_up_due(), [])
         saved = self.folder / "files" / self.digest
-        saved.write_bytes(b"x" * len(self.content))
+        for number, ruin in enumerate((lambda: saved.write_bytes(b"x" * len(self.content)), saved.unlink)):
+            ruin()
+            before = {p: p.read_bytes() for p in self.store.backup_dir.rglob("*") if p.is_file()}
+            fresh = tenancy.Store(self.root / f"recovered-{number}", self.store.backup_dir)
+            [problem] = fresh.recover()
+            self.assertRegex(problem, "^Fictional Prairie Orchard: Test.pdf, attached to invoice LAB-1, is missing or damaged")
+            self.assertIn(f"{self.company}/files/{self.digest}", problem)
+            self.assertEqual((fresh.root / tenancy.REPORT).read_text(encoding="utf-8"), problem + "\n")
+            self.assertEqual((self.memos(fresh, self.company), self.memos(fresh, other)), (["Test sale"], ["Other sale"]))
+            files = receipts.folder(fresh.books_dir / f"{self.company}.sqlite3")
+            self.assertEqual([p.read_bytes() for p in files.iterdir()], [good])
+            self.assertTrue(fresh.login(self.user["email"], "Fictional books only"))
+            self.assertEqual({p: p.read_bytes() for p in self.store.backup_dir.rglob("*") if p.is_file()}, before)
+        # The books still list the file, so its owner is told until it is put right as the guide says.
+        with self.assertRaisesRegex(ValueError, "Test.pdf, attached to invoice LAB-1"):
+            fresh.back_up(self.company)
+        for place in (saved, files / self.digest):
+            place.write_bytes(self.content)
+        fresh.back_up(self.company)
+
+    def test_a_damaged_file_on_two_invoices_is_listed_for_both(self):
+        with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
+            key = app.post(db, "2026-01-05", "Second", "sale-3", {"1100": 100, "4000": -100})
+            db.execute("INSERT INTO documents(id,kind,number,party,due,total) VALUES(?,'invoice','LAB-2','Prairie Kite','2026-02-01',100)", (key,))
+            receipts.save(db, dict(document=key, name="Same.pdf", data=base64.b64encode(self.content).decode()), app.field)
+        self.store.back_up_due()
+        (self.folder / "files" / self.digest).unlink()
+        problems = tenancy.Store(self.root / "recovered", self.store.backup_dir).recover()
+        self.assertEqual([("LAB-1" in p, "LAB-2" in p) for p in problems], [(True, False), (False, True)])
+
+    def test_recovery_uses_an_older_backup_when_the_newest_books_are_damaged(self):
+        other = self.second_company()
+        self.assertEqual(self.store.back_up_due(), [])
+        with closing(self.store.books(self.company, self.user, "/fixture")) as db, db:
+            app.post(db, "2026-01-06", "Later sale", "sale-4", {"1100": 100, "4000": -100})
+        newest = self.folder / self.store.back_up(self.company, "manual")
+        for number, content in enumerate((b"not a database" * 1000, b"")):
+            newest.write_bytes(content)
+            fresh = tenancy.Store(self.root / f"recovered-{number}", self.store.backup_dir)
+            [problem] = fresh.recover()
+            self.assertIn(f"{self.company}/{newest.name}, is damaged, so the books are as they were on", problem)
+            self.assertEqual((self.memos(fresh, self.company), self.memos(fresh, other)), (["Test sale"], ["Other sale"]))
+        for backup in self.folder.glob("*.sqlite3"):
+            backup.write_bytes(b"")
+        fresh = tenancy.Store(self.root / "none", self.store.backup_dir)
+        [problem] = fresh.recover()
+        self.assertIn("will start empty", problem)
+        self.assertEqual(self.memos(fresh, other), ["Other sale"])
+
+    def test_recovery_leaves_a_damaged_list_of_people_to_a_person(self):
+        self.store.back_up_due()
+        self.store.back_up_directory(age=0)
+        newest = max((self.store.backup_dir / "directory").iterdir())
+        newest.write_bytes(b"")
         fresh = tenancy.Store(self.root / "recovered", self.store.backup_dir)
-        with self.assertRaisesRegex(ValueError, f"nothing was restored.* as {self.company}/files/{self.digest} and retry"):
+        with self.assertRaisesRegex(ValueError, f"{newest.name} in the backup folder, is damaged, so nothing was recovered"):
             fresh.recover()
-        self.assertFalse((fresh.books_dir / f"{self.company}.sqlite3").exists())
-        saved.write_bytes(self.content)
+        self.assertEqual(list(fresh.books_dir.iterdir()), [])
+        newest.rename(self.root / "aside")
         self.assertEqual(fresh.recover(), [])
+
+    def test_a_full_disk_still_stops_recovery(self):
+        self.store.back_up_due()
+        fresh = tenancy.Store(self.root / "recovered", self.store.backup_dir)
+        with patch.object(receipts, "write", side_effect=OSError(28, "No space left on device")), self.assertRaises(OSError):
+            fresh.recover()
+        self.assertEqual(fresh.recover(), [])
+        self.assertFalse((fresh.root / tenancy.REPORT).exists())
+
+    def test_the_command_fails_loudly_when_something_is_missing(self):
+        self.store.back_up_due()
+        (self.folder / "files" / self.digest).unlink()
+        for folder, whole in (("first", False), ("second", True)):
+            if whole:
+                (self.folder / "files" / self.digest).write_bytes(self.content)
+            settings = dict(LEDGER_DATA=str(self.root / folder), LEDGER_BACKUPS=str(self.store.backup_dir), LEDGER_SITE_DATA="")
+            with patch.dict("os.environ", settings), patch("sys.argv", ["online.py", "recover"]), patch("builtins.print") as shown:
+                if whole:
+                    online.main()
+                    self.assertIn("Recovered from the newest backups", shown.call_args[0][0])
+                else:
+                    with self.assertRaisesRegex(SystemExit, "(?s)NOT COMPLETE.*Test.pdf, attached to invoice LAB-1"):
+                        online.main()
+                    shown.assert_not_called()
 
     def test_restore_repairs_corrupt_live_receipt_from_verified_backup(self):
         name = self.store.back_up(self.company, "manual")

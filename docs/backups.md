@@ -61,7 +61,7 @@ To restore, stop Ledger, rename the `data` folder, and put the copy in its place
 
 Ledger's own daily backup runs as usual. The server guides add a copy somewhere else each night, encrypted before it leaves: [Windows](server-windows.md#set-up-off-site-backups), [Linux](server.md#set-up-off-site-backups). Without that step, every copy is on the server itself.
 
-**After losing the server,** follow the recovery steps for [Windows](server-windows.md#recover-after-losing-the-server) or [Linux](server.md#recover-after-losing-the-server). They rebuild people, companies, books and attached files from the newest copies. Practice once before real businesses depend on it.
+**After losing the server,** follow the recovery steps for [Windows](server-windows.md#recover-after-losing-the-server) or [Linux](server.md#recover-after-losing-the-server). They rebuild people, companies, books and attached files from the newest copies. A damaged file doesn't stop the rest. Ledger brings back everything else and [lists what is missing](troubleshooting.md#after-an-incomplete-recovery). Practice once before real businesses depend on it.
 
 ## Try a restore
 

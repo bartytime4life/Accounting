@@ -77,8 +77,21 @@ On a server, use the commands in the [Windows](server-windows.md#add-pilot-busin
 | An app is listed as deferred because a file was edited | The updater won't overwrite a program file you changed. Restore the original file, or keep the change and update by hand |
 | Ledger didn't come back after an update | Open it again from **Start → Business Suite → Accounting** |
 | **Automatic backups have stopped.** under **Settings → Backups** | The message says why. If it names an attached file, remove that file from its invoice or bill and attach it again. The warning goes once a backup works |
-| **In the backup folder**, an attached file is missing or damaged | Ledger's own backups are in `data/online/backups`, or `C:\ProgramData\Ledger\backups` on a Windows server. If a backup failed, delete the file the message names, and the next backup saves a good copy. If a restore or recovery failed, save the original there under exactly that name, and try again |
+| **In the backup folder**, an attached file is missing or damaged | Ledger's own backups are in `data/online/backups`, or `C:\ProgramData\Ledger\backups` on a Windows server. If a backup failed, delete the file the message names, and the next backup saves a good copy. If a restore failed, save the original there under exactly that name, and try again |
+| **RECOVERY IS NOT COMPLETE** after `recover` | Everything it doesn't list is back. See [After an incomplete recovery](#after-an-incomplete-recovery) |
 | The disk is filling up | Old ZIPs in `Central Storage Backups` are never deleted. Copy the ones you want to keep to another disk, then delete the oldest |
+
+### After an incomplete recovery
+
+`recover` brings back everything it can and lists the rest. The list is also saved as `not-recovered.txt` in the data folder. On a Windows server that is `C:\ProgramData\Ledger\data`. Tell each business what is missing from its books.
+
+- **An attached file is missing or damaged.** Its invoice or bill is back, without the file. Until you do one of these, Ledger can't make new backups of that company:
+  - If you have the original, perhaps in an older off-site copy, save it under the long name in the list in two places: `COMPANY/files` in the backup folder, and `books/COMPANY.files` in the data folder. `COMPANY` is the first part of the location in the list.
+  - If you don't, an owner or bookkeeper opens the invoice or bill and removes the file.
+- **The newest backup is damaged, so the books are from an earlier day.** Enter again what came after that day.
+- **No backup was found, or every backup is damaged.** Look for an older off-site copy before anyone uses that company. Its books will start empty.
+
+If the newest list of people and companies is damaged, `recover` stops and changes nothing. Its message says how to use the one before it.
 
 ## A server
 

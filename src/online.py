@@ -638,8 +638,11 @@ def main():
             print(f"Backup failed for {company}: {error}", file=sys.stderr)
         sys.exit("Some backups failed." if failures else print("Everything that changed is backed up."))
     if len(sys.argv) == 2 and sys.argv[1] == "recover":
-        for name in store.recover():
-            print(f"No backup found for {name}. Its books will start empty.")
+        if problems := store.recover():
+            # Exits as a failure, so neither a person nor a script takes this for a complete recovery.
+            sys.exit("RECOVERY IS NOT COMPLETE. Everything else is back, but these are not:\n\n- " + "\n- ".join(problems) +
+                     f"\n\nThis list is saved as {store.root / tenancy.REPORT}. Ledger can start, but it can't back up books with a "
+                     "missing attached file. The Backups part of docs/troubleshooting.md says how to put things right.")
         print("Recovered from the newest backups. Start Ledger and check each company.")
         return
     if len(sys.argv) > 1:

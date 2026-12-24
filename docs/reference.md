@@ -246,7 +246,7 @@ Run these on the computer that holds the books, with the same settings as Ledger
 | `connect-shipping COMPANY` | Chooses the company that shares customers and reads shipments |
 | `test-email ADDRESS` | Sends one email, to check the settings |
 | `back-up` | Backs up everything that changed, now |
-| `recover` | Rebuilds an empty data folder from the newest backups |
+| `recover` | Rebuilds an empty data folder from the newest backups, and lists anything too damaged to bring back |
 
 ## Limits
 

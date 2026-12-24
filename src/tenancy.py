@@ -30,6 +30,7 @@ INVITE_SECONDS = 7 * 86400
 RESET_SECONDS = 3600
 COMPANY_LIMIT = 20
 SCRYPT = dict(n=2**14, r=8, p=5)
+REPORT = "not-recovered.txt"  # In the data folder after an incomplete recovery.
 BACKUP_NAME = re.compile(r"\d{8}T\d{12}Z-(daily|manual|safety)\.sqlite3")
 
 
@@ -112,6 +113,22 @@ def verify(db):
         raise ValueError("The books failed an integrity check.")
     if db.execute("SELECT 1 FROM lines GROUP BY entry HAVING sum(cents)!=0").fetchone():
         raise ValueError("The books contain an unbalanced entry.")
+
+
+def check_directory(db):
+    db.execute("SELECT 1 FROM users, companies").fetchone()  # An emptied file opens without an error.
+    if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+        raise ValueError("The sign-in directory failed an integrity check.")
+
+
+def readable(path, check):
+    """Whether a backup opens and passes its check. Looks only at the backup, so a full disk never counts as damage."""
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)) as db:
+            check(db)
+        return True
+    except (ValueError, sqlite3.Error):
+        return False
 
 
 class Store:
@@ -576,11 +593,11 @@ class Store:
         finally:
             partial.unlink(missing_ok=True)
 
-    def copy_books(self, source, target, source_files, target_files, *, repair_live=False):
-        """Publish the books only after verifying all their receipts at the destination."""
+    def copy_books(self, source, target, source_files, target_files, *, repair_live=False, lost=None):
+        """Publish the books only after verifying all their receipts at the destination, or listing the ones lost."""
         def check_snapshot(db):
             verify(db)
-            receipts.copy_snapshot(db, source_files, target_files, repair_live=repair_live)
+            receipts.copy_snapshot(db, source_files, target_files, repair_live=repair_live, lost=lost)
 
         self.copy_verified(source, target, check_snapshot)
 
@@ -658,38 +675,56 @@ class Store:
         return failures
 
     def recover(self):
-        """Rebuild an empty data folder from the newest backups. Returns companies that have none."""
+        """Rebuild an empty data folder from the newest backups. Returns a sentence for each thing not brought back."""
         with closing(self.directory()) as db:
             if db.execute("SELECT 1 FROM users UNION ALL SELECT 1 FROM companies").fetchone():
                 raise ValueError("The data folder already has accounts. Recovery only fills an empty one.")
         copies = sorted((self.backup_dir / "directory").glob("*.sqlite3"))
         if not copies:
             raise ValueError("The backup folder has no sign-in directory backup.")
+        # An older list could let in someone who was removed since, so using one is left to a person.
+        if not readable(copies[-1], check_directory):
+            raise ValueError(f"The newest list of people and companies, directory/{copies[-1].name} in the backup folder, is damaged, "
+                             "so nothing was recovered. To use the one before it, move that file somewhere else and retry. "
+                             "Then check who has access, because later changes to people and companies will be missing.")
         with closing(sqlite3.connect(copies[-1])) as db:
             companies = db.execute("SELECT id,name FROM companies").fetchall()
-        missing = []
+        problems = []
         for company, name in companies:
-            newest = next(iter(self.backups(company)), None)
-            if newest:
-                source = self.backup_dir / company / newest["name"]
-                live = self.books_dir / f"{company}.sqlite3"
-                self.copy_books(source, live, source.parent / "files", receipts.folder(live), repair_live=True)
-            else:
-                missing.append(name)
+            problems += self.recover_books(company, name)
+        report = self.root / REPORT
+        if problems:
+            report.write_text("\n".join(problems) + "\n", encoding="utf-8")
+            os.chmod(report, 0o600)
+        else:
+            report.unlink(missing_ok=True)
         # Last, so an interrupted recovery can simply be run again.
-        self.copy_verified(copies[-1], self.root / "directory.sqlite3", lambda db: None)
-        return missing
+        self.copy_verified(copies[-1], self.root / "directory.sqlite3", check_directory)
+        return problems
+
+    def recover_books(self, company, name):
+        """Bring back one company from its newest readable backup. Returns what is missing."""
+        backups = self.backups(company)
+        if not backups:
+            return [f"{name}: no backup was found, so its books will start empty."]
+        folder, live = self.backup_dir / company, self.books_dir / f"{company}.sqlite3"
+        chosen = next((b for b in backups if readable(folder / b["name"], verify)), None)
+        if not chosen:
+            return [f"{name}: every backup in {company} is damaged, so its books will start empty."]
+        problems, lost = [], []
+        if chosen != backups[0]:
+            problems.append(f"{name}: the newest backup, {company}/{backups[0]['name']}, is damaged, so the books are as they were on "
+                            f"{chosen['at']} UTC. Anything entered after that is missing.")
+        self.copy_books(folder / chosen["name"], live, folder / "files", receipts.folder(live), repair_live=True, lost=lost)
+        return problems + [f"{name}: {file}, attached to {kind} {number}, is missing or damaged in the backup folder ({company}/files/{digest})."
+                           for digest, file, kind, number in lost]
 
     def back_up_directory(self, age):
         folder = private_dir(self.backup_dir / "directory")
         files = sorted(folder.glob("*.sqlite3"), reverse=True)
         if files and time.time() - files[0].stat().st_mtime < age:
             return
-
-        def check(db):
-            if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("The sign-in directory failed an integrity check.")
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + "Z.sqlite3"
-        self.copy_verified(self.root / "directory.sqlite3", folder / name, check)
+        self.copy_verified(self.root / "directory.sqlite3", folder / name, check_directory)
         for old in files[34:]:
             old.unlink()

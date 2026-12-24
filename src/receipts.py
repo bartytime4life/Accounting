@@ -81,17 +81,18 @@ def copy_missing(source, target, references):
             write(target, digest, verified_file(source / digest, digest, size))
 
 
-def copy_snapshot(db, source, target, *, repair_live=False):
+def copy_snapshot(db, source, target, *, repair_live=False, lost=None):
+    """Copy the files these books list. One that is damaged stops the copy, unless there is a list to add it to."""
     # Scheduled backups can precede the first opening of a pre-attachment book.
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipts'").fetchone():
         return
-    references = db.execute("SELECT DISTINCT hash, size FROM receipts").fetchall()
+    references = db.execute("SELECT hash, size FROM receipts GROUP BY hash, size ORDER BY min(id)").fetchall()
     for digest, size in references:
         if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("Invalid receipt name.")
-    try:
-        copy_missing(source, target, references)
-        for digest, size in references:
+    for digest, size in references:
+        try:
+            copy_missing(source, target, [(digest, size)])
             try:
                 verified_file(target / digest, digest, size)
             except Damaged:
@@ -100,8 +101,11 @@ def copy_snapshot(db, source, target, *, repair_live=False):
                     raise
                 write(target, digest, verified_file(source / digest, digest, size))
                 verified_file(target / digest, digest, size)
-    except Damaged as error:
-        raise ValueError(explain(db, error.path, source, repair_live)) from error
+        except Damaged as error:
+            if lost is None:
+                raise ValueError(explain(db, error.path, source, repair_live)) from error
+            lost += [(digest, *row) for row in db.execute("""SELECT r.name, d.kind, d.number FROM receipts r
+                     JOIN documents d ON d.id=r.document WHERE r.hash=? AND r.size=? ORDER BY r.id""", (digest, size))]
 
 
 def explain(db, path, source, restoring):

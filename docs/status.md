@@ -11,7 +11,7 @@ GitHub runs these on every pull request, so a problem shows before the change is
 | What | How |
 | --- | --- |
 | Posting, payments, credits, voids, reversals, closing, opening balances, reports, sales tax, jobs, budgets, 1099 totals | More than 280 automatic tests on Python 3.11 and 3.13, with made-up books |
-| Sign-in, roles, two-step codes, invitations, change history, backups and restore, with a damaged or missing attached file too | The same, through Ledger's own web addresses |
+| Sign-in, roles, two-step codes, invitations, change history, backups and restore, and recovering a server, with damaged or missing files too | The same, through Ledger's own web addresses |
 | Dates, totals, tax and charts in the browser | More than 80 tests in Node.js |
 | The help, these guides and the demo: every link, picture and button name | The same automatic tests |
 | Shipments, invoices, bills and credits on six screen sizes, from a phone to a desktop | A real Chrome browser |
