@@ -76,6 +76,8 @@ On a server, use the commands in the [Windows](server-windows.md#add-pilot-busin
 | **Previously protected projects missing** | An app was moved or deleted. Put it back, or follow [the steps for removing one](uninstall.md#remove-only-ledger-and-keep-the-other-apps) |
 | An app is listed as deferred because a file was edited | The updater won't overwrite a program file you changed. Restore the original file, or keep the change and update by hand |
 | Ledger didn't come back after an update | Open it again from **Start → Business Suite → Accounting** |
+| **Automatic backups have stopped.** under **Settings → Backups** | The message says why. If it names an attached file, remove that file from its invoice or bill and attach it again. The warning goes once a backup works |
+| **In the backup folder**, an attached file is missing or damaged | Ledger's own backups are in `data/online/backups`, or `C:\ProgramData\Ledger\backups` on a Windows server. If a backup failed, delete the file the message names, and the next backup saves a good copy. If a restore or recovery failed, save the original there under exactly that name, and try again |
 | The disk is filling up | Old ZIPs in `Central Storage Backups` are never deleted. Copy the ones you want to keep to another disk, then delete the oldest |
 
 ## A server
@@ -85,6 +87,7 @@ On a server, use the commands in the [Windows](server-windows.md#add-pilot-busin
 | The page doesn't load, or the certificate is wrong | The DNS record may not have updated yet, or port 80 or 443 is closed. Try from a phone that isn't on your Wi-Fi. Then read the web server's log: `C:\ProgramData\Ledger\web\caddy.log` on Windows, `docker compose logs caddy` on Linux |
 | Email isn't sent | Run the `test-email` command in [Email](email.md). Check that the service says your domain is verified |
 | **Connect** doesn't show for an accounting system | Its keys aren't on the server yet. See [Connections](connections.md) |
+| **Desktop Central Storage Backup setup failed.** at the end of the Windows server setup | Ledger is installed and running. This is a [separate backup](server-windows.md#set-it-up) for business apps on a desktop, and it never holds the server's books. If the server runs only Ledger, ignore it |
 | The off-site backup is missing | On Windows, read `C:\ProgramData\Ledger\logs\backup.log`. On Linux, read `ledger-backup.log` in your home folder |
 
 ## Ask for help

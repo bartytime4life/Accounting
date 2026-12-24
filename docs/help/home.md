@@ -27,6 +27,8 @@ Profit includes invoices and bills that aren't paid yet, so it can differ from t
 
 ## The pages
 
+They're in a row at the top. On a phone, choose **Menu** to see them.
+
 | Page | Use it to |
 | --- | --- |
 | **Chart of accounts** | See every account and its balance, add accounts, import, export and enter opening balances |
@@ -42,7 +44,7 @@ Profit includes invoices and bills that aren't paid yet, so it can differ from t
 | **Sales tax** | Set rates and see what you collected and owe |
 | **Budgets** | Set limits for accounts and see what is left |
 
-In the online edition, the top of the page also shows the company name, **Settings** and **All companies**.
+In the online edition, the top of the page also shows the company name, **Settings** and **All companies**. On a phone, **Settings**, **All companies** and **Help** are under **Menu** too.
 
 ## Good to know
 

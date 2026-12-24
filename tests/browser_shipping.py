@@ -81,6 +81,11 @@ def check(browser, width, height):
                 if page.locator(selector).evaluate("e => e.scrollTop > 0"):
                     page.screenshot(path=Path("reports") / f"{width}-{name}-submit.png")
 
+        def go(place):
+            if width <= 640:
+                page.locator("#menu").click()
+            page.locator(f'nav [data-page="{place}"]').click()
+
         def post(path):
             with page.expect_response(lambda r: r.url == origin + case.base + path) as response:
                 page.locator("#saveBill").click()
@@ -94,9 +99,25 @@ def check(browser, width, height):
         page.wait_for_url(origin + "/")
         page.goto(origin + case.base + "/")
         expect(page.locator(".home")).to_be_visible()
+        # On a phone the pages are behind one button, so the figures come first.
+        if width <= 640:
+            menu, pages = page.locator("#menu"), page.locator("nav")
+            assert page.locator("header").bounding_box()["height"] < 80
+            menu.click()
+            for target in page.locator("header :is(button,a)").all():
+                box = target.bounding_box()
+                assert box["height"] >= 44 and 0 <= box["x"] and box["x"] + box["width"] <= width, (target.inner_text(), box)
+            page.keyboard.press("Escape")
+            expect(pages).to_be_hidden()
+            expect(menu).to_be_focused()
+            page.set_viewport_size(dict(width=height, height=width))
+            expect(menu).to_be_visible()
+            page.set_viewport_size(dict(width=width, height=height))
+            go(11)
+            expect(pages).to_be_hidden()
         # Every list fits the window, so no amount is cut off.
-        for place in ('nav [data-page="0"]', 'nav [data-page="2"]', 'nav [data-page="9"]', 'nav [data-page="7"]', '[data-view="1"]', '[data-view="5"]', '[data-view="0"]'):
-            page.locator(place).click()
+        for place in (0, 2, 9, 7, '[data-view="1"]', '[data-view="5"]', '[data-view="0"]'):
+            go(place) if isinstance(place, int) else page.locator(place).click()
             expect(page.locator("#view tbody tr").first).to_be_visible()
             client, content = page.locator("#view .scroll").evaluate("e => [e.clientWidth, e.scrollWidth]")
             assert content <= client + 1, (width, place, client, content)
@@ -166,7 +187,7 @@ def check(browser, width, height):
         post("/documents")
         expect(page.locator("#docList")).to_contain_text("No matching shipments.")
         expect(page.locator(".metrics")).to_contain_text("$1,409.85")
-        page.locator('nav [data-page="8"]').click()
+        go(8)
         expect(page.locator("#docList")).to_contain_text("Awaiting delivery")
         assert not errors, errors
 

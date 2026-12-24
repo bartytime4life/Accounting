@@ -20,7 +20,9 @@ These steps put Ledger online for a pilot. They work on 64-bit Windows 10, 11 an
    cd "$HOME\Downloads\Accounting-main"
    ```
 
-4. Install Ledger with your own web address. This takes a few minutes.
+4. If none of the other business apps are on this computer, type `$env:CENTRAL_BACKUP_ON_START = "0"` first. Without it, setup also adds [Central Storage Backup](backups.md#on-a-windows-computer-every-day), the apps' shared daily backup. That one copies the folder you extracted, **not the server's books**, which have [their own backup](#set-up-off-site-backups).
+
+   Then install Ledger with your own web address. This takes a few minutes.
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File deploy\windows\setup.ps1 -Domain ledger.yourcompany.com
@@ -104,7 +106,7 @@ Ledger backs up changed books daily, but those copies are on the same computer. 
    Start-ScheduledTask "Ledger backup"
    ```
 
-From then on it runs every night at 2 AM. Check `.\ledger offsite snapshots` each week. A backup you haven't checked may not be there. If one is missing, look in `C:\ProgramData\Ledger\logs\backup.log`.
+From then on it runs every night at 2 AM. Check `.\ledger offsite snapshots` each week. A backup you haven't checked may not be there. If one is missing, look in `C:\ProgramData\Ledger\logs\backup.log`. The same log has a line with **Backup failed** when one company's books couldn't be copied. The others still are.
 
 ## Update Ledger
 
@@ -131,6 +133,8 @@ Practice this once before the pilot.
    Enable-ScheduledTask Ledger; Start-ScheduledTask Ledger
    ```
 
+If it stops at an attached file, [Troubleshooting](troubleshooting.md#updates-and-backups) says how to go on.
+
 Everything since the last off-site copy is lost. To undo a mistake in one company, use **Settings → Backups** instead.
 
 ## Remove Ledger
@@ -142,6 +146,8 @@ foreach ($task in "Ledger", "Ledger web", "Ledger backup") { Stop-ScheduledTask 
 Remove-NetFirewallRule -Name Ledger-*
 Start-Sleep 5; Remove-Item "C:\Program Files\Ledger" -Recurse
 ```
+
+If setup added Central Storage Backup and no other business app here uses it, remove that as well, with step 2 of [Remove Ledger on its own](uninstall.md#remove-ledger-on-its-own). Its folder is beside the one you extracted.
 
 ## Never do this
 

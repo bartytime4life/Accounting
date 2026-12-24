@@ -82,7 +82,7 @@ Use the Python in `.venv`. The browser test saves pictures of what it saw in `re
 
 On Windows, every start of Ledger also asks for the shared backup. Set `CENTRAL_BACKUP_ON_START=0` while testing.
 
-GitHub runs all of these on each pull request, on Python 3.11 and 3.13. It also installs Ledger from the ZIP and as a server on a real Windows computer. All seven checks must pass before a change can be merged.
+GitHub runs all of these on each pull request, on Python 3.11 and 3.13. It also installs Ledger from the ZIP and as a server on a real Windows computer. Merge a change only when all seven checks have passed.
 
 ## Change the help, pictures or wiki
 

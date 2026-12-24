@@ -6,16 +6,16 @@ What has been tested, how, and what still needs a try in real life. If you're de
 
 ## Tested on every change
 
-GitHub runs these on every pull request, and a change can't be merged until all of them pass.
+GitHub runs these on every pull request, so a problem shows before the change is merged.
 
 | What | How |
 | --- | --- |
-| Posting, payments, credits, voids, reversals, closing, opening balances, reports, sales tax, jobs, budgets, 1099 totals | More than 270 automatic tests on Python 3.11 and 3.13, with made-up books |
-| Sign-in, roles, two-step codes, invitations, change history, backups and restore | The same, through Ledger's own web addresses |
-| Dates, totals, tax and charts in the browser | 80 tests in Node.js |
+| Posting, payments, credits, voids, reversals, closing, opening balances, reports, sales tax, jobs, budgets, 1099 totals | More than 280 automatic tests on Python 3.11 and 3.13, with made-up books |
+| Sign-in, roles, two-step codes, invitations, change history, backups and restore, with a damaged or missing attached file too | The same, through Ledger's own web addresses |
+| Dates, totals, tax and charts in the browser | More than 80 tests in Node.js |
 | The help, these guides and the demo: every link, picture and button name | The same automatic tests |
 | Shipments, invoices, bills and credits on six screen sizes, from a phone to a desktop | A real Chrome browser |
-| Installing from the downloaded ZIP, and opening both editions | A real Windows machine at GitHub |
+| Installing from the downloaded ZIP, opening both editions, and restarting in a folder with a space in its name | A real Windows machine at GitHub |
 | The Windows server: install, restart after a crash, update, nightly backup, recovery from it, and joining the shared folder | A real Windows machine at GitHub |
 
 One made-up order has also been taken through all seven business apps, from Sales to the paid invoice, on December 23, 2026.

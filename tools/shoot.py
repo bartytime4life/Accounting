@@ -35,6 +35,8 @@ PAGES = {"Home": 11, "Chart of accounts": 0, "Journal": 1, "Trial balance": 2, "
 
 def go(page, name, tab=None, **choose):
     """Open one of Ledger's pages, then a tab on it, then set the lists named in choose."""
+    if page.locator("#menu").is_visible():
+        page.click("#menu")
     page.click(f'nav [data-page="{PAGES[name]}"]')
     if tab:
         page.click(f'main button:text-is("{tab}")')
@@ -117,7 +119,6 @@ def phone(browser, port, steps):
     page.goto(f"http://127.0.0.1:{port}/demo")
     page.wait_for_selector(".home")
     steps(page)
-    page.evaluate("document.querySelector('nav [data-page]') && scrollTo(0, document.querySelector('main h1').getBoundingClientRect().top + scrollY - 26)")
     picture = shoot(page)
     page.close()
     return picture

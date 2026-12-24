@@ -2,7 +2,7 @@
 
 ## Online edition
 
-Ledger backs up a company's books on each day they change. It opens every copy and checks that it balances before keeping it.
+Ledger backs up a company's books on each day they change. Before keeping a copy, it checks that the books in it balance, and that every attached file is there and unchanged.
 
 Owners manage them under **Settings → Backups**:
 
@@ -10,9 +10,11 @@ Owners manage them under **Settings → Backups**:
 | --- | --- |
 | **Back up now** | Makes a copy straight away, such as before a big import |
 | **Download** | Saves a copy to your computer. It holds the books without attached files |
-| **Restore** | Returns the books to that copy. Ledger saves the current books first, so you can go back |
+| **Restore** | Returns the books to that copy, with their attached files. Ledger saves the current books first, so you can go back |
 
 Ledger keeps the last 35 daily copies and one from each of the last 12 months.
+
+If you see **Automatic backups have stopped.** here, the message goes on to say why. When it names an attached file, open that invoice or bill, remove the file and attach it again. Then choose **Back up now**.
 
 Backups on the same computer don't help if that computer is lost or stolen. Whoever runs your Ledger should also keep copies somewhere else.
 

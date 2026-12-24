@@ -4,6 +4,14 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Backups and updates
+
+- A backup is kept only when every attached file is there and unchanged, and a restore puts back one that was lost or damaged ([#59](https://github.com/bartytime4life/Accounting/pull/59), [#65](https://github.com/bartytime4life/Accounting/pull/65)).
+- When an attached file stops a backup, Ledger names it and its invoice or bill. **Settings → Backups** says when automatic backups have stopped, and attaching the file again repairs it.
+- Ledger comes back by itself after an update when its folder has a space in its name ([#60](https://github.com/bartytime4life/Accounting/pull/60)).
+- Setting up a Windows server from a downloaded ZIP no longer stops at the shared desktop backup ([#58](https://github.com/bartytime4life/Accounting/pull/58)).
+- In the income statement PDF, shares of revenue stay right when an account is named like the total ([#66](https://github.com/bartytime4life/Accounting/pull/66)).
+
 ### Charts and lists
 
 - **Home** shows income, expenses and profit for each month, and your cash from day to day ([#62](https://github.com/bartytime4life/Accounting/pull/62)).
@@ -11,6 +19,7 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 - Bars show how late each customer is, what each job earned and how much of a budget is left.
 - PDFs of the reports carry your business's name.
 - On phones and tablets, wide lists become cards, so no amount is cut off ([#64](https://github.com/bartytime4life/Accounting/pull/64)).
+- On a phone, the pages are behind one **Menu** button, so your figures come first.
 - An open invoice or bill reads like one on paper, and every date reads like Dec 17, 2026.
 - Browser tabs and bookmarks show Ledger's green mark.
 

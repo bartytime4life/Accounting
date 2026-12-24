@@ -99,6 +99,7 @@ Cash flow uses the direct method: actual money in and out, grouped by the accoun
 - PDF, JPEG and PNG files up to 3 MB, with up to 20 on each invoice or bill and 2 GB for each company. Large photos are made smaller first.
 - Everyone with access to the company can open them. Accountants can't add or remove them.
 - **Remove** takes a file off the invoice or bill, but the file stays in Ledger's folder so that restoring an older backup still works.
+- In the online edition, every backup compares each attached file with a fingerprint taken when it was added. A file that is missing or different stops that company's backup until it is attached again. A restore puts back the good copy.
 
 **Repeating**
 

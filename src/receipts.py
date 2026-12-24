@@ -55,12 +55,23 @@ def write(place, name, content):
         Path(partial).unlink(missing_ok=True)
 
 
+class Damaged(ValueError):
+    """An attached file that is missing, or is no longer what was attached."""
+
+    def __init__(self, path):
+        super().__init__(f"{path.name} failed verification.")
+        self.path = path
+
+
 def verified_file(path, digest, size):
-    if path.stat().st_size == size:
-        content = path.read_bytes()
-        if hashlib.sha256(content).hexdigest() == digest:
-            return content
-    raise ValueError("Receipt failed verification.")
+    try:
+        if path.stat().st_size == size:
+            content = path.read_bytes()
+            if hashlib.sha256(content).hexdigest() == digest:
+                return content
+    except OSError as error:
+        raise Damaged(path) from error
+    raise Damaged(path)
 
 
 def copy_missing(source, target, references):
@@ -78,16 +89,32 @@ def copy_snapshot(db, source, target, *, repair_live=False):
     for digest, size in references:
         if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("Invalid receipt name.")
-    copy_missing(source, target, references)
-    for digest, size in references:
-        try:
-            verified_file(target / digest, digest, size)
-        except ValueError:
-            # Only a restore may replace an existing file. Never overwrite a shared backup.
-            if not repair_live:
-                raise
-            write(target, digest, verified_file(source / digest, digest, size))
-            verified_file(target / digest, digest, size)
+    try:
+        copy_missing(source, target, references)
+        for digest, size in references:
+            try:
+                verified_file(target / digest, digest, size)
+            except Damaged:
+                # Only a restore may replace an existing file. Never overwrite a shared backup.
+                if not repair_live:
+                    raise
+                write(target, digest, verified_file(source / digest, digest, size))
+                verified_file(target / digest, digest, size)
+    except Damaged as error:
+        raise ValueError(explain(db, error.path, source, repair_live)) from error
+
+
+def explain(db, path, source, restoring):
+    """Name the file that stopped a backup or a restore, and say what to do about it."""
+    name, kind, number = db.execute("""SELECT r.name, d.kind, d.number FROM receipts r JOIN documents d ON d.id=r.document
+                                       WHERE r.hash=? ORDER BY r.id LIMIT 1""", (path.name,)).fetchone()
+    file, place = f"{name}, attached to {kind} {number}, is missing or damaged", f"{path.parent.parent.name}/files/{path.name}"
+    if restoring:
+        return f"In the backup folder, {file}, so nothing was restored. Whoever runs Ledger can put the original back as {place} and retry."
+    if path.parent == source:
+        return f"{file}, so the books could not be backed up. Remove the file from the {kind}, attach it again and retry."
+    return (f"In the backup folder, {file}, so the books could not be backed up. "
+            f"Whoever runs Ledger can delete {place}, and the next backup saves a good copy.")
 
 
 def save(db, obj, field):
@@ -117,7 +144,9 @@ def save(db, obj, field):
     if db.execute("SELECT 1 FROM receipts WHERE document=? AND hash=?", (document, digest)).fetchone():
         raise ValueError(f"{name} is already attached.")
     place = folder_of(db)
-    if not (place / digest).exists():
+    try:
+        verified_file(place / digest, digest, len(content))
+    except Damaged:  # It is new, or it was damaged and this repairs it.
         write(place, digest, content)
     db.execute("INSERT INTO receipts(document,name,mime,size,hash) VALUES(?,?,?,?,?)", (document, name, mime, len(content), digest))
 
