@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/banner.webp" alt="Ledger. Know where your money is. Accounting for small businesses that runs on your own computer. Behind the words, Ledger's Home page on a desktop and on a phone"></p>
 
 <p align="center">
-  <a href="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml/badge.svg?branch=main" alt="Automated checks on main"></a>
+  <a href="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/tests.yml/badge.svg?branch=main" alt="Python, JavaScript and browser checks on main"></a>
   <a href="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml"><img src="https://github.com/bartytime4life/Accounting/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows checks on main"></a>
   <a href="docs/payment.html"><img src="https://img.shields.io/badge/interactive_demo-offline-07685c" alt="Offline interactive sample"></a>
   <a href="docs/ledger-overview.pdf"><img src="https://img.shields.io/badge/customer_brief-PDF-225675" alt="Printable customer brief"></a>
