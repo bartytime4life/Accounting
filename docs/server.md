@@ -69,16 +69,17 @@ Ledger backs up changed books daily, but those copies are on the same server. Do
 
    ```sh
    docker compose run --rm offsite init
-   docker compose exec -T ledger python src/online.py back-up && docker compose run --rm offsite backup /backups
+   docker compose exec -T ledger python src/online.py back-up
+   docker compose run --rm offsite backup /backups
    ```
 
 4. Run `crontab -e` and add this line to repeat it every night at 2 AM. Change the path to match yours.
 
    ```text
-   0 2 * * * cd /home/you/ledger/deploy && docker compose exec -T ledger python src/online.py back-up && docker compose run --rm -T offsite backup /backups >> "$HOME/ledger-backup.log" 2>&1
+   0 2 * * * cd /home/you/ledger/deploy && (docker compose exec -T ledger python src/online.py back-up; docker compose run --rm -T offsite backup /backups) >> "$HOME/ledger-backup.log" 2>&1
    ```
 
-Check `docker compose run --rm offsite snapshots` each week. A backup you haven't checked may not be there.
+Check `docker compose run --rm offsite snapshots` each week. A backup you haven't checked may not be there. Look in `ledger-backup.log`, in your home folder, for **Backup failed** as well. When one company's backup fails, the others are still copied.
 
 ## Update Ledger
 
@@ -108,6 +109,8 @@ Practice this once before the pilot.
    docker compose run --rm --no-deps ledger python src/online.py recover
    docker compose up -d
    ```
+
+If `recover` stops at an attached file, [Troubleshooting](troubleshooting.md#updates-and-backups) says how to go on.
 
 Everything since the last off-site copy is lost, so run it more often if a day is too much to re-enter. To undo a mistake in one company, use **Settings → Backups** instead.
 

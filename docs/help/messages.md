@@ -14,6 +14,8 @@
 | **Prior cleared postings must equal the opening balance.** | On the first statement, choose **Mark as opening** for what the bank had already processed |
 | Account 1100 **differs from tracked balances** | Something was posted to the account by hand. Link the payment under **Payment source**, or reverse the entry |
 | **Books closed through** a date | That period is finished. Use a later date, or have an owner reopen it |
+| A file **is missing or damaged**, so the books could not be backed up | Open the invoice or bill it names. Remove the file, attach it again, and choose **Back up now** under **Settings → Backups** |
+| **In the backup folder**, a file is missing or damaged | Send the whole message to whoever runs your Ledger. It says which file to replace or delete. Your books haven't changed |
 
 ## If Ledger won't open or start
 
