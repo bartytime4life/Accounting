@@ -120,6 +120,7 @@ class Store:
         self.books_dir = private_dir(self.root / "books")
         self.backup_dir = private_dir(Path(backups) if backups else self.root / "backups")
         self.ready, self.locks, self.guard = set(), {}, threading.Lock()
+        self.backup_errors = {}  # Why a company's automatic backup last failed, until one works.
         self.dummy = hash_password(secrets.token_hex(16))
         with closing(self.directory()) as db:
             db.executescript("""
@@ -589,6 +590,7 @@ class Store:
         with self.lock(company):
             source = self.books_dir / f"{company}.sqlite3"
             self.copy_books(source, folder / name, receipts.folder(source), folder / "files")
+        self.backup_errors.pop(company, None)
         self.prune(company, protect)
         return name
 
@@ -646,6 +648,9 @@ class Store:
                 self.back_up(company)
             except (OSError, ValueError, sqlite3.Error) as error:
                 failures.append((company, error))
+                # An owner reads this. Other errors can name folders on the server, so they stay in its log.
+                self.backup_errors[company] = str(error) if isinstance(error, ValueError) else (
+                    "The copy could not be written. Whoever runs Ledger can find the reason in its log.")
         try:
             self.back_up_directory(age)
         except (OSError, ValueError, sqlite3.Error) as error:

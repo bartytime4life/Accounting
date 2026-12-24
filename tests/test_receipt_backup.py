@@ -53,33 +53,64 @@ class ReceiptBackup(unittest.TestCase):
 
     def test_missing_file_prevents_manual_snapshot(self):
         with patch.object(receipts, "copy_missing", return_value=None):
-            with self.assertRaises(FileNotFoundError):
+            with self.assertRaisesRegex(ValueError, "could not be backed up"):
                 self.store.back_up(self.company, "manual")
         self.assertEqual(self.store.backups(self.company), [])
 
     def test_same_size_corrupt_file_blocks_safety_snapshot(self):
         self.folder.mkdir()
         receipts.write(self.folder / "files", self.digest, b"x" * len(self.content))
-        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+        place = f"{self.company}/files/{self.digest}"
+        with self.assertRaisesRegex(ValueError, f"In the backup folder, Test.pdf, attached to invoice LAB-1, .* can delete {place}"):
             self.store.back_up(self.company, "safety")
         self.assertEqual(self.store.backups(self.company), [])
+        # What the message says to do works.
+        (self.store.backup_dir / place).unlink()
+        self.store.back_up(self.company, "safety")
+        self.assertEqual((self.store.backup_dir / place).read_bytes(), self.content)
 
     def test_repairing_a_corrupt_source_allows_retry(self):
         live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
         live.write_bytes(b"x" * len(self.content))
-        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+        with self.assertRaisesRegex(ValueError, "could not be backed up"):
             self.store.back_up(self.company)
         self.assertEqual(self.store.backups(self.company), [])
         live.write_bytes(self.content)
         self.store.back_up(self.company)
         self.assertEqual((self.folder / "files" / self.digest).read_bytes(), self.content)
 
+    def test_attaching_a_lost_or_damaged_file_again_repairs_it(self):
+        live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
+        for ruin in (live.unlink, lambda: live.write_bytes(b"x" * len(self.content))):
+            ruin()
+            with self.assertRaisesRegex(ValueError, "^Test.pdf, attached to invoice LAB-1, is missing or damaged, .* Remove the file from the invoice"):
+                self.store.back_up(self.company)
+            with closing(self.store.books(self.company, self.user, "/receipts")) as db, db:
+                [row] = receipts.rows(db)
+                receipts.save(db, dict(remove=row["id"]), app.field)
+                receipts.save(db, dict(document=row["document"], name=row["name"],
+                                       data=base64.b64encode(self.content).decode()), app.field)
+            self.assertEqual(live.read_bytes(), self.content)
+        self.store.back_up(self.company)
+
+    def test_a_failed_automatic_backup_is_remembered_until_one_works(self):
+        live = receipts.folder(self.store.books_dir / f"{self.company}.sqlite3") / self.digest
+        live.unlink()
+        self.assertEqual(len(self.store.back_up_due()), 1)
+        self.assertIn("attached to invoice LAB-1", self.store.backup_errors[self.company])
+        with patch.object(self.store, "back_up", side_effect=PermissionError(13, "Permission denied", "/srv/private")):
+            self.store.back_up_due()
+        self.assertNotIn("private", self.store.backup_errors[self.company])
+        live.write_bytes(self.content)
+        self.assertEqual(self.store.back_up_due(), [])
+        self.assertEqual(self.store.backup_errors, {})
+
     def test_recovery_rejects_a_damaged_backup_before_installing_books(self):
         self.assertEqual(self.store.back_up_due(), [])
         saved = self.folder / "files" / self.digest
         saved.write_bytes(b"x" * len(self.content))
         fresh = tenancy.Store(self.root / "recovered", self.store.backup_dir)
-        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+        with self.assertRaisesRegex(ValueError, f"nothing was restored.* as {self.company}/files/{self.digest} and retry"):
             fresh.recover()
         self.assertFalse((fresh.books_dir / f"{self.company}.sqlite3").exists())
         saved.write_bytes(self.content)
@@ -102,7 +133,7 @@ class ReceiptBackup(unittest.TestCase):
         live = receipts.folder(books) / self.digest
         live.write_bytes(b"damaged live file")
         (self.folder / "files" / self.digest).write_bytes(b"x" * len(self.content))
-        with self.assertRaisesRegex(ValueError, "Receipt failed verification"):
+        with self.assertRaisesRegex(ValueError, "nothing was restored"):
             self.store.restore(self.company, self.user, name)
         self.assertEqual(live.read_bytes(), b"damaged live file")
         with closing(sqlite3.connect(books)) as db:
@@ -115,7 +146,7 @@ class ReceiptBackup(unittest.TestCase):
             db.execute("DELETE FROM receipts")
         (receipts.folder(live) / self.digest).unlink()
         (self.folder / "files" / self.digest).unlink()
-        with self.assertRaises(FileNotFoundError):
+        with self.assertRaisesRegex(ValueError, "nothing was restored"):
             self.store.restore(self.company, self.user, name)
         with closing(sqlite3.connect(live)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM receipts").fetchone()[0], 0)

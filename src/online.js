@@ -237,6 +237,7 @@ async function settings() {
       <label class="tick"><input type="checkbox" id="requireTwoStep" ${data.two_step ? 'checked' : ''}>Require two-step sign-in for everyone in this company</label>` : ''}
       <p class="note">Owners manage people and backups. Bookkeepers record and reconcile. Accountants can view and export everything but change nothing.</p>`) +
     (owner ? card(`<h2>Backups</h2><p class="note">Ledger backs up automatically each day that the books change and checks that every copy opens and balances.</p>
+      ${data.backup_error ? `<p class="warning">Automatic backups have stopped. ${esc(data.backup_error)}</p>` : ''}
       <button id="backup">Back up now</button><div class="scroll"><table class="slim named"><tbody>${data.backups.map(b => `<tr><td>${when(b.at)}</td><td>${copies[b.kind]}</td>
       <td><a href="${base}backups/${b.name}">Download</a></td><td><button data-restore="${b.name}" data-at="${esc(when(b.at))}">Restore</button></td></tr>`).join('')}</tbody></table></div>
       ${data.backups.length ? '' : '<p>No backups yet.</p>'}`) : '') +

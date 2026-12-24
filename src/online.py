@@ -332,7 +332,8 @@ class Online:
                 return dict(member, me=user["id"], **store.team(key),
                             purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=next((e for e in map(self.publisher.errors.get, ("vendor_invoice", "payment", "budget")) if e), None)),
                             shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
-                            backups=store.backups(key) if role == "owner" else []), 200, JSON
+                            backups=store.backups(key) if role == "owner" else [],
+                            backup_error=store.backup_errors.get(key) if role == "owner" else None), 200, JSON
             if path.startswith("/backups/") and role == "owner":
                 name = path[9:]
                 content = store.backup_path(key, name).read_bytes()
