@@ -1,6 +1,6 @@
 # Ledger and the Business Suite
 
-Ledger is complete on its own. It is also the bookkeeper in a set of seven business apps, where each step of an order is entered once and the next app picks it up.
+Ledger is complete on its own. It is also the bookkeeper in a set of seven business apps, where each step of an order is entered once and the next app picks it up. The suite installer also adds Maintenance, Compliance & Safety, and Continuing Education & Training, which keep separate records.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/suite-dark.svg">
