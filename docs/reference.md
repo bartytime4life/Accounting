@@ -228,6 +228,7 @@ The online edition reads these from environment variables. A Windows server keep
 | `LEDGER_MAIL_HOST`, `LEDGER_MAIL_USER`, `LEDGER_MAIL_PASSWORD`, `LEDGER_MAIL_FROM` | An [email service](email.md). Set all four | None |
 | `LEDGER_MAIL_PORT`, `LEDGER_MAIL_DAILY` | Its port, and the most emails Ledger sends in any 24 hours. One company can send up to 50 of them | `587`, `100` |
 | `LEDGER_PROXY` | Address of the HTTPS proxy whose `X-Forwarded-For` is trusted for sign-in limits | None |
+| `SUITE_QWEN_MODEL` | The model behind [Ask Qwen](help/ask-qwen.md): `qwen4:latest`, `qwen2.5-coder:latest`, or `off` for no answers. The single-user app reads this one too | `qwen4:latest` |
 | `CENTRAL_BACKUP_ON_START` | `0` skips setting up and asking for the shared Windows backup, such as for testing | On, in Windows |
 
 `LEDGER_DATA_ROOT` must be a full path on this computer's own disk. Ledger refuses to start if it is inside a Dropbox, OneDrive or Google Drive folder. It also refuses to start empty while books are still in `data/online`: stop Ledger, back up, move the contents of `data/online` into `ledger`, and start again. An optional `site.json` there names the business, currency and time zone. Ledger refuses one that breaks [the shared rules](alignment/data-root.md).
@@ -259,6 +260,7 @@ Run these on the computer that holds the books, with the same settings as Ledger
 | Income statement by month | 5 years |
 | Companies one person can own | 20 |
 | Emails in any 24 hours | 100 for the server, 50 for one company |
+| Question for [Ask Qwen](help/ask-qwen.md) | 800 characters, with an excerpt of 2,400. One question at a time, for everyone together |
 | Backups kept | 35 daily, 12 monthly, 20 made by hand, 20 from before a restore |
 
 Ledger doesn't do payroll, inventory quantities, more than one currency, time tracking, or tax filing.

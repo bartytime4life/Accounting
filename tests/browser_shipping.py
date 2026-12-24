@@ -121,6 +121,10 @@ def check(browser, width, height):
             expect(page.locator("#view tbody tr").first).to_be_visible()
             client, content = page.locator("#view .scroll").evaluate("e => [e.clientWidth, e.scrollWidth]")
             assert content <= client + 1, (width, place, client, content)
+            # The assistant's button floats over the page. The end of a list can be scrolled clear of it.
+            page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+            end, ask = page.locator("#view tbody tr").last.bounding_box(), page.locator("suite-qwen .launch").bounding_box()
+            assert end["y"] + end["height"] <= ask["y"] or end["x"] + end["width"] <= ask["x"], (width, place, end, ask)
         # So does an open invoice, down to what is still owed.
         page.locator("[data-detail]").first.click()
         expect(page.locator(".sums div").last).to_contain_text(re.compile(r"^Balance\$[\d,]+\.\d\d$"))

@@ -69,7 +69,7 @@ Ledger's server makes these checks itself, whatever the page sends it:
 
 ## The two editions
 
-Both have the same bookkeeping, reports and help.
+Both have the same bookkeeping, reports and help, and the same optional [assistant](help/ask-qwen.md).
 
 | | Single-user app | Online edition |
 | --- | --- | --- |
@@ -100,7 +100,10 @@ Ledger is a small web server written in Python. Your browser shows the pages, an
 | Attached files | `data/ledger.files` | Beside each company's books, in a folder ending in `.files` |
 | People, roles and sign-ins | None | `data/online/directory.sqlite3` |
 | Ledger's own backups | None | `data/online/backups` |
+| Forms you haven't saved | `Central Storage Backups/Drafts` in your user profile or home folder, and your browser | The same |
 
 On a server, or with the other apps, the online edition keeps these somewhere else. [Settings](reference.md#settings) lists the choices, and [Security](security.md) covers what leaves the computer.
+
+If you [add the assistant](install.md#add-the-assistant), a program called Ollama runs beside Ledger on the same computer and answers what you type under **Ask Qwen**. It gets that text and nothing from the books.
 
 On a [Windows](server-windows.md) or [Linux](server.md) server, two more programs run beside it: Caddy, which gives your web address its HTTPS certificate, and restic, which encrypts the off-site backups.

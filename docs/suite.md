@@ -1,10 +1,10 @@
 # Ledger and the Business Suite
 
-Ledger is complete on its own. It is also the bookkeeper in a set of seven business apps, where each step of an order is entered once and the next app picks it up.
+Ledger is complete on its own. It is also the bookkeeper in a suite of ten business apps. Seven of them follow an order together, so each step is entered once and the next app picks it up. The [other three](#equipment-safety-and-training) look after equipment, safety and training.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/suite-dark.svg">
-  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks" src="images/suite-light.svg">
+  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="images/suite-light.svg">
 </picture></p>
 
 - [What each app does](#what-each-app-does)
@@ -26,9 +26,23 @@ Ledger is complete on its own. It is also the bookkeeper in a set of seven busin
 | [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next | Builds its task list from what the other apps share |
 
-[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) saves a daily copy of all of them. The [suite installer](install.md#with-the-other-business-apps) sets up all eight.
+### Equipment, safety and training
 
-Each app has its own sign-in and its own database, and none opens another's. They share files through one folder instead, called the outbox. Records are added and never edited, and each batch has a checksum, so an app can tell when something is missing or was changed. [The shared rules](alignment/README.md) describe the files.
+These three come with the suite too. They keep their own records and exchange nothing with Ledger. Each can hand a task to someone in Workflow.
+
+| App | What it keeps |
+| --- | --- |
+| [Maintenance](https://github.com/bartytime4life/Maintenance) | Equipment, work orders, spare parts and what each repair cost |
+| [Compliance & Safety](https://github.com/bartytime4life/compliance-safety) | Incidents, hazards, inspections and who follows them up |
+| [Continuing Education & Training](https://github.com/bartytime4life/Continuing-Education-Training) | Courses, who has passed them and what is due for renewal |
+
+A repair that cost money still needs a bill or a journal entry in Ledger.
+
+### What holds them together
+
+[Central Storage Backup](https://github.com/bartytime4life/Business-Central-storage-Backup) saves a daily copy of all ten apps, and the [suite installer](install.md#with-the-other-business-apps) sets everything up at once.
+
+Each app has its own database, and none opens another's. The seven that follow an order share files through one folder instead, called the outbox. Records are added and never edited, and each batch has a checksum, so an app can tell when something is missing or was changed. [The shared rules](alignment/README.md) describe the files.
 
 ## One order, from quote to payment
 
@@ -84,6 +98,8 @@ foreach ($app in "LEDGER", "PURCHASING", "SHIPPING", "DESK", "SALES", "OPERATION
     [Environment]::SetEnvironmentVariable("${app}_DATA_ROOT", "C:\SiteData", "User")
 }
 ```
+
+Those are the seven apps that share files. Maintenance, Compliance & Safety, and Continuing Education & Training keep their own folders and need no setting.
 
 Close all the apps and open them again from **Start → Business Suite**. **Accounting** now opens Ledger's online edition, with its books in `C:\SiteData\ledger`. Create your account and add your company there.
 

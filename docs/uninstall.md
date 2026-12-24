@@ -30,8 +30,9 @@ Deleting Ledger's folder is not the same as deleting its records. This is what e
 | The same, when the apps share a folder | `ledger` and `snapshots\ledger` in the shared folder | No |
 | What Ledger shared with the other apps | `outbox\ledger` in the shared folder | No |
 | Daily backup ZIPs, which include the books | `Central Storage Backups` in your user profile, and any cloud folder you chose | No. They are never deleted automatically and aren't encrypted |
-| Unfinished forms | `Central Storage Backups\Drafts`, and in your browser | No |
+| Unfinished forms | `Central Storage Backups\Drafts` in your user profile, and your browser | No |
 | Settings you made | Windows user variables such as `LEDGER_DATA_ROOT` | No |
+| Ollama and its models, if you [added the assistant](install.md#add-the-assistant) | Outside Ledger. On Windows and a Mac, the models are in `.ollama` in your user profile | No |
 
 ## Remove Ledger on its own
 
@@ -45,10 +46,12 @@ For a copy from the ZIP or from Git, on a computer with none of the other busine
    ```
 
    It asks you to confirm. Then delete the `Business-Central-storage-Backup` folder beside the Ledger folder.
-3. Delete the Ledger folder. On a Mac or Linux computer, that is everything.
+3. Delete the Ledger folder.
 4. Delete what is left, if you're sure you don't need it:
-   - `Central Storage Backups`, in your user profile. It holds copies of your books.
+   - `Central Storage Backups`, in your user profile, or your home folder on a Mac or Linux computer. On Windows it holds copies of your books. Everywhere it holds forms you didn't finish.
    - The private copies of Node.js and Python, if setup made them: `%LOCALAPPDATA%\CentralStorage` and `%LOCALAPPDATA%\Business Central Storage Backup`.
+   - Ollama, if you added it only for Ledger. Remove it like any other program, and delete the `.ollama` folder. The models in it can take many gigabytes.
+   - What your browser kept. Clear the site data for `127.0.0.1` in its privacy settings.
 
 ## Remove only Ledger and keep the other apps
 
@@ -66,6 +69,7 @@ What changes in the other apps:
 | Purchasing Manager | Orders no longer show as billed or paid |
 | Shipping & Receiving, Sales and Production Demand Desk | Customers stay as they were last shared. New ones no longer arrive from Ledger |
 | Operations | Its checks on bills and payments use the last files Ledger shared |
+| Maintenance, Compliance & Safety, and Continuing Education & Training | Nothing |
 
 Leave `outbox\ledger` in the shared folder. The other apps have read those files, and removing them looks like damage. Don't run the suite installer again unless you want Ledger back.
 
@@ -73,10 +77,10 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
 
 1. [Save your books](#save-your-books-first). Save the other apps' data too. Each app's own guide says where it is.
 2. Close every app. For Production Demand Desk, right-click its icon by the clock and choose **Quit**.
-3. Remove the two scheduled tasks. In PowerShell:
+3. Remove the scheduled tasks for backups and updates. In PowerShell:
 
    ```powershell
-   Get-ScheduledTask -TaskName "Central Storage Backup", "Business Suite Updates*" |
+   Get-ScheduledTask -TaskName "Central Storage Backup", "Business Suite*" |
        Unregister-ScheduledTask
    ```
 
@@ -91,7 +95,7 @@ Leave `outbox\ledger` in the shared folder. The other apps have read those files
    | `ProductionDemandDesk`, `CentralStorage` and `Business Central Storage Backup` | `%LOCALAPPDATA%` |
 
    Paste a path into the address bar of any folder window to open it. Windows also keeps a small registry entry for Production Demand Desk's notifications, which is harmless.
-5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete any that end in `_DATA_ROOT`.
+5. Remove the settings you made. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and delete any that end in `_DATA_ROOT`. Also delete `CMMS_HOME`, `SAFETY_HOME` and `TRAINING_HOME`, if they are there.
 
 That leaves only your data. Keep it for as long as you need your records, then delete it:
 
@@ -99,6 +103,8 @@ That leaves only your data. Keep it for as long as you need your records, then d
 | --- | --- |
 | Everything the apps share, with Ledger's books | The shared folder, such as `C:\SiteData` |
 | Sales and Workflow | The folder whose name ends in `-sales`, and `.workflow`, in your user profile |
+| Maintenance | `.maintenance-desk`, in your user profile |
+| Compliance & Safety, and Continuing Education & Training | `Business Suite Data`, in your user profile |
 | Backups and unfinished forms | `Central Storage Backups`, in your user profile |
 | Cloud copies, if you turned them on | `Central Storage Backups` and `Business Suite Drafts`, in your Dropbox, Google Drive or OneDrive |
 
@@ -106,6 +112,8 @@ That leaves only your data. Keep it for as long as you need your records, then d
 
 - **Windows server:** follow [Remove Ledger](server-windows.md#remove-ledger). It keeps the books in `C:\ProgramData\Ledger` until you delete that folder yourself.
 - **Linux server:** follow [Remove Ledger](server.md#remove-ledger). It keeps the books in Docker volumes until you delete those.
+
+Unfinished forms are kept with the books on a server, and go when you delete them.
 
 Tell the businesses that use the server first, and give them time to export. Afterwards, remove the DNS record and any router ports you opened, and delete the off-site bucket when nobody needs those backups.
 

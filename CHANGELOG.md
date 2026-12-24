@@ -4,6 +4,15 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Unfinished forms and an assistant
+
+- An invoice, bill, estimate or journal entry you haven't saved comes back after the browser closes or Ledger restarts, now without the other business apps too ([#71](https://github.com/bartytime4life/Accounting/pull/71)). [How it works](docs/help/home.md#if-youre-interrupted).
+- **Ask Qwen** is an optional assistant that explains bookkeeping. It runs on your own computer, and can't see or change your books ([#73](https://github.com/bartytime4life/Accounting/pull/73)). [Add it](docs/install.md#add-the-assistant).
+- On a phone, you can scroll the last amount on a page clear of the **Ask Qwen** button.
+- A server keeps unfinished forms with the books. A Linux server no longer shows a warning in every form.
+- Try one [sample payment](docs/payment.html) without installing anything ([#69](https://github.com/bartytime4life/Accounting/pull/69)), or download a [demo kit](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteDemoKit.zip) with an example from every app in the suite ([#74](https://github.com/bartytime4life/Accounting/pull/74)).
+- The guides cover the three apps that joined the suite: Maintenance, Compliance & Safety, and Continuing Education & Training.
+
 ### Backups and updates
 
 - A backup is kept only when every attached file is there and unchanged, and a restore puts back one that was lost or damaged ([#59](https://github.com/bartytime4life/Accounting/pull/59), [#65](https://github.com/bartytime4life/Accounting/pull/65)).

@@ -19,7 +19,7 @@ PLACES = {"chart-of-accounts": "journal-chart-of-accounts", "trial-balance": "re
 ICONS = {"getting-started": "flag", "home": "house", "moving-in": "truck", "invoices": "receipt-text", "estimates": "calculator", "bills": "receipt",
          "bank": "landmark", "reports": "chart-column", "budgets": "target", "jobs": "briefcase", "sales-tax": "percent", "contacts": "users", "journal": "book-open",
          "fixing-mistakes": "undo-2", "closing": "calendar-check", "people": "key-round", "backups": "database-backup", "orders-and-shipments": "package",
-         "words": "book-a", "messages": "life-buoy"}
+         "ask-qwen": "message-circle-question-mark", "words": "book-a", "messages": "life-buoy"}
 NOTES = dict(NOTE="Note", TIP="Tip", IMPORTANT="Important", WARNING="Warning", CAUTION="Caution")
 
 

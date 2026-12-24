@@ -59,6 +59,9 @@ foreach ($folder in 'data', 'backups', 'settings.env') {
     $names = (Get-Acl "$data\$folder").Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique
     Assert (-not ($names | Where-Object { $_ -notin 'S-1-5-18', 'S-1-5-19', 'S-1-5-32-544' })) "other people and Caddy can't open $folder"
 }
+$code = 'import sys; sys.path[:0] = sys.argv[1:]; import run; run.load_settings(); import suite_drafts; print(suite_drafts.HOME)'
+$forms = & "$env:ProgramFiles\Ledger\python\python.exe" -I -c $code "$env:ProgramFiles\Ledger" "$env:ProgramFiles\Ledger\src"
+Assert ("$forms" -eq "$data\data\Central Storage Backups") 'unfinished forms are kept with the books'
 
 Stop-Process -Id (Get-Running 'python\python.exe')[0].ProcessId -Force
 Wait-For { Test-Site } 'Ledger comes back after a crash'

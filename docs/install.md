@@ -67,13 +67,13 @@ Now follow [Getting started](help/getting-started.md).
 
 ## With the other business apps
 
-Ledger is one of eight apps that work together, from the first quote to the paid invoice. One installer sets them all up.
+Ledger is one of ten business apps that one installer sets up, with a shared backup. Seven of them follow an order, from the first quote to the paid invoice. The other three look after equipment, safety and training.
 
 1. [Download BusinessSuiteSetup.exe](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest/download/BusinessSuiteSetup.exe) and run it while online. It isn't signed, so Windows may ask first. Choose **More info**, then **Run anyway**. The [release page](https://github.com/bartytime4life/Business-Central-storage-Backup/releases/latest) lists the checksum.
 2. Open **Start → Business Suite → Accounting**. That is Ledger.
 3. [Connect the apps](suite.md#connect-them-on-one-windows-computer), so that orders and shipments reach Ledger.
 
-The apps go in `%LOCALAPPDATA%\Programs\Business Suite`. They back up every day at 9 AM and each time one starts, and they [update themselves](#keep-it-up-to-date).
+The apps go in `%LOCALAPPDATA%\Programs\Business Suite`. They back up every day at 9 AM and each time one starts, and they [update themselves](#keep-it-up-to-date). If you installed the suite before Maintenance, Compliance & Safety, and Continuing Education & Training joined it, run the installer once more to add them, after the backup app has updated itself. It leaves the apps you have alone.
 
 ## On a Mac or Linux computer
 
@@ -111,6 +111,36 @@ Then add what you need:
 - [Email](email.md) sends invoices, statements, invitations and password resets for you.
 - [Connections](connections.md) reads QuickBooks Online, Xero and others once, when a business moves in.
 
+## Add the assistant
+
+This is optional, and the rest of Ledger works the same without it. [Ask Qwen](help/ask-qwen.md) explains bookkeeping and answers questions about text you select. It needs [Ollama](https://ollama.com/download), a free program that runs AI models on your own computer, and one of two models:
+
+| Model | Download | Memory it uses |
+| --- | --- | --- |
+| `qwen2.5-coder` | About 5 GB | About 6 GB. Start with this one if you aren't sure |
+| `qwen4` | About 36 GB | More than 20 GB, best on a large graphics card |
+
+1. Install Ollama on the computer that runs Ledger.
+2. Download the model. In PowerShell or a terminal:
+
+   ```sh
+   ollama pull qwen2.5-coder
+   ```
+
+3. Tell Ledger that you chose the smaller model. Skip this for `qwen4`, which Ledger looks for by itself.
+
+   | Where Ledger runs | What to do |
+   | --- | --- |
+   | A Windows computer | In PowerShell, run `setx SUITE_QWEN_MODEL qwen2.5-coder:latest` |
+   | A Mac or Linux computer | Put `SUITE_QWEN_MODEL=qwen2.5-coder:latest` in front of the command that starts Ledger |
+   | A Windows server | Add the line `SUITE_QWEN_MODEL=qwen2.5-coder:latest` to `C:\ProgramData\Ledger\settings.env` |
+
+4. Close Ledger and start it again. Choose **Ask Qwen** on any page and ask something short. The first answer can take a few minutes.
+
+On a Windows server, Ollama has to run while nobody is signed in. [Its Windows guide](https://docs.ollama.com/windows) says how to run it as a service. The [Linux server setup](server.md) can't use the assistant yet, because Ledger runs in a container there and can't reach Ollama.
+
+To turn the answers off, set `SUITE_QWEN_MODEL` to `off` in the same way. The button stays on the page.
+
 ## Keep it up to date
 
 Back up first. Books upgrade themselves the first time a newer Ledger opens them, and an older Ledger may not open them again.
@@ -128,7 +158,7 @@ Back up first. Books upgrade themselves the first time a newer Ledger opens them
 
 ## Move to another computer
 
-1. Stop Ledger on the old computer.
+1. Finish any forms you have open, because unfinished ones stay behind. Then stop Ledger on the old computer.
 2. Install Ledger on the new one, but don't open it yet.
 3. Copy the `data` folder from the old Ledger folder over the new one. It holds the books, attached files, sign-ins and backups. If the apps share a folder such as `C:\SiteData`, copy that folder instead, to the same place.
 4. Open Ledger, and check that the trial balance matches the old computer.

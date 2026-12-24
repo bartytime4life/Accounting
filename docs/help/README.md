@@ -39,5 +39,6 @@ Short guides to everything in Ledger. The same help is built into the app. Choos
 
 ## Look something up
 
+- [Ask Qwen](ask-qwen.md): an optional assistant that runs on your own computer
 - [Bookkeeping words](words.md): plain meanings for every term
 - [Messages and what to do](messages.md): what a message means and how to fix it

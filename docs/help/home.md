@@ -46,6 +46,19 @@ They're in a row at the top. On a phone, choose **Menu** to see them.
 
 In the online edition, the top of the page also shows the company name, **Settings** and **All companies**. On a phone, **Settings**, **All companies** and **Help** are under **Menu** too.
 
+## If you're interrupted
+
+Ledger keeps what you type in a form as you go. If the browser closes, the power goes out or Ledger restarts, open the same company again. The form opens by itself with what you typed.
+
+This covers invoices, bills, estimates, journal entries, new accounts, cash flow classifications and closing the books.
+
+- Nothing is posted until you save the form yourself.
+- Saving or closing a form clears the copy.
+- Files you attached have to be chosen again.
+- In the online edition, a form comes back only to the person who typed it, and on another computer too. In the single-user app, it comes back to anyone who opens the books.
+
+If you see **Recovered draft — the original editor or record changed**, Ledger couldn't rebuild the form, so it shows what you typed as text. Copy what you need, then choose **Discard recovered draft**.
+
 ## Good to know
 
 - Select an account name on any report to see the entries behind the number.
