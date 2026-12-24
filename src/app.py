@@ -354,6 +354,7 @@ class Handler(BaseHTTPRequestHandler):
                  "/purchasing.js": ("purchasing.js", "text/javascript"),
                  "/aging.js": ("aging.js", "text/javascript"),
                  "/billing.js": ("billing.js", "text/javascript"),
+                 "/qwen.js": ("qwen.js", "text/javascript"), "/qwen.css": ("qwen.css", "text/css"),
                  "/bank.js": ("bank.js", "text/javascript"), "/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/icon.svg": ("icon.svg", "image/svg+xml"), "/style.css": ("style.css", "text/css")}
         if self.path not in files:
@@ -366,6 +367,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.allowed() or self.headers.get_content_type() != "application/json":
             return self.reply("Invalid request.", 403)
+        if self.path == "/api/qwen":
+            if not self.headers.get("Origin") or self.headers.get("X-Suite-Question") != "1":
+                return self.reply("Invalid request.", 403)
+            if __package__:
+                from .local_qwen import ask
+            else:
+                from local_qwen import ask
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 16384:
+                    raise ValueError()
+                return self.reply(*ask(json.loads(self.rfile.read(size))))
+            except (ValueError, RecursionError):
+                return self.reply("Invalid question.", 400)
         if self.path == "/api/suite-drafts":
             if not self.headers.get("Origin") or self.headers.get("X-Suite-Drafts") != "1":
                 return self.reply("Invalid request.", 403)
