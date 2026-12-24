@@ -27,8 +27,8 @@ PAGES = (
                       ("docs/help/fixing-mistakes.md", "Fixing mistakes"), ("docs/help/closing.md", "Closing the books"),
                       ("docs/help/people.md", "People and signing in"), ("docs/help/backups.md", "Using backups"))),
     ("The other apps", (("docs/suite.md", "The Business Suite"), ("docs/help/orders-and-shipments.md", "Orders and shipments"))),
-    ("Look something up", (("docs/help/README.md", "Help topics"), ("docs/help/words.md", "Bookkeeping words"), ("docs/help/messages.md", "Messages and what to do"),
-                           ("docs/troubleshooting.md", "Troubleshooting"), ("docs/reference.md", "Reference"))),
+    ("Look something up", (("docs/help/README.md", "Help topics"), ("docs/help/ask-qwen.md", "Ask Qwen"), ("docs/help/words.md", "Bookkeeping words"),
+                           ("docs/help/messages.md", "Messages and what to do"), ("docs/troubleshooting.md", "Troubleshooting"), ("docs/reference.md", "Reference"))),
     ("Trust it", (("docs/how-it-works.md", "How Ledger works"), ("docs/security.md", "Security"), ("docs/backups.md", "Backups"), ("docs/status.md", "Status"))),
     ("Run it", (("docs/server-windows.md", "Windows server"), ("docs/server.md", "Linux server"), ("docs/email.md", "Email"), ("docs/connections.md", "Connections"),
                 ("docs/uninstall.md", "Uninstall Ledger"), ("docs/development.md", "Change the program"))))

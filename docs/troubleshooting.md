@@ -5,6 +5,7 @@ Find the message or problem, then try the steps in order. For messages while you
 - [Installing on Windows](#installing-on-windows)
 - [Starting Ledger](#starting-ledger)
 - [Signing in](#signing-in)
+- [Unfinished forms and the assistant](#unfinished-forms-and-the-assistant)
 - [The other apps](#the-other-apps)
 - [Updates and backups](#updates-and-backups)
 - [A server](#a-server)
@@ -57,11 +58,26 @@ If you run Ledger on this computer and nobody can sign in, make a reset link you
 
 On a server, use the commands in the [Windows](server-windows.md#add-pilot-businesses) or [Linux](server.md#add-pilot-businesses) guide.
 
+## Unfinished forms and the assistant
+
+| What you see | What to do |
+| --- | --- |
+| A form opens by itself | It's one you didn't finish. Save it, or close it to clear it. See [If you're interrupted](help/home.md#if-youre-interrupted) |
+| **Central draft backup unavailable. Keeping this browser copy and retrying.** | The computer that runs Ledger can't save unfinished forms. Check that its disk isn't full, and that the account that runs Ledger can write to the `Central Storage Backups` folder in its user profile. On a server, [update Ledger](install.md#keep-it-up-to-date) first |
+| **Draft storage unavailable or full. Keep this tab open and save your work.** | The browser can't keep anything. Save the form. Then leave the private window, or allow Ledger's address to store data |
+| **Draft backed up locally. Retrying Google Drive.** | The form is safe on this computer. Check that Google Drive for desktop is running and signed in |
+| **No local answer.** in Ask Qwen | Ledger can't reach Ollama, or the model isn't there. Start Ollama. Then run `ollama list` on the computer that runs Ledger. The list must have the model that the message names. If the model is there, the computer may not have enough free memory for it |
+| **Local Qwen is disabled or the model is unsupported.** | `SUITE_QWEN_MODEL` is set to `off` or to another model. [Reference](reference.md#settings) lists the ones it can use |
+| **Only a locally installed Qwen model is allowed.** | The model with that name runs in the cloud. Remove it with `ollama rm` and its name, and download it again |
+| **Qwen is answering another question. Try again shortly.** | It answers one question at a time. A first answer can take a few minutes |
+
 ## The other apps
 
 | What you see | What to do |
 | --- | --- |
-| **Settings** has no **Purchasing Manager** or **Shipping & Receiving** | Ledger doesn't have the shared folder. Check that it's the online edition, set the variables in [Connect them](suite.md#2-tell-each-app-where-it-is), and restart Ledger |
+| **Settings** has no **Purchasing Manager** or **Shipping & Receiving** | Ledger doesn't have the shared folder. Check that it's the online edition. Then run [**Connect the apps**](suite.md#1-choose-the-folder-they-share) and open Ledger again |
+| **These apps already have records.** in **Connect the apps** | Nothing was changed. Close the apps, [back up](backups.md), and move each file it lists to the place it names. Then run it again |
+| **The apps already use different folders** in **Connect the apps** | They were connected by hand before. Press **Start**, type `environment variables`, open **Edit environment variables for your account**, and give every setting that ends in `_DATA_ROOT` the same folder. Then run it again |
 | **This Ledger has more than one company** | Choose the company [with a command](suite.md#3-turn-on-what-they-share) |
 | **Bills → Orders** or **Invoices → Shipments** is empty | Check that the order was sent, or the shipment left, in the other app. Check that both apps use the same folder |
 | A warning above the list says a file was refused | A shared file is missing or was changed. Restart the app it came from. If the warning stays, restore the `outbox` folder from a backup. Your books aren't affected |

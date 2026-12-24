@@ -22,6 +22,7 @@ This page describes the online edition. The single-user app has no sign-in, so a
 | --- | --- | --- | --- |
 | See the books, reports, attached files and change history | Yes | Yes | Yes |
 | Download reports, or export everything | Yes | Yes | Yes |
+| Ask the [assistant](help/ask-qwen.md), which can't see or change the books | Yes | Yes | Yes |
 | Record, import, match and correct | Yes | Yes | No |
 | Close a month | Yes | No | No |
 | Reopen a closed month | Yes | No | No |
@@ -47,6 +48,17 @@ People see only the companies they created or were invited to. Each company's bo
 - The sign-in cookie can't be read by scripts, and on a server it's sent only over HTTPS.
 - A change is accepted only from Ledger's own pages, so another website can't make one in your name.
 
+## Unfinished forms
+
+Ledger keeps what you type in a form before you save it, so that it [comes back](help/home.md#if-youre-interrupted) after an interruption. The copies are ordinary files, **not** encrypted, like the books:
+
+| Edition | Where | Who gets a form back |
+| --- | --- | --- |
+| Single-user app | `Central Storage Backups/Drafts` in your user profile or home folder, and your browser | Anyone who can open the books |
+| Online edition | The same, on the computer that runs Ledger. A server keeps them with the books | Only the person who typed it, in the same company and role |
+
+Saving or closing a form clears what was typed. Passwords, sign-in codes and attached files are never kept. The browser's copy stays on the computer you typed on, so give each person who shares a computer their own account in Windows.
+
 ## What leaves the computer
 
 Ledger itself makes no outside connections unless you set up one of the first two.
@@ -58,7 +70,10 @@ Ledger itself makes no outside connections unless you set up one of the first tw
 | Setup and updates | When you install Ledger, or with the suite's automatic updates | Downloads from GitHub, Python and Node.js. No books are sent |
 | Off-site backups | Only after you set them up on a server | Backups, encrypted before they leave |
 | Cloud copies from [Central Storage Backup](backups.md#on-a-windows-computer-every-day) | Only after you choose a cloud folder | Backup ZIPs, **not** encrypted |
+| Unfinished forms from Central Storage Backup | Only after you connect a Google Drive folder under **Draft recovery** | What was typed in forms that aren't saved yet, **not** encrypted |
 | [The other business apps](suite.md) | Only after an owner turns it on | Files in a folder on the same computer. [What is in them](suite.md#what-is-shared-and-what-isnt) |
+
+**The assistant sends nothing out.** [Ask Qwen](help/ask-qwen.md) passes the question and the text you gave it to Ollama, a program on the same computer as Ledger, and to nothing else. Ledger refuses a model that runs in the cloud. It doesn't keep the question or the answer. If you never [add Ollama](install.md#add-the-assistant), nothing answers.
 
 ## A record of every change
 

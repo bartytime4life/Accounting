@@ -94,11 +94,11 @@ You record everyday work. Ledger turns each piece into an entry with two equal s
 
 ## Part of a suite, when you want it
 
-Ledger is complete on its own. It is also the bookkeeper for six other apps that cover sales, production, purchasing, shipping, checking and daily tasks. Each step of an order is entered once, and the next app picks it up.
+Ledger is complete on its own. It is also the bookkeeper for six other apps that cover sales, production, purchasing, shipping, checking and daily tasks. Each step of an order is entered once, and the next app picks it up. Three more, for equipment, safety and training, come with the same installer.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/suite-dark.svg">
-  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks" src="docs/images/suite-light.svg">
+  <img alt="Ledger at the center of the suite. Sales sends orders to Production Demand Desk. Purchasing Manager shares orders and receipts, and Shipping and Receiving shares shipments. Ledger shares customers, bills, payments and budgets. Operations checks all of it, and Workflow turns it into tasks. Maintenance, Compliance and Safety, and Continuing Education and Training keep their own records and can send tasks to Workflow" src="docs/images/suite-light.svg">
 </picture></p>
 
 The apps share files through one folder on your computer, and nothing posts to your books until a person checks it. [Ledger and the Business Suite](docs/suite.md) covers what each app does, how to connect them, and exactly what is shared.
@@ -153,14 +153,12 @@ Then follow [Getting started](docs/help/getting-started.md), from the first sign
 | To | Read |
 | --- | --- |
 | **Start** | [Install](docs/install.md) · [Getting started](docs/help/getting-started.md) · [Tour in pictures](docs/tour.md) · [Two-page overview](docs/ledger-overview.pdf) · [Questions and answers](docs/faq.md) |
-| **Use it** | [Help, 20 short guides](docs/help/README.md), also under **Help** inside Ledger |
+| **Use it** | [Help, 21 short guides](docs/help/README.md), also under **Help** inside Ledger |
 | **Understand it** | [How it works](docs/how-it-works.md) · [The suite](docs/suite.md) · [Security](docs/security.md) · [Backups](docs/backups.md) · [Status](docs/status.md) |
+| **Ask an assistant** | [Ask Qwen](docs/help/ask-qwen.md), optional and on your own computer · [Add it](docs/install.md#add-the-assistant) · [Its technical notes](QWEN.md) |
 | **Run it for others** | [Windows server](docs/server-windows.md) · [Linux server](docs/server.md) · [Email](docs/email.md) · [Connections](docs/connections.md) |
 | **When something's wrong** | [Troubleshooting](docs/troubleshooting.md) · [Report a security problem](SECURITY.md) |
 | **Every rule and setting** | [Reference](docs/reference.md) |
 | **Change the program** | [Development](docs/development.md) · [What has changed](CHANGELOG.md) · [The suite's shared rules](docs/alignment/README.md) |
 
 Ledger is written in Python with SQLite and plain JavaScript. There is no framework and no build step, so an ordinary computer runs it and one person can read it.
-
-
-[Ask Qwen locally with Ollama](QWEN.md)

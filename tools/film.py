@@ -187,7 +187,7 @@ def main():
         server = create_server(made, host="127.0.0.1", port=port, threads=8, ident="")
         Thread(target=server.run, daemon=True).start()
         with sync_playwright() as play, play.chromium.launch(channel="chrome") as browser:
-            page = browser.new_page(viewport=dict(width=WIDTH, height=HEIGHT), device_scale_factor=SCALE)
+            page = shoot.new_page(browser, viewport=dict(width=WIDTH, height=HEIGHT), device_scale_factor=SCALE)
             page.set_default_timeout(8000)
             page.on("pageerror", lambda error: sys.exit(f"The page failed: {error}"))
             page.goto(f"http://127.0.0.1:{port}/demo")

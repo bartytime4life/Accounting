@@ -33,6 +33,7 @@ On a Mac or Linux, use `python3` for the first command and `.venv/bin/python` af
 | `src/online.py`, `src/tenancy.py` | The online edition: sign-in, companies, roles, history and backups |
 | `src/billing.py`, `src/bank.py`, `src/tax.py` and others | One part of the bookkeeping each. Every rule about money is checked here |
 | `src/index.html`, `src/app.js` and the other scripts | The pages. A script usually has the same name as the Python file behind it |
+| `src/local_qwen.py`, `src/qwen.js`, `src/qwen.css` | The [assistant](help/ask-qwen.md). Its notes are in `QWEN.md` |
 | `src/help.html` | The help inside Ledger. It is made from `docs/help`, so don't edit it by hand |
 | `docs` | The guides. `docs/help` is the help, `docs/images` the pictures |
 | `docs/alignment` | Rules shared by all the business apps |
@@ -98,6 +99,8 @@ The guides in `docs` are the one place where words live. The help inside Ledger 
 | Any guide | Nothing | The wiki, by itself, once the change is on `main` |
 
 The top of each script says what it needs. The tests fail when the help page is out of date, a link or picture is missing, or a guide names a button that Ledger doesn't have.
+
+**The assistant in pictures.** The **Ask Qwen** button is on every page, but the pictures leave it out, so they stay the same when it changes. Only `ask.webp` shows it. No picture shows an answer, because each answer is different.
 
 **The wiki.** GitHub starts a wiki only from its website. The first time, turn on **Wikis** under **Settings → General → Features**, open the **Wiki** tab, choose **Create the first page** and save it as it is. Then open **Actions → Wiki → Run workflow**. From then on, every change to a guide on `main` replaces the wiki, so edit the guides and not the wiki.
 

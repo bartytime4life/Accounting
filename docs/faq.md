@@ -1,7 +1,7 @@
 # Questions and answers
 
 - **Before you choose:** [Who is it for?](#who-is-ledger-for) · [What doesn't it do?](#what-doesnt-it-do) · [Can I try it first?](#can-i-try-it-with-made-up-books) · [Is it finished?](#is-it-finished)
-- **Your data:** [Where is it?](#where-is-my-data) · [Do I need the internet?](#do-i-need-the-internet) · [Does it connect to my bank?](#does-it-connect-to-my-bank) · [Can I leave?](#can-i-leave-later)
+- **Your data:** [Where is it?](#where-is-my-data) · [Do I need the internet?](#do-i-need-the-internet) · [Does it connect to my bank?](#does-it-connect-to-my-bank) · [Does it use AI?](#does-ledger-use-ai) · [Can I leave?](#can-i-leave-later)
 - **Working together:** [Several people?](#can-more-than-one-person-use-it) · [My accountant?](#can-my-accountant-use-it) · [From my phone?](#does-it-work-on-a-phone) · [Several businesses?](#can-i-keep-books-for-more-than-one-business)
 - **Bookkeeping:** [Do I need to know accounting?](#do-i-need-to-know-accounting) · [Cash or accrual?](#is-it-cash-or-accrual) · [Can I move in from QuickBooks?](#can-i-move-in-from-quickbooks-or-another-program) · [What if I make a mistake?](#what-if-i-make-a-mistake)
 
@@ -31,11 +31,15 @@ On your computer or your own server, in the `data` folder. Nobody else can see i
 
 ### Do I need the internet?
 
-Only to install it, and for things that use the internet by nature: email, reading your old accounting system once, and letting people sign in from elsewhere. Everyday bookkeeping works offline.
+Only to install it, and for things that use the internet by nature: email, reading your old accounting system once, and letting people sign in from elsewhere. Everyday bookkeeping works offline, and so does the optional assistant once its model is downloaded.
 
 ### Does it connect to my bank?
 
 No. You download a file from your bank's website and Ledger reads it. You never give Ledger a bank password, and it can't move money.
+
+### Does Ledger use AI?
+
+Only if you want it to. [Ask Qwen](help/ask-qwen.md) is an optional assistant that explains bookkeeping. It runs on your own computer, and it sees only what you type or select for it. It can't open your books, post anything or send anything. To use it, somebody has to [add it](install.md#add-the-assistant) first. Everything else in Ledger is ordinary arithmetic and rules, with no AI in it.
 
 ### Can I leave later?
 
