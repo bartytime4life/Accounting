@@ -339,8 +339,8 @@ class Online:
                     return shipping.shipments(db, shared), 200, JSON
             if path == "/settings/data":
                 return dict(member, me=user["id"], **store.team(key),
-                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=next((e for e in map(self.publisher.errors.get, ("vendor_invoice", "payment", "budget")) if e), None)),
-                            shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer")),
+                            purchasing=self.shared and dict(store.linked("purchasing", key), site=self.shared.site, error=next((e for e in map(self.publisher.errors.get, ("vendor_invoice", "payment", "budget", "books")) if e), None)),
+                            shipping=self.shared and dict(store.linked("shipping", key), site=self.shared.site, error=self.publisher.errors.get("customer") or self.publisher.errors.get("books")),
                             backups=store.backups(key) if role == "owner" else [],
                             backup_error=store.backup_errors.get(key) if role == "owner" else None,
                             backup_warning=store.backup_warning(key) if role == "owner" else None), 200, JSON
@@ -394,11 +394,15 @@ class Online:
                 raise ValueError("This Ledger has no folder shared with Purchasing Manager.")
             store.connect_app("purchasing", key, user, data["on"] is True)
             self.share_bills(key, user)
+            if not store.linked_company("purchasing"):
+                self.publisher.share_books(dict(payables=None, inventory=None))  # Nothing will keep them current.
         elif path == "/shipping/connect":
             if not self.shared:
                 raise ValueError("This Ledger has no folder shared with Shipping & Receiving.")
             store.connect_app("shipping", key, user, data["on"] is True)
             self.share_customers(key, user)
+            if not store.linked_company("shipping"):
+                self.publisher.share_books(dict(shipments=None))
         elif path == "/backups/create":
             name = store.back_up(key, "manual")
             store.note(key, user, path, new=name)
@@ -434,6 +438,7 @@ class Online:
             with self.store.lock(key), closing(self.store.books(key, who, "/publish")) as db:
                 self.publisher.share(publishing.bills(db, key, self.shared.read()), publishing.payments(db, key), by)
                 self.publisher.share_budgets(publishing.budgets(db, key), by)
+                self.publisher.share_books(publishing.totals(db))
         except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
             self.publisher.errors["vendor_invoice"] = "The bills could not be read."
             print(f"Bills were not shared: {error}", file=sys.stderr, flush=True)
@@ -447,6 +452,7 @@ class Online:
         try:
             with self.store.lock(key), closing(self.store.books(key, who, "/shipping/numbers")) as db:
                 self.publisher.publish("customer", lambda last: sharing.customers(db, last), f"u-{user['id']}" if user else "ledger")
+                self.publisher.share_books(publishing.invoiced(db, self.sent()))
         except (OSError, ValueError, sqlite3.Error) as error:  # Never fails the action that was just saved.
             self.publisher.errors["customer"] = "The customers could not be read."
             print(f"Customers were not shared: {error}", file=sys.stderr, flush=True)

@@ -4,6 +4,10 @@ The newest changes are first. Books upgrade themselves when a newer Ledger opens
 
 ## December 2026
 
+### Operations
+
+- With the other apps connected, Ledger now tells Operations whether unpaid bills add up to accounts payable, what the inventory account holds and which shipments still need an invoice. Operations can then run three checks that had nothing to go on. [What is in the summary](docs/suite.md#what-is-shared-and-what-isnt).
+
 ### Payroll
 
 - **Journal → New entry → Fill in from Payroll** reads the file that the suite's new Payroll app makes for each payday. You check the entry and post it, and the same payroll can't be posted twice. [How it works](docs/help/journal.md#post-a-payday-from-payroll).

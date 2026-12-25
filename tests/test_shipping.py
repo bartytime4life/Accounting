@@ -133,6 +133,29 @@ class Shipping(OnlineTest):
         self.assertEqual(list(self.shared()), ["CUS-0001"])
         self.assertNotIn(b"data-shipments", self.owner.get(self.base + "/")[1])
 
+    def settled(self):
+        self.site.share_customers()
+        return json.loads((self.out / "ledger" / "books.json").read_text()).get("shipments", {}).get("settled")
+
+    def test_operations_learns_which_shipments_still_need_an_invoice(self):
+        self.connect()
+        self.assertEqual(self.settled(), {"SH-0001": False})
+        self.post("/documents", **invoice(3))
+        self.assertEqual(self.settled(), {"SH-0001": False})
+        self.post("/documents", **invoice(1, number="1002", request_id="i2"))
+        self.assertEqual(self.settled(), {"SH-0001": True})
+        text = (self.out / "ledger" / "books.json").read_text()
+        for private in ("Bike", "1002", "450", "CUS-"):
+            self.assertNotIn(private, text)
+        path = next((self.out / "shipping").glob("shipping.shipment.*.jsonl"))
+        content = path.read_bytes()
+        path.write_bytes(content + b" ")
+        self.assertIsNone(self.settled())  # Unknown, and not uninvoiced.
+        path.write_bytes(content)
+        self.assertEqual(self.settled(), {"SH-0001": True})
+        self.connect(False)
+        self.assertNotIn("shipments", json.loads((self.out / "ledger" / "books.json").read_text()))
+
     def test_customers_are_published_as_the_rules_say(self):
         self.post("/contacts", kind="vendor", name="A vendor")
         self.connect()

@@ -270,6 +270,55 @@ class Publishing(unittest.TestCase):
         self.assertIn("another site", self.share())
 
 
+    def books_file(self):
+        return json.loads((self.folder / "books.json").read_text(encoding="utf-8"))
+
+    def test_the_summary_compares_every_unpaid_bill_with_accounts_payable(self):
+        self.send("/documents", **bill((1, 5)))
+        self.send("/documents", **bill((None, 1), order=None, number="Rent", request_id="r"))
+        self.send("/payments", document=1, amount="100", code="1000", date="2026-01-07", request_id="p")
+        self.assertEqual(publishing.totals(self.db), dict(payables=dict(difference=0), inventory=None))
+        with self.db:
+            app.post(self.db, "2026-01-08", "Typed by hand", "hand", {"2000": -2500, "5000": 2500})
+        self.assertEqual(publishing.totals(self.db)["payables"], dict(difference=2500))
+        self.send("/void", document=2, date="2026-01-08", request_id="v")
+        self.assertEqual(publishing.totals(self.db)["payables"], dict(difference=2500))
+
+    def test_the_summary_has_the_inventory_account_only_when_it_is_used(self):
+        self.assertIsNone(publishing.totals(self.db)["inventory"])
+        with self.db:
+            app.post(self.db, "2026-01-08", "Stock", "a", {"1200": 11100, "5000": -11100})
+            app.post(self.db, "2026-02-08", "Later", "b", {"1200": 900, "5000": -900})
+        day = publishing.date(2026, 1, 31)
+        self.assertEqual(publishing.totals(self.db, day)["inventory"], dict(account="1200", balance=11100))
+        with self.db:
+            self.db.execute("INSERT INTO accounts(code,name,kind) VALUES('1210','Finished inventory','Asset')")
+        self.assertIsNone(publishing.totals(self.db, day)["inventory"])
+
+    def test_the_summary_is_replaced_and_never_listed(self):
+        self.box.share_books(dict(payables=None))
+        self.assertFalse(self.folder.exists())
+        self.assertIsNone(self.share())
+        files = (self.folder / "manifest.json").read_bytes()
+        self.box.share_books(dict(payables=dict(difference=0), inventory=None))
+        self.box.share_books(dict(shipments=dict(settled={"SH-0001": False})))
+        today = str(publishing.date.today())
+        self.assertEqual(self.books_file(), dict(spec="0.2.3", site="prairie-test", module="ledger", currency="USD",
+                         payables=dict(difference=0, as_of=today), shipments=dict(settled={"SH-0001": False}, as_of=today)))
+        with patch.object(self.box, "place") as place:
+            self.box.share_books(dict(payables=dict(difference=0)))
+            place.assert_not_called()
+        self.box.share_books(dict(shipments=None))
+        self.assertNotIn("shipments", self.books_file())
+        self.assertEqual((self.folder / "manifest.json").read_bytes(), files)
+        self.assertIsNone(self.share())  # The file beside them doesn't disturb the records.
+        (self.folder / "books.json").write_text('{"half')
+        self.box.share_books(dict(payables=dict(difference=1)))
+        self.assertEqual((self.books_file()["payables"]["difference"], self.box.errors["books"]), (1, None))
+        publishing.Publisher(self.folder, "other").share_books(dict(payables=None))
+        self.assertIn("payables", self.books_file())
+
+
 class Online(OnlineTest):
     def test_shares_after_each_action_and_reports_problems(self):
         folder = self.root / "outbox" / "ledger"
@@ -287,6 +336,7 @@ class Online(OnlineTest):
         self.assertEqual(read(folder)[0]["VI-0001"]["record"]["status"], "void")
         self.assertEqual(self.owner.post(self.base + "/backups/restore", name=name)[0], 200)
         self.assertEqual(read(folder)[0]["VI-0001"]["record"]["status"], "approved")
+        self.assertEqual(json.loads((folder / "books.json").read_text())["payables"]["difference"], 0)
         self.owner.post(self.base + "/payments", document=1, amount="50", code="1000", date="2026-01-07", request_id="p")
         self.assertEqual(read(folder, "payment")[0]["PAY-0001"]["record"]["vendor_invoice"], "VI-0001")
         self.assertEqual(self.owner.post(self.base + "/reverse", entry=2, date="2026-01-07", request_id="u")[0], 201)
@@ -294,6 +344,8 @@ class Online(OnlineTest):
         path.write_bytes(path.read_bytes() + b" ")
         self.assertEqual(self.owner.post(self.base + "/void", document=1, date="2026-01-07", request_id="v2")[0], 201)
         self.assertIn("was changed", self.owner.get(self.base + "/settings/data")[1]["purchasing"]["error"])
+        self.owner.post(self.base + "/purchasing/connect", on=False)
+        self.assertNotIn("payables", json.loads((folder / "books.json").read_text()))
 
     def test_shares_budgets_and_accountants_only_read_them(self):
         folder = self.root / "outbox" / "ledger"
