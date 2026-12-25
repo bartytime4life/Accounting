@@ -4,28 +4,34 @@ budgets someone chose to share, which Production Demand Desk plans with, and cus
 
 The files are the only record of what was shared, so a restored or replaced set of books can't disagree with them:
 whatever differs is published as a new version.
+
+books.json, beside those files, answers three questions for Operations without sharing the records behind them: whether the
+unpaid bills add up to accounts payable, what the inventory account holds, and which shipments still need an invoice.
+It is a summary of today and not a record, so it is replaced when it changes and manifest.json doesn't list it.
 """
 import hashlib
 import json
 import os
 import re
 import threading
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from . import billing, purchasing, quantities
+    from . import billing, purchasing, quantities, shipping
     from .outbox import need, whole
 else:
     import billing
     import purchasing
     import quantities
+    import shipping
     from outbox import need, whole
 
 SPEC = "0.2.3"
 KIND = "vendor_invoice"
 PAYMENT = "payment"
 BUDGET = "budget"
+BOOKS = "books"
 PREFIXES = {KIND: "VI", PAYMENT: "PAY", BUDGET: "BUD", "customer": "CUS"}
 CURRENCY = "USD"
 
@@ -85,6 +91,29 @@ def budgets(db, company):
             for b in db.execute("SELECT b.*, a.name FROM budgets b JOIN accounts a ON a.code=b.code WHERE b.shared ORDER BY b.id")}
 
 
+def totals(db, today=None):
+    """What Operations compares with Purchasing Manager. Only the difference is given for payables, so nobody learns what is owed."""
+    control = -db.execute("SELECT coalesce(sum(cents),0) FROM lines WHERE code='2000'").fetchone()[0]
+    unpaid = db.execute(f"SELECT coalesce(sum(d.total-{billing.PAID}-{billing.CREDITED}),0) FROM documents d WHERE d.kind='bill' AND d.void_entry IS NULL").fetchone()[0]
+    found = dict(payables=dict(difference=control - unpaid), inventory=None)
+    # With several inventory accounts, nobody can tell which one holds the purchased stock.
+    stock = db.execute("SELECT code FROM accounts WHERE kind='Asset' AND name LIKE '%inventory%'").fetchall()
+    if len(stock) == 1:
+        used, balance = db.execute("SELECT count(*),coalesce(sum(l.cents),0) FROM lines l JOIN journal j ON j.id=l.entry WHERE l.code=? AND j.day<=?",
+                                   (stock[0]["code"], str(today or date.today()))).fetchone()
+        if used:
+            found["inventory"] = dict(account=stock[0]["code"], balance=balance)
+    return found
+
+
+def invoiced(db, shared):
+    """Whether each shipment that left is settled: invoiced, returned before that, or closed by someone. One that needs checking is left out."""
+    if shared.get("shipping_problems"):
+        return dict(shipments=None)
+    return dict(shipments=dict(settled={s["id"]: bool(s["closed"]) or not s["to_invoice"] for s in shipping.shipments(db, shared)["shipments"]
+                                        if not s["cancelled"] and not s["problem"]}))
+
+
 def numbered(found, last, prefix, gone="void"):
     """The records to share by number. One these books no longer have, for example after a restore, is withdrawn."""
     ids, number = {record["key"]: key for key, (_, record) in last.items()}, max((int(key.split("-")[1]) for key in last), default=0)
@@ -125,11 +154,37 @@ class Publisher:
         """records takes the newest version of each shared before and returns all of them by number."""
         self._publish({kind: records}, by)
 
+    def share_books(self, sections):
+        """Replace these sections of books.json. None removes one."""
+        self._attempt((BOOKS,), lambda: self.write_books(sections))
+
+    def write_books(self, sections):
+        path = self.folder / "books.json"
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+            need(not isinstance(old, dict) or old.get("site", self.site) == self.site, "The shared Ledger folder belongs to another site.")
+        except (FileNotFoundError, json.JSONDecodeError, UnicodeError):
+            old = None
+        held = old if isinstance(old, dict) else {}
+        # The date says when the books were last looked at, so an unchanged summary is written again once a day.
+        changed = {name: section and dict(section, as_of=str(date.today())) for name, section in sections.items()}
+        new = {name: section for name in ("payables", "inventory", "shipments") if (section := changed.get(name, held.get(name)))}
+        if not new and not path.exists():
+            return
+        new = dict(spec=SPEC, site=self.site, module="ledger", currency=CURRENCY, **new)
+        if new != old:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self.place("books.json", json.dumps(new, indent=1).encode())
+
     def _publish(self, sources, by):
-        """Run the sources in order under one lock. A problem is kept for Settings until the next successful attempt."""
+        """Run the sources in order."""
+        self._attempt(sources, lambda: self.write(sources, by))
+
+    def _attempt(self, sources, write):
+        """One at a time. A problem is kept for Settings until the next successful attempt."""
         with self.guard:
             try:
-                self.write(sources, by)
+                write()
                 problem = None
             except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
                 problem = str(error) if isinstance(error, ValueError) and not isinstance(error, (json.JSONDecodeError, UnicodeError)) \

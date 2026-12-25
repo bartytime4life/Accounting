@@ -23,7 +23,7 @@ Ledger is complete on its own. It is also the bookkeeper in a suite of eleven bu
 | [Purchasing Manager](https://github.com/bartytime4life/purchasing-manager) | Requests, orders to vendors, receipts and stock | Ledger enters bills from its orders. Purchasing shows which are billed and paid |
 | [Shipping & Receiving](https://github.com/bartytime4life/bartytime4life-Shipping---Receiving) | What arrives, what leaves and what comes back | Ledger creates invoices from shipments and credits for returns. Shipping reads Ledger's customers |
 | **Ledger** | Customers, invoices, bills, payments, budgets and the books | It shares customers, which bills are paid, and the budgets you choose |
-| [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received |
+| [Operations](https://github.com/bartytime4life/Operations) | Findings. It checks the other apps against each other | Checks Ledger's bills and payments against what was ordered and received, and points out shipments with no invoice |
 | [Workflow](https://github.com/bartytime4life/Workflow) | Who does what next | Builds its task list from what the other apps share |
 
 ### Payroll
@@ -189,14 +189,15 @@ Everything shared is in the `outbox` folder inside the shared folder. **Anyone w
 | Customers | After you choose **Share customers and read shipments** | Name, address, payment terms and whether they're active. Each gets a permanent number such as `CUS-0001`, so a customer can be renamed at any time. Numbers are never reused, even after restoring a backup |
 | Bills for Purchasing Manager's orders | After you choose **Read orders** | Amounts, and whether each is paid |
 | Payments on those bills | The same | Date, amount and account code. A payment you undo is shared as void |
+| A summary for Operations, in `books.json` | After either choice | Whether your unpaid bills add up to accounts payable, and by how much not. The balance of your inventory account, if you use one. For each shipment, whether it still needs an invoice. No other balances, customers or prices |
 | A budget | Only the ones where you tick **Share with Production Demand Desk and the other apps** | Account, dates and amount, with a number such as `BUD-0001`. Not what was spent |
 
-Ledger doesn't share customers' emails, phone numbers or balances, other bills and their payments, customer invoices, bank details, or journal entries.
+Ledger doesn't share customers' emails, phone numbers or balances, what you owe on other bills, the customer invoices themselves, bank details, or journal entries.
 
 **If something goes wrong with the files,** the books carry on. Nothing in them depends on the shared folder. Ledger only reads the other apps' files. It refuses one that is missing, altered or out of order, shows a warning above the list, and leaves out later changes of that kind until the file is fixed. If Ledger can't write its own files, **Settings** says why.
 
 ## Disconnect
 
-An owner opens **Settings** and chooses **Stop reading orders** or **Stop sharing**. New updates end. What was already shared stays in the folder, and bills and invoices you posted stay in your books. You can turn either back on later.
+An owner opens **Settings** and chooses **Stop reading orders** or **Stop sharing**. New updates end, and the summary for Operations is taken back. The other files already shared stay in the folder, and bills and invoices you posted stay in your books. You can turn either back on later.
 
 To take Ledger off a computer and keep the other apps, follow [Uninstall](uninstall.md#remove-only-ledger-and-keep-the-other-apps).
